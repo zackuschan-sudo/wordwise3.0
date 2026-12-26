@@ -3,6 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#141311" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="WordWise" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>WordWise — English &amp; Chinese Active Recall, Dictionary &amp; Pronunciation</title>
   <style>
     :root {
@@ -430,7 +438,7 @@
 
     <footer class="pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
       <div id="shortcutBar" class="flex flex-wrap items-center gap-x-3 gap-y-1"></div>
-      <div class="tabular-nums">Progress saved by Gmail profile · localStorage</div>
+      <div class="tabular-nums">Auto-saved locally (IndexedDB + localStorage) · JSON File Sync</div>
     </footer>
   </div>
 
@@ -673,8 +681,8 @@
     <div class="card-surface rounded-2xl w-full max-w-lg p-5 sm:p-6 anim-pop space-y-4" style="min-height: 440px; margin: auto 0;">
       <div class="flex items-center justify-between gap-2">
         <div>
-          <h2 id="authModalTitle" class="text-base font-semibold">Gmail Progress Sync</h2>
-          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Enter your Gmail address to save &amp; load your progress profile.</p>
+          <h2 id="authModalTitle" class="text-base font-semibold">Backup &amp; JSON File Sync</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Local auto-save + incremental Full/Delta JSON file sync (no clipboard limits).</p>
         </div>
         <button id="closeAuthModal" type="button" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-label="Close">✕</button>
       </div>
@@ -1726,14 +1734,14 @@
       customWords: [],
       srs: {},
       folders: [
-        { id: 'incorrect', name: 'Incorrect Words', createdAt: Date.now(), wordIds: [] },
-        { id: 'favorites', name: 'Favorites', createdAt: Date.now(), wordIds: [] }
+        { id: 'incorrect', name: 'Incorrect Words', createdAt: 0, updatedAt: 0, wordIds: [] },
+        { id: 'favorites', name: 'Favorites', createdAt: 0, updatedAt: 0, wordIds: [] }
       ],
       wordMeta: {},
       notes: [],
       accountCreatedAt: Date.now(),
       stateUpdatedAt: 0,
-      deletedIds: { words: {}, folders: {}, notes: {} },
+      deletedIds: { words: {}, folders: {}, notes: {}, folderRemovals: {} },
       studyDays: [], // array of 'YYYY-MM-DD'
       streakRestore: { weekKey: '', usedCount: 0, lastBrokenStreak: 0, lastBrokenDate: null },
       stats: {
@@ -1805,10 +1813,30 @@
       return merged;
     }
 
+    function setFolderWordState(folderId, wordId, present) {
+      if (!folderId || !wordId) return;
+      if (!state.deletedIds || typeof state.deletedIds !== 'object') {
+        state.deletedIds = { words: {}, folders: {}, notes: {}, folderRemovals: {} };
+      }
+      if (!state.deletedIds.folderRemovals || typeof state.deletedIds.folderRemovals !== 'object') {
+        state.deletedIds.folderRemovals = {};
+      }
+      const k = folderId + '::' + wordId;
+      if (present) delete state.deletedIds.folderRemovals[k];
+      else {
+        state.deletedIds.folderRemovals[k] = Date.now();
+        const entries = Object.entries(state.deletedIds.folderRemovals);
+        if (entries.length > 1000) {
+          entries.sort((a, b) => (b[1] || 0) - (a[1] || 0));
+          state.deletedIds.folderRemovals = Object.fromEntries(entries.slice(0, 1000));
+        }
+      }
+    }
+
     function recordTombstone(kind, id) {
       if (!kind || !id) return;
       if (!state.deletedIds || typeof state.deletedIds !== 'object') {
-        state.deletedIds = { words: {}, folders: {}, notes: {} };
+        state.deletedIds = { words: {}, folders: {}, notes: {}, folderRemovals: {} };
       }
       if (!state.deletedIds[kind] || typeof state.deletedIds[kind] !== 'object') {
         state.deletedIds[kind] = {};
@@ -1834,7 +1862,8 @@
         deletedIds: {
           words: (p.deletedIds?.words && typeof p.deletedIds.words === 'object') ? p.deletedIds.words : {},
           folders: (p.deletedIds?.folders && typeof p.deletedIds.folders === 'object') ? p.deletedIds.folders : {},
-          notes: (p.deletedIds?.notes && typeof p.deletedIds.notes === 'object') ? p.deletedIds.notes : {}
+          notes: (p.deletedIds?.notes && typeof p.deletedIds.notes === 'object') ? p.deletedIds.notes : {},
+          folderRemovals: (p.deletedIds?.folderRemovals && typeof p.deletedIds.folderRemovals === 'object') ? p.deletedIds.folderRemovals : {}
         },
         stats: { ...base.stats, ...(p.stats || {}), recentResults: Array.isArray(p.stats?.recentResults) ? p.stats.recentResults.slice(-200) : [] },
         srs: (p.srs && typeof p.srs === 'object') ? p.srs : {},
@@ -1847,7 +1876,10 @@
       };
       if (!merged.accountCreatedAt) merged.accountCreatedAt = Date.now();
       if (!merged.folders.some(f => f.id === 'incorrect')) {
-        merged.folders.unshift({ id: 'incorrect', name: 'Incorrect Words', createdAt: merged.accountCreatedAt, wordIds: [] });
+        merged.folders.unshift({ id: 'incorrect', name: 'Incorrect Words', createdAt: 0, updatedAt: 0, wordIds: [] });
+      }
+      if (!merged.folders.some(f => f.id === 'favorites')) {
+        merged.folders.push({ id: 'favorites', name: 'Favorites', createdAt: 0, updatedAt: 0, wordIds: [] });
       }
       // Sync missedIds into Incorrect Words folder (skipping tombstoned words)
       const inc = merged.folders.find(f => f.id === 'incorrect');
@@ -1890,67 +1922,12 @@
       return s.answered > 0 || s.totalCorrect > 0 || s.totalWrong > 0 || s.customWords > 0 || s.savedWords > 0 || s.customFolders > 0 || s.srsCount > 0 || s.studyDays > 0 || s.metaCount > 0 || s.notesCount > 0;
     }
 
-    const AUTH_META_KEY = 'wordwise_gmail_profiles_v1';
-    const GUEST_STORAGE_KEY = 'wordwise_guest_state_v4';
-    const GMAIL_PREFIX = 'wordwise_gmail_state_v4_';
-    const LEGACY_GMAIL_PREFIXES = ['wordwise_gmail_state_v3_', 'wordwise_gmail_state_v2_', 'wordwise_gmail_state_v1_'];
-    const SNAPSHOT_PREFIX = 'wordwise_gmail_snapshot_v1_';
+    const SYNC_META_KEY = 'wordwise_sync_meta_v5';
+    const SYNC_SCHEMA_VERSION = 5;
+    const ROLLBACK_KEY = 'wordwise_pre_import_rollback_v5';
     const IDB_NAME = 'WordWiseVaultDB';
     const IDB_STORE = 'kv';
     const SYNC_CHANNEL_NAME = 'wordwise_sync_v5';
-
-    // Free personal Google Drive Apps Script bridge (zero OAuth Client ID required)
-    const GOOGLE_DRIVE_APPS_SCRIPT_CODE = `// WordWise Personal Google Drive Sync Bridge (Paste into script.google.com -> Deploy as Web App)
-const FOLDER_NAME = 'WordWise Cloud Sync';
-const OPTIONAL_SYNC_KEY = ''; // Optional: set a passcode matching WordWise settings
-
-function getSyncFolder_() {
-  const it = DriveApp.getFoldersByName(FOLDER_NAME);
-  return it.hasNext() ? it.next() : DriveApp.createFolder(FOLDER_NAME);
-}
-function safeName_(email) {
-  return 'ww_' + String(email || 'default').trim().toLowerCase().replace(/[^a-z0-9._@-]/g, '_') + '.wwsync.txt';
-}
-function jsonOut_(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
-}
-function checkKey_(k) {
-  return !OPTIONAL_SYNC_KEY || String(k || '') === String(OPTIONAL_SYNC_KEY);
-}
-function doGet(e) {
-  try {
-    const p = (e && e.parameter) || {};
-    if (!checkKey_(p.key)) return jsonOut_({ ok: false, error: 'Invalid sync passcode' });
-    const folder = getSyncFolder_();
-    const files = folder.getFilesByName(safeName_(p.email));
-    if (!files.hasNext()) return jsonOut_({ ok: true, empty: true, capsule: '', updatedAt: 0 });
-    const f = files.next();
-    return jsonOut_({ ok: true, empty: false, capsule: f.getBlob().getDataAsString('UTF-8'), updatedAt: f.getLastUpdated().getTime() });
-  } catch (err) {
-    return jsonOut_({ ok: false, error: String(err) });
-  }
-}
-function doPost(e) {
-  try {
-    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    if (!checkKey_(body.key)) return jsonOut_({ ok: false, error: 'Invalid sync passcode' });
-    const capsule = String(body.capsule || '');
-    if (!capsule) return jsonOut_({ ok: false, error: 'Missing capsule data' });
-    const folder = getSyncFolder_();
-    const fname = safeName_(body.email);
-    const files = folder.getFilesByName(fname);
-    const now = Date.now();
-    if (files.hasNext()) {
-      const f = files.next();
-      f.setContent(capsule);
-    } else {
-      folder.createFile(fname, capsule, MimeType.PLAIN_TEXT);
-    }
-    return jsonOut_({ ok: true, savedAt: now, bytes: capsule.length });
-  } catch (err) {
-    return jsonOut_({ ok: false, error: String(err) });
-  }
-}`;
 
     // ---------- IndexedDB High-Capacity Vault (bypasses 5 MB localStorage cap) ----------
     let _vaultDbPromise = null;
@@ -2004,20 +1981,6 @@ function doPost(e) {
         });
       } catch { return false; }
     }
-    async function idbDel(key) {
-      try {
-        const db = await openVaultDb();
-        if (!db) return false;
-        return await new Promise((resolve) => {
-          try {
-            const tx = db.transaction(IDB_STORE, 'readwrite');
-            tx.objectStore(IDB_STORE).delete(key);
-            tx.oncomplete = () => resolve(true);
-            tx.onerror = () => resolve(false);
-          } catch { resolve(false); }
-        });
-      } catch { return false; }
-    }
 
     function checkStorageHealth() {
       try {
@@ -2039,12 +2002,6 @@ function doPost(e) {
         const isQuota = !!(err && (err.name === 'QuotaExceededError' || err.code === 22));
         try {
           localStorage.removeItem('wordwise_dict_cache_v2');
-          const stale = [];
-          for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
-            if (k && k.startsWith('wordwise_pre_reload_backup_')) stale.push(k);
-          }
-          stale.forEach(k => localStorage.removeItem(k));
           localStorage.setItem(key, serialized);
           return { ok: true, quotaExceeded: false };
         } catch (err2) {
@@ -2088,7 +2045,6 @@ function doPost(e) {
       return out;
     }
 
-    // Strips redundant *CN mirrors & duplicate richDict synonym arrays (~40% smaller localStorage footprint)
     function stripStateForLocalStorage(st) {
       if (!st || typeof st !== 'object') return st;
       return {
@@ -2097,126 +2053,47 @@ function doPost(e) {
       };
     }
 
-    function normalizeEmail(raw) {
-      return String(raw || '').replace(/\s+/g, '').trim().toLowerCase();
-    }
-    function isValidEmail(email) {
-      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-    }
-    function gmailKey(email) {
-      return GMAIL_PREFIX + normalizeEmail(email);
+    function fmtBytes(n) {
+      if (!Number.isFinite(n) || n <= 0) return '0 B';
+      if (n < 1024) return n + ' B';
+      return (Math.round((n / 1024) * 10) / 10) + ' KB';
     }
 
-    function readStoredState(key) {
+    function getDeviceId() {
       try {
-        const raw = localStorage.getItem(key);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object') return null;
-        return normalizeState(parsed);
+        let id = localStorage.getItem('wordwise_device_id_v1');
+        if (!id) {
+          id = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+          localStorage.setItem('wordwise_device_id_v1', id);
+        }
+        return id;
       } catch {
-        return null;
+        return 'dev_local';
       }
     }
 
-    function readLocalBaseState() {
-      return readStoredState(STORAGE_KEY)
-        || readStoredState('wordwise_state_v3')
-        || readStoredState('wordwise_state_v2')
-        || readStoredState('wordwise_state_v1');
-    }
-
-    function readGmailState(email) {
-      const clean = normalizeEmail(email);
-      if (!clean) return null;
-      const direct = readStoredState(GMAIL_PREFIX + clean);
-      if (direct) return direct;
-      for (const pfx of LEGACY_GMAIL_PREFIXES) {
-        const leg = readStoredState(pfx + clean);
-        if (leg) {
-          safeLocalSet(GMAIL_PREFIX + clean, JSON.stringify(stripStateForLocalStorage(leg)));
-          return leg;
-        }
-      }
+    function loadSyncMeta() {
       try {
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          if (!k) continue;
-          const allPrefixes = [GMAIL_PREFIX, ...LEGACY_GMAIL_PREFIXES];
-          const matchedPfx = allPrefixes.find(p => k.startsWith(p));
-          if (matchedPfx && normalizeEmail(k.slice(matchedPfx.length)) === clean) {
-            const st = readStoredState(k);
-            if (st) {
-              safeLocalSet(GMAIL_PREFIX + clean, JSON.stringify(stripStateForLocalStorage(st)));
-              return st;
-            }
-          }
-        }
-      } catch {}
-      return null;
-    }
-
-    function loadAuthMeta() {
-      try {
-        const raw = localStorage.getItem(AUTH_META_KEY);
-        const parsed = raw ? JSON.parse(raw) : {};
-        const seen = new Set();
-        const normProfiles = [];
-        (Array.isArray(parsed.profiles) ? parsed.profiles : []).forEach(p => {
-          if (!p || !p.email) return;
-          const em = normalizeEmail(p.email);
-          if (!em || seen.has(em)) return;
-          seen.add(em);
-          normProfiles.push({ ...p, email: em });
-        });
-        const normCloud = {};
-        if (parsed.cloudEndpoints && typeof parsed.cloudEndpoints === 'object') {
-          Object.entries(parsed.cloudEndpoints).forEach(([k, v]) => {
-            const em = normalizeEmail(k);
-            if (em && v && typeof v === 'object' && v.url) normCloud[em] = v;
-          });
-        }
+        const raw = localStorage.getItem(SYNC_META_KEY);
+        const p = raw ? JSON.parse(raw) : {};
         return {
-          activeEmail: parsed.activeEmail ? normalizeEmail(parsed.activeEmail) : null,
-          lastOwnerEmail: parsed.lastOwnerEmail ? normalizeEmail(parsed.lastOwnerEmail) : null,
-          lastSavedAt: parsed.lastSavedAt || null,
-          profiles: normProfiles,
-          syncCheckpoints: (parsed.syncCheckpoints && typeof parsed.syncCheckpoints === 'object') ? parsed.syncCheckpoints : {},
-          cloudEndpoints: normCloud,
-          preferDeltaSync: parsed.preferDeltaSync !== false
+          deviceId: p.deviceId || getDeviceId(),
+          lastSavedAt: Number(p.lastSavedAt) || 0,
+          lastExportAt: Number(p.lastExportAt) || 0,
+          lastImportAt: Number(p.lastImportAt) || 0,
+          hasRollback: !!p.hasRollback
         };
       } catch {
-        return { activeEmail: null, lastOwnerEmail: null, lastSavedAt: null, profiles: [], syncCheckpoints: {}, cloudEndpoints: {}, preferDeltaSync: true };
+        return { deviceId: getDeviceId(), lastSavedAt: 0, lastExportAt: 0, lastImportAt: 0, hasRollback: false };
       }
     }
-    function saveAuthMeta() {
-      try { localStorage.setItem(AUTH_META_KEY, JSON.stringify(authMeta)); } catch {}
+    function saveSyncMeta() {
+      try { localStorage.setItem(SYNC_META_KEY, JSON.stringify(syncMeta)); } catch {}
     }
 
-    function getProfileSyncCheckpoint() {
-      const k = authMeta.activeEmail || '__guest__';
-      return Number(authMeta.syncCheckpoints?.[k]) || 0;
-    }
-    function setProfileSyncCheckpoint(ts) {
-      if (!authMeta.syncCheckpoints || typeof authMeta.syncCheckpoints !== 'object') authMeta.syncCheckpoints = {};
-      authMeta.syncCheckpoints[authMeta.activeEmail || '__guest__'] = Number(ts) || Date.now();
-      saveAuthMeta();
-    }
-    function getActiveCloudConfig() {
-      if (!authMeta.activeEmail || !authMeta.cloudEndpoints) return null;
-      return authMeta.cloudEndpoints[normalizeEmail(authMeta.activeEmail)] || null;
-    }
-
-    let authMeta = loadAuthMeta();
+    let syncMeta = loadSyncMeta();
     let syncStatusMsg = '';
-    let lastTypedGmail = '';
-    let pendingGmailSwitch = null; // { email, remoteState, localSummary, remoteSummary }
-    let pendingRemoveProfileEmail = null;
-    let cloudSyncBusy = false;
-    let cloudSetupOpen = false;
-    let lastAutoPullAt = 0;
-    let autoCloudPushTimer = null;
-    let linkedFileHandle = null;
+    let lastMergeReport = null;
     let idbVaultActive = false;
     let storageHealth = checkStorageHealth();
     let syncBroadcastChannel = null;
@@ -2232,34 +2109,50 @@ function doPost(e) {
     let pendingSaveAllowEmpty = false;
     let lastSavedSnapshotStr = '';
 
-    function activeStorageKey() {
-      return authMeta.activeEmail ? gmailKey(authMeta.activeEmail) : GUEST_STORAGE_KEY;
+    function readStoredState(key) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return null;
+        return normalizeState(parsed);
+      } catch {
+        return null;
+      }
     }
-    function activeIdbKey() {
-      return authMeta.activeEmail ? ('gmail:' + normalizeEmail(authMeta.activeEmail)) : 'guest';
+
+    function readLegacyGmailFallback() {
+      try {
+        const metaRaw = localStorage.getItem('wordwise_gmail_profiles_v1');
+        if (metaRaw) {
+          const m = JSON.parse(metaRaw);
+          if (m && m.activeEmail) {
+            const em = String(m.activeEmail).trim().toLowerCase();
+            const g = readStoredState('wordwise_gmail_state_v4_' + em);
+            if (g && hasMeaningfulProgress(g)) return g;
+          }
+        }
+      } catch {}
+      return null;
     }
 
     function loadState() {
-      // Strict Gmail-first isolation: never merge STORAGE_KEY back into a loaded Gmail profile
-      if (authMeta.activeEmail) {
-        const gmailSt = readGmailState(authMeta.activeEmail);
-        if (gmailSt) return gmailSt;
-        const localBase = readLocalBaseState();
-        if (localBase && authMeta.lastOwnerEmail === authMeta.activeEmail) return localBase;
-        return normalizeState(DEFAULT_STATE);
-      }
-      const guest = readStoredState(GUEST_STORAGE_KEY);
-      if (guest) return guest;
-      if (!authMeta.lastOwnerEmail) {
-        const legacyLocal = readLocalBaseState();
-        if (legacyLocal) return legacyLocal;
-      }
-      return normalizeState(DEFAULT_STATE);
+      const primary = readStoredState(STORAGE_KEY);
+      if (primary && hasMeaningfulProgress(primary)) return primary;
+      const legacyGmail = readLegacyGmailFallback();
+      if (legacyGmail) return legacyGmail;
+      return primary
+        || readStoredState('wordwise_guest_state_v4')
+        || readStoredState('wordwise_state_v3')
+        || readStoredState('wordwise_state_v2')
+        || readStoredState('wordwise_state_v1')
+        || normalizeState(DEFAULT_STATE);
     }
 
     async function hydrateVaultFromIndexedDB() {
-      const idbSt = await idbGet(activeIdbKey());
-      idbVaultActive = !!(await openVaultDb());
+      const db = await openVaultDb();
+      idbVaultActive = !!db;
+      const idbSt = await idbGet('primary_state');
       if (idbSt && typeof idbSt === 'object') {
         const norm = normalizeState(idbSt);
         if ((norm.stateUpdatedAt || 0) > (state.stateUpdatedAt || 0) && hasMeaningfulProgress(norm)) {
@@ -2271,179 +2164,7 @@ function doPost(e) {
           if (!document.getElementById('authModal').classList.contains('hidden')) renderAuthModal();
         }
       }
-      try {
-        const h = await idbGet('filehandle:' + (authMeta.activeEmail || 'guest'));
-        if (h) linkedFileHandle = h;
-      } catch {}
-    }
-
-    function mergeProgressStates(localSt, remoteSt, opts = {}) {
-      if (!remoteSt || typeof remoteSt !== 'object') return normalizeState(localSt);
-      const base = JSON.parse(JSON.stringify(DEFAULT_STATE));
-      const out = { ...base, ...localSt };
-
-      // 1. Merge deletion tombstones keeping newest timestamp per ID
-      const mergedDeleted = { words: {}, folders: {}, notes: {} };
-      ['words', 'folders', 'notes'].forEach(kind => {
-        const a = (localSt.deletedIds && localSt.deletedIds[kind]) || {};
-        const b = (remoteSt.deletedIds && remoteSt.deletedIds[kind]) || {};
-        const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-        const entries = [];
-        keys.forEach(id => {
-          const ts = Math.max(Number(a[id]) || 0, Number(b[id]) || 0);
-          if (ts > 0) entries.push([id, ts]);
-        });
-        entries.sort((x, y) => y[1] - x[1]);
-        mergedDeleted[kind] = Object.fromEntries(entries.slice(0, 500));
-      });
-      out.deletedIds = mergedDeleted;
-
-      // 2. Custom words (union by id, newest updatedAt wins, honor tombstones)
-      const cwMap = new Map();
-      [...(remoteSt.customWords || []), ...(localSt.customWords || [])].forEach(w => {
-        if (!w || !w.id) return;
-        const ts = Number(w.updatedAt || w.createdAt || 0);
-        const delTs = Number(mergedDeleted.words[w.id] || 0);
-        if (delTs > 0 && ts <= delTs) return;
-        const prev = cwMap.get(w.id);
-        const prevTs = prev ? Number(prev.updatedAt || prev.createdAt || 0) : -1;
-        if (!prev || ts >= prevTs) cwMap.set(w.id, w);
-      });
-      out.customWords = [...cwMap.values()];
-
-      // 3. Folders (union by id, honor folder & word tombstones, newest name wins)
-      const fMap = new Map();
-      [...(remoteSt.folders || []), ...(localSt.folders || [])].forEach(f => {
-        if (!f || !f.id) return;
-        const fTs = Number(f.updatedAt || f.createdAt || 0);
-        if (f.id !== 'incorrect' && f.id !== 'favorites') {
-          const delTs = Number(mergedDeleted.folders[f.id] || 0);
-          if (delTs > 0 && fTs <= delTs) return;
-        }
-        const cleanIds = (Array.isArray(f.wordIds) ? f.wordIds : []).filter(wid => !mergedDeleted.words[wid]);
-        const prev = fMap.get(f.id);
-        if (!prev) {
-          fMap.set(f.id, { ...f, wordIds: [...new Set(cleanIds)], updatedAt: fTs });
-        } else {
-          const prevTs = Number(prev.updatedAt || prev.createdAt || 0);
-          const pickNewer = fTs > prevTs;
-          const nextName = pickNewer ? (f.name || prev.name) : (prev.name || f.name);
-          const nextWordIds = (opts.preferLatestFolderMembership && fTs !== prevTs)
-            ? [...new Set(pickNewer ? cleanIds : prev.wordIds)]
-            : [...new Set([...(prev.wordIds || []), ...cleanIds])];
-          fMap.set(f.id, { ...prev, name: nextName, wordIds: nextWordIds, updatedAt: Math.max(prevTs, fTs) });
-        }
-      });
-      out.folders = [...fMap.values()];
-
-      // 4. WordMeta (dedupe recallHistory by ts + mode, newest u timestamp wins)
-      const wm = {};
-      const wmKeys = new Set([...Object.keys(remoteSt.wordMeta || {}), ...Object.keys(localSt.wordMeta || {})]);
-      wmKeys.forEach(k => {
-        if (mergedDeleted.words[k]) return;
-        const a = (localSt.wordMeta || {})[k];
-        const b = (remoteSt.wordMeta || {})[k];
-        if (!a) { wm[k] = b; return; }
-        if (!b) { wm[k] = a; return; }
-        const hMap = new Map();
-        [...(b.recallHistory || []), ...(a.recallHistory || [])].forEach(h => { if (h) hMap.set((h.ts || 0) + '_' + (h.mode || ''), h); });
-        const recallHistory = [...hMap.values()].sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, 60);
-        wm[k] = {
-          addedAt: Math.min(a.addedAt || Date.now(), b.addedAt || Date.now()),
-          firstAttemptCorrect: a.firstAttemptCorrect !== null && a.firstAttemptCorrect !== undefined ? a.firstAttemptCorrect : b.firstAttemptCorrect,
-          quizAttempts: Math.max(a.quizAttempts || 0, b.quizAttempts || 0),
-          quizWrongCount: Math.max(a.quizWrongCount || 0, b.quizWrongCount || 0),
-          quizCorrectCount: Math.max(a.quizCorrectCount || 0, b.quizCorrectCount || 0),
-          lastWrongAt: Math.max(a.lastWrongAt || 0, b.lastWrongAt || 0) || null,
-          u: Math.max(Number(a.u) || 0, Number(b.u) || 0),
-          recallHistory
-        };
-      });
-      out.wordMeta = wm;
-
-      // 5. SRS (prefer newer u timestamp when present on either side, else higher reps/due)
-      const srs = {};
-      const srsKeys = new Set([...Object.keys(remoteSt.srs || {}), ...Object.keys(localSt.srs || {})]);
-      srsKeys.forEach(k => {
-        if (mergedDeleted.words[k]) return;
-        const a = (localSt.srs || {})[k], b = (remoteSt.srs || {})[k];
-        if (!a) srs[k] = b;
-        else if (!b) srs[k] = a;
-        else {
-          const au = Number(a.u) || 0, bu = Number(b.u) || 0;
-          if (au || bu) srs[k] = au >= bu ? a : b;
-          else srs[k] = ((a.reps || 0) > (b.reps || 0) || ((a.reps || 0) === (b.reps || 0) && (a.due || 0) >= (b.due || 0))) ? a : b;
-        }
-      });
-      out.srs = srs;
-
-      // 6. Notes (union by id, newest updatedAt wins, honor tombstones)
-      const nMap = new Map();
-      [...(remoteSt.notes || []), ...(localSt.notes || [])].forEach(n => {
-        if (!n || !n.id) return;
-        const nTs = Number(n.updatedAt || n.createdAt || 0);
-        const delTs = Number(mergedDeleted.notes[n.id] || 0);
-        if (delTs > 0 && nTs <= delTs) return;
-        const prev = nMap.get(n.id);
-        const prevTs = prev ? Number(prev.updatedAt || prev.createdAt || 0) : -1;
-        if (!prev || nTs >= prevTs) nMap.set(n.id, n);
-      });
-      out.notes = [...nMap.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-
-      // 7. Study days, account age & updated timestamp
-      out.studyDays = [...new Set([...(remoteSt.studyDays || []), ...(localSt.studyDays || [])])].sort();
-      out.accountCreatedAt = Math.min(localSt.accountCreatedAt || Date.now(), remoteSt.accountCreatedAt || Date.now());
-      out.stateUpdatedAt = Math.max(Number(localSt.stateUpdatedAt) || 0, Number(remoteSt.stateUpdatedAt) || 0, Date.now());
-
-      // 8. Stats
-      const la = localSt.stats || {}, ra = remoteSt.stats || {};
-      out.stats = {
-        ...base.stats,
-        ...la,
-        answered: Math.max(la.answered || 0, ra.answered || 0),
-        totalCorrect: Math.max(la.totalCorrect || 0, ra.totalCorrect || 0),
-        totalWrong: Math.max(la.totalWrong || 0, ra.totalWrong || 0),
-        correctFirstTry: Math.max(la.correctFirstTry || 0, ra.correctFirstTry || 0),
-        streak: Math.max(la.streak || 0, ra.streak || 0),
-        bestStreak: Math.max(la.bestStreak || 0, ra.bestStreak || 0),
-        exploredCount: Math.max(la.exploredCount || 0, ra.exploredCount || 0),
-        synonymHits: Math.max(la.synonymHits || 0, ra.synonymHits || 0),
-        dayStreak: Math.max(la.dayStreak || 0, ra.dayStreak || 0),
-        bestDayStreak: Math.max(la.bestDayStreak || 0, ra.bestDayStreak || 0),
-        lastStudyDate: [la.lastStudyDate, ra.lastStudyDate].filter(Boolean).sort().pop() || null,
-        missedIds: [...new Set([...(ra.missedIds || []), ...(la.missedIds || [])])].filter(id => !mergedDeleted.words[id]),
-        exploredIds: [...new Set([...(ra.exploredIds || []), ...(la.exploredIds || [])])],
-        recentResults: (() => {
-          const rMap = new Map();
-          [...(ra.recentResults || []), ...(la.recentResults || [])].forEach((r, idx) => {
-            if (r === null || r === undefined) return;
-            const obj = typeof r === 'object' ? { ok: r.ok ? 1 : 0, ts: r.ts || idx } : { ok: r ? 1 : 0, ts: idx };
-            rMap.set(obj.ts + '_' + obj.ok, obj);
-          });
-          return [...rMap.values()].sort((a, b) => (a.ts || 0) - (b.ts || 0)).slice(-200);
-        })()
-      };
-      return normalizeState(out);
-    }
-
-    function upsertProfileSummary(email, st) {
-      email = normalizeEmail(email);
-      if (!email) return;
-      const now = Date.now();
-      const savedCount = new Set((st.folders || []).flatMap(f => f.wordIds || [])).size;
-      const tot = (st.stats?.totalCorrect || 0) + (st.stats?.totalWrong || 0);
-      const acc = tot > 0 ? Math.round(((st.stats?.totalCorrect || 0) / tot) * 100) : null;
-      const summary = {
-        email,
-        lastSavedAt: now,
-        savedWords: savedCount,
-        answered: st.stats?.answered || 0,
-        dayStreak: st.stats?.dayStreak || 0,
-        accuracy: acc
-      };
-      authMeta.profiles = [summary, ...(authMeta.profiles || []).filter(p => p.email !== email)].slice(0, 10);
-      authMeta.lastSavedAt = now;
-      saveAuthMeta();
+      updateAuthButton();
     }
 
     function cancelPendingAutoSave() {
@@ -2459,22 +2180,10 @@ function doPost(e) {
       const lbl = document.getElementById('authLastSavedLabel');
       if (!lbl) return;
       if (statusText) lbl.textContent = statusText;
-      else if (!storageHealth.ok && !idbVaultActive) lbl.textContent = 'Storage restricted — use .wwsync export';
+      else if (!storageHealth.ok && !idbVaultActive) lbl.textContent = 'Storage restricted — export JSON file';
       else if (saveDirty) lbl.textContent = 'Auto-saving changes…';
-      else if (authMeta.lastSavedAt) lbl.textContent = 'Auto-saved · ' + fmtTime(authMeta.lastSavedAt) + ' ✓';
+      else if (syncMeta.lastSavedAt) lbl.textContent = 'Auto-saved · ' + fmtTime(syncMeta.lastSavedAt) + ' ✓';
       else lbl.textContent = 'Auto-save ready ✓';
-    }
-
-    function scheduleAutoCloudAndFileSync() {
-      if (autoCloudPushTimer) clearTimeout(autoCloudPushTimer);
-      autoCloudPushTimer = setTimeout(() => {
-        autoCloudPushTimer = null;
-        if (linkedFileHandle) writeLinkedSyncFileIfPermitted().catch(() => {});
-        const cfg = getActiveCloudConfig();
-        if (cfg && cfg.url && cfg.autoSync !== false && !cloudSyncBusy) {
-          cloudSyncNow({ mode: 'push', silent: true }).catch(() => {});
-        }
-      }, 2500);
     }
 
     function flushSaveState(opts = {}) {
@@ -2483,63 +2192,36 @@ function doPost(e) {
       if (!isHydrated && !opts.force) return false;
       try {
         state.stateUpdatedAt = Date.now();
-        const compactObj = stripStateForLocalStorage(state);
-        const serialized = JSON.stringify(compactObj);
+        const serialized = JSON.stringify(stripStateForLocalStorage(state));
         const stateHasData = hasMeaningfulProgress(state);
+
+        // Guard against overwriting non-empty local storage with blank state unless explicitly permitted
+        let skipLocal = false;
+        if (!allowEmpty && !stateHasData) {
+          const existing = readStoredState(STORAGE_KEY);
+          if (existing && hasMeaningfulProgress(existing)) skipLocal = true;
+        }
+
         let writeOk = true;
-
-        // Async persist full state to high-capacity IndexedDB vault (never blocked by 5 MB cap)
-        const idbKey = authMeta.activeEmail ? ('gmail:' + normalizeEmail(authMeta.activeEmail)) : 'guest';
-        idbSet(idbKey, state).then(ok => { if (ok) idbVaultActive = true; }).catch(() => {});
-
-        if (authMeta.activeEmail) {
-          const gKey = gmailKey(authMeta.activeEmail);
-          let skipGmail = false;
-          if (!allowEmpty && !stateHasData) {
-            const existingGmail = readGmailState(authMeta.activeEmail);
-            if (existingGmail && hasMeaningfulProgress(existingGmail)) skipGmail = true;
-          }
-          if (!skipGmail) {
-            const res = safeLocalSet(gKey, serialized);
-            writeOk = res.ok;
-            if (res.ok) {
-              safeLocalSet(STORAGE_KEY, serialized);
-              authMeta.lastOwnerEmail = authMeta.activeEmail;
-              upsertProfileSummary(authMeta.activeEmail, state);
-            } else if (res.quotaExceeded) {
-              upsertProfileSummary(authMeta.activeEmail, state);
-            }
-          }
-        } else {
-          let skipGuest = false;
-          if (!allowEmpty && !stateHasData) {
-            const existingGuest = readStoredState(GUEST_STORAGE_KEY);
-            if (existingGuest && hasMeaningfulProgress(existingGuest)) skipGuest = true;
-          }
-          if (!skipGuest) {
-            const res = safeLocalSet(GUEST_STORAGE_KEY, serialized);
-            writeOk = res.ok;
-            if (res.ok) {
-              safeLocalSet(STORAGE_KEY, serialized);
-              authMeta.lastOwnerEmail = null;
-              authMeta.lastSavedAt = Date.now();
-              saveAuthMeta();
-            }
-          }
+        if (!skipLocal) {
+          idbSet('primary_state', state).then(ok => { if (ok) idbVaultActive = true; }).catch(() => {});
+          const res = safeLocalSet(STORAGE_KEY, serialized);
+          writeOk = res.ok;
+          syncMeta.lastSavedAt = state.stateUpdatedAt;
+          saveSyncMeta();
         }
 
         storageHealth = writeOk ? { ok: true, reason: '' } : checkStorageHealth();
         if (writeOk || idbVaultActive) lastSavedSnapshotStr = serialized;
-        updateAutoSaveLabel(writeOk ? '' : (idbVaultActive ? 'Saved in IndexedDB vault ✓' : 'Storage restricted — export .wwsync'));
+        updateAutoSaveLabel(writeOk ? '' : (idbVaultActive ? 'Saved in IndexedDB vault ✓' : 'Storage restricted — export JSON file'));
 
         if (syncBroadcastChannel && !opts.fromBroadcast) {
-          try { syncBroadcastChannel.postMessage({ type: 'state_updated', email: authMeta.activeEmail || null, updatedAt: state.stateUpdatedAt }); } catch {}
+          try { syncBroadcastChannel.postMessage({ type: 'state_updated', updatedAt: state.stateUpdatedAt }); } catch {}
         }
-        if (!opts.skipCloudPush) scheduleAutoCloudAndFileSync();
         return writeOk || idbVaultActive;
       } catch {
         storageHealth = checkStorageHealth();
-        updateAutoSaveLabel('Storage error — export .wwsync');
+        updateAutoSaveLabel('Storage error — export JSON file');
         return false;
       }
     }
@@ -2578,1007 +2260,393 @@ function doPost(e) {
       if (activeTab === 'recall') initRecallSession(recall.folderFilterId || null);
     }
 
-    function statesSemanticallyEqual(a, b) {
-      if (!a || !b) return false;
-      const strip = (s) => {
-        const c = stripStateForLocalStorage(normalizeState(s));
-        delete c.stateUpdatedAt;
-        delete c.accountCreatedAt;
-        if (Array.isArray(c.folders)) c.folders.forEach(f => { delete f.createdAt; delete f.updatedAt; });
-        return JSON.stringify(c);
+    // ---------- Path A: Conflict-Reporting Lossless Merge (Fixes Saved Words Sync) ----------
+    function mergeProgressStatesWithReport(localSt, incomingPayload, meta = {}) {
+      const report = {
+        mode: meta.mode || 'full',
+        schemaVersion: meta.schemaVersion || 4,
+        exportedAt: Number(meta.exportedAt) || 0,
+        sourceDevice: meta.deviceId || '',
+        added: { words: 0, savedLinks: 0, folders: 0, notes: 0, srs: 0 },
+        updated: { words: 0, folders: 0, notes: 0, srs: 0 },
+        deleted: { words: 0, folders: 0, notes: 0, savedLinks: 0 },
+        conflicts: []
       };
-      return strip(a) === strip(b);
-    }
 
-    function writeExplicitSnapshot(email) {
-      try {
-        const e = normalizeEmail(email);
-        if (!e) return false;
-        const payload = { savedAt: Date.now(), state: stripStateForLocalStorage(state) };
-        idbSet('snapshot:' + e, { savedAt: payload.savedAt, state }).catch(() => {});
-        return safeLocalSet(SNAPSHOT_PREFIX + e, JSON.stringify(payload)).ok;
-      } catch { return false; }
-    }
-    function readExplicitSnapshot(email) {
-      try {
-        const raw = localStorage.getItem(SNAPSHOT_PREFIX + normalizeEmail(email));
-        if (!raw) return null;
-        const o = JSON.parse(raw);
-        return o && o.state ? { savedAt: o.savedAt || 0, state: normalizeState(o.state) } : null;
-      } catch { return null; }
-    }
+      const local = normalizeState(localSt);
+      const incRaw = (incomingPayload && typeof incomingPayload === 'object') ? incomingPayload : {};
+      const out = JSON.parse(JSON.stringify(local));
 
-    function activateGmailProfile(rawEmail, mode = 'auto') {
-      const email = normalizeEmail(rawEmail);
-      lastTypedGmail = String(rawEmail || '').trim();
-      if (!isValidEmail(email)) {
-        syncStatusMsg = 'Please enter a valid Gmail address (e.g. name@gmail.com).';
-        renderAuthModal();
-        return;
-      }
+      // 1. Merge deletion tombstones (newest timestamp wins)
+      const del = { words: {}, folders: {}, notes: {}, folderRemovals: {} };
+      ['words', 'folders', 'notes', 'folderRemovals'].forEach(kind => {
+        const a = (local.deletedIds && local.deletedIds[kind]) || {};
+        const b = (incRaw.deletedIds && incRaw.deletedIds[kind]) || {};
+        const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+        const entries = [];
+        keys.forEach(id => {
+          const ts = Math.max(Number(a[id]) || 0, Number(b[id]) || 0);
+          if (ts > 0) entries.push([id, ts]);
+        });
+        entries.sort((x, y) => y[1] - x[1]);
+        del[kind] = Object.fromEntries(entries.slice(0, kind === 'folderRemovals' ? 1000 : 500));
+      });
+      out.deletedIds = del;
 
-      cancelPendingAutoSave();
-      const prevEmail = authMeta.activeEmail ? normalizeEmail(authMeta.activeEmail) : null;
+      // 2. Custom words: match by id OR normalized lowercase `en` and remap IDs so Saved Words never orphan
+      const idRemap = new Map();
+      const byId = new Map(local.customWords.map(w => [w.id, w]));
+      const byEn = new Map(local.customWords.map(w => [String(w.en || '').trim().toLowerCase(), w.id]));
 
-      // Case 1: Switching directly between two Gmail accounts (zero bleed, zero false conflict)
-      if (prevEmail && prevEmail !== email) {
-        if (hasMeaningfulProgress(state)) {
-          flushSaveState({ force: true, skipCloudPush: true });
-          writeExplicitSnapshot(prevEmail);
+      (Array.isArray(incRaw.customWords) ? incRaw.customWords : []).forEach(w => {
+        if (!w || !w.id) return;
+        const wTs = Number(w.updatedAt || w.createdAt || 0);
+        if ((del.words[w.id] || 0) > 0 && wTs <= del.words[w.id]) { report.deleted.words++; return; }
+        const normEn = String(w.en || '').trim().toLowerCase();
+        const targetId = byId.has(w.id) ? w.id : (normEn && byEn.has(normEn) ? byEn.get(normEn) : w.id);
+        if (targetId !== w.id) idRemap.set(w.id, targetId);
+
+        const existing = byId.get(targetId);
+        if (!existing) {
+          byId.set(targetId, { ...w, id: targetId });
+          if (normEn) byEn.set(normEn, targetId);
+          report.added.words++;
+        } else {
+          const exTs = Number(existing.updatedAt || existing.createdAt || 0);
+          const differs = (existing.zhTW || '') !== (w.zhTW || '') || (existing.def || '') !== (w.def || '');
+          if (wTs > exTs) {
+            if (differs && exTs > 0) {
+              report.conflicts.push({ entity: 'word', id: targetId, label: w.en || targetId, localTs: exTs, incomingTs: wTs, resolution: 'Kept newer incoming version' });
+            }
+            byId.set(targetId, { ...existing, ...w, id: targetId });
+            report.updated.words++;
+          } else if (differs && wTs > 0 && wTs < exTs) {
+            report.conflicts.push({ entity: 'word', id: targetId, label: w.en || targetId, localTs: exTs, incomingTs: wTs, resolution: 'Kept newer local version' });
+          }
         }
-        const targetRemote = readGmailState(email);
-        const targetHasData = !!(targetRemote && hasMeaningfulProgress(targetRemote));
-        state = targetHasData ? normalizeState(targetRemote) : normalizeState(DEFAULT_STATE);
-        authMeta.activeEmail = email;
-        authMeta.lastOwnerEmail = email;
-        pendingGmailSwitch = null;
-        lastTypedGmail = '';
-        linkedFileHandle = null;
-        saveAuthMeta();
-        flushSaveState({ force: true, allowEmptyOverwrite: !targetHasData, skipCloudPush: true });
-        if (targetHasData || !readExplicitSnapshot(email)) writeExplicitSnapshot(email);
+      });
 
-        const verified = readGmailState(email);
-        const vs = summarizeProgress(verified || state);
-        const label = targetHasData ? ('Switched to ' + email + ' & restored progress') : ('Switched to new profile ' + email);
-        syncStatusMsg = (verified || idbVaultActive)
-          ? `${label} ✓ (${vs.foldersCount} folders, ${vs.savedWords} saved, ${vs.customWords} custom, ${vs.notesCount} notes, ${vs.answered} answered)`
-          : `${label} (warning: browser storage restricted — export .wwsync)`;
-        reconcileViewsAfterStateLoad();
-        updateAuthButton();
-        render();
-        renderAuthModal();
-        showToast('Active profile: ' + email);
-        hydrateVaultFromIndexedDB().catch(() => {});
-        const cfg = getActiveCloudConfig();
-        if (cfg && cfg.url) cloudSyncNow({ mode: 'both', silent: true }).catch(() => {});
-        return;
-      }
+      out.customWords = [...byId.values()].filter(w => {
+        const wTs = Number(w.updatedAt || w.createdAt || 0);
+        const isDeleted = (del.words[w.id] || 0) > 0 && wTs <= del.words[w.id];
+        if (isDeleted) report.deleted.words++;
+        return !isDeleted;
+      });
 
-      // Case 2: Re-activating the same Gmail profile
-      if (prevEmail && prevEmail === email) {
-        if (mode === 'load') return reloadSavedProfile();
-        flushSaveState({ force: true, skipCloudPush: true });
-        writeExplicitSnapshot(email);
-        const vs = summarizeProgress(state);
-        syncStatusMsg = `Profile ${email} verified & saved ✓ (${vs.foldersCount} folders, ${vs.savedWords} saved, ${vs.customWords} custom, ${vs.notesCount} notes, ${vs.answered} answered)`;
-        renderAuthModal();
-        const cfg = getActiveCloudConfig();
-        if (cfg && cfg.url) cloudSyncNow({ mode: 'both', silent: false }).catch(() => {});
-        else showToast('Profile synced ✓');
-        return;
-      }
+      const mapWordId = (wid) => idRemap.get(wid) || wid;
 
-      // Case 3: Signing in from Guest mode — read saved Gmail profile FIRST
-      const remoteState = readGmailState(email);
-      const remoteHasData = !!(remoteState && hasMeaningfulProgress(remoteState));
-      const localNorm = normalizeState(state);
-      const localHasData = hasMeaningfulProgress(localNorm);
-      const isSameData = remoteState ? statesSemanticallyEqual(localNorm, remoteState) : false;
+      // 3. Folders: ALWAYS set-union wordIds minus explicit folderRemovals & word tombstones (NEVER wipes Saved Words!)
+      const fMap = new Map(local.folders.map(f => [f.id, { ...f, wordIds: [...new Set(f.wordIds || [])] }]));
+      (Array.isArray(incRaw.folders) ? incRaw.folders : []).forEach(f => {
+        if (!f || !f.id) return;
+        const fTs = Number(f.updatedAt || f.createdAt || 0);
+        if (f.id !== 'incorrect' && f.id !== 'favorites' && (del.folders[f.id] || 0) > 0 && fTs <= del.folders[f.id]) return;
 
-      if (remoteHasData && localHasData && !isSameData && mode === 'auto') {
-        pendingGmailSwitch = {
-          email,
-          remoteState,
-          localSummary: summarizeProgress(localNorm),
-          remoteSummary: summarizeProgress(remoteState)
+        const incomingIds = (Array.isArray(f.wordIds) ? f.wordIds : []).map(mapWordId).filter(wid => {
+          if (del.words[wid]) return false;
+          const rmTs = Number(del.folderRemovals[f.id + '::' + wid] || 0);
+          return rmTs === 0 || fTs > rmTs;
+        });
+
+        const cur = fMap.get(f.id);
+        if (!cur) {
+          const uniq = [...new Set(incomingIds)];
+          fMap.set(f.id, { ...f, wordIds: uniq, updatedAt: fTs });
+          report.added.folders++;
+          report.added.savedLinks += uniq.length;
+        } else {
+          const curTs = Number(cur.updatedAt || cur.createdAt || 0);
+          if (cur.name !== f.name && cur.id !== 'incorrect' && cur.id !== 'favorites' && curTs > 0 && fTs > 0) {
+            report.conflicts.push({
+              entity: 'folder', id: f.id, label: cur.name + ' / ' + f.name,
+              localTs: curTs, incomingTs: fTs,
+              resolution: fTs > curTs ? ('Renamed to "' + f.name + '"') : ('Kept "' + cur.name + '"')
+            });
+          }
+          const nextName = (fTs > curTs && f.name) ? f.name : cur.name;
+          const beforeSet = new Set(cur.wordIds);
+          const mergedIds = new Set(cur.wordIds.filter(wid => {
+            if (del.words[wid]) return false;
+            const rmTs = Number(del.folderRemovals[f.id + '::' + wid] || 0);
+            const removed = rmTs > 0 && rmTs >= curTs;
+            if (removed) report.deleted.savedLinks++;
+            return !removed;
+          }));
+          incomingIds.forEach(wid => {
+            if (!beforeSet.has(wid)) report.added.savedLinks++;
+            mergedIds.add(wid);
+          });
+          fMap.set(f.id, { ...cur, name: nextName, wordIds: [...mergedIds], updatedAt: Math.max(curTs, fTs) });
+          if (fTs > curTs) report.updated.folders++;
+        }
+      });
+
+      out.folders = [...fMap.values()].filter(f => {
+        if (f.id === 'incorrect' || f.id === 'favorites') return true;
+        const fTs = Number(f.updatedAt || f.createdAt || 0);
+        const isDeleted = (del.folders[f.id] || 0) > 0 && fTs <= del.folders[f.id];
+        if (isDeleted) report.deleted.folders++;
+        return !isDeleted;
+      });
+
+      // 4. WordMeta (remapped IDs, deduped recallHistory)
+      const wm = { ...(local.wordMeta || {}) };
+      Object.entries(incRaw.wordMeta || {}).forEach(([rawId, b]) => {
+        const k = mapWordId(rawId);
+        if (del.words[k] || !b || typeof b !== 'object') return;
+        const a = wm[k];
+        if (!a) { wm[k] = b; return; }
+        const hMap = new Map();
+        [...(b.recallHistory || []), ...(a.recallHistory || [])].forEach(h => { if (h) hMap.set((h.ts || 0) + '_' + (h.mode || ''), h); });
+        const recallHistory = [...hMap.values()].sort((x, y) => (y.ts || 0) - (x.ts || 0)).slice(0, 60);
+        wm[k] = {
+          addedAt: Math.min(a.addedAt || Date.now(), b.addedAt || Date.now()),
+          firstAttemptCorrect: a.firstAttemptCorrect !== null && a.firstAttemptCorrect !== undefined ? a.firstAttemptCorrect : b.firstAttemptCorrect,
+          quizAttempts: Math.max(a.quizAttempts || 0, b.quizAttempts || 0),
+          quizWrongCount: Math.max(a.quizWrongCount || 0, b.quizWrongCount || 0),
+          quizCorrectCount: Math.max(a.quizCorrectCount || 0, b.quizCorrectCount || 0),
+          lastWrongAt: Math.max(a.lastWrongAt || 0, b.lastWrongAt || 0) || null,
+          u: Math.max(Number(a.u) || 0, Number(b.u) || 0),
+          recallHistory
         };
-        syncStatusMsg = '';
-        renderAuthModal();
-        return;
-      }
+      });
+      Object.keys(wm).forEach(k => { if (del.words[k]) delete wm[k]; });
+      out.wordMeta = wm;
 
-      pendingGmailSwitch = null;
-      lastTypedGmail = '';
-      let actionLabel = '';
-      let allowEmptyOverwrite = false;
+      // 5. SRS (remapped IDs, newest u timestamp wins else higher reps/due)
+      const srs = { ...(local.srs || {}) };
+      Object.entries(incRaw.srs || {}).forEach(([rawId, b]) => {
+        const k = mapWordId(rawId);
+        if (del.words[k] || !b || typeof b !== 'object') return;
+        const a = srs[k];
+        if (!a) { srs[k] = b; report.added.srs++; return; }
+        const au = Number(a.u) || 0, bu = Number(b.u) || 0;
+        const pickB = (au || bu) ? (bu > au) : ((b.reps || 0) > (a.reps || 0) || ((b.reps || 0) === (a.reps || 0) && (b.due || 0) > (a.due || 0)));
+        if (pickB) { srs[k] = b; report.updated.srs++; }
+      });
+      Object.keys(srs).forEach(k => { if (del.words[k]) delete srs[k]; });
+      out.srs = srs;
 
-      if (remoteHasData) {
-        if (mode === 'load' || (!localHasData && mode === 'auto')) {
-          state = normalizeState(remoteState);
-          actionLabel = 'Restored saved progress for ' + email;
-        } else if (mode === 'overwrite') {
-          state = localNorm;
-          allowEmptyOverwrite = true;
-          actionLabel = 'Replaced saved profile with current session for ' + email;
-        } else if (isSameData) {
-          state = normalizeState(remoteState);
-          actionLabel = 'Loaded & verified progress for ' + email;
+      // 6. Notes (newest updatedAt wins, honor tombstones, report text conflicts)
+      const nMap = new Map(local.notes.map(n => [n.id, n]));
+      (Array.isArray(incRaw.notes) ? incRaw.notes : []).forEach(n => {
+        if (!n || !n.id) return;
+        const nTs = Number(n.updatedAt || n.createdAt || 0);
+        if ((del.notes[n.id] || 0) > 0 && nTs <= del.notes[n.id]) { report.deleted.notes++; return; }
+        const linked = n.linkedWordId ? mapWordId(n.linkedWordId) : '';
+        const normNote = { ...n, linkedWordId: linked };
+        const cur = nMap.get(n.id);
+        if (!cur) {
+          nMap.set(n.id, normNote);
+          report.added.notes++;
         } else {
-          state = mergeProgressStates(localNorm, remoteState);
-          actionLabel = 'Loaded & merged progress for ' + email;
+          const curTs = Number(cur.updatedAt || cur.createdAt || 0);
+          const differs = (cur.title || '') !== (normNote.title || '') || (cur.body || '') !== (normNote.body || '');
+          if (nTs > curTs) {
+            if (differs && curTs > 0) {
+              report.conflicts.push({ entity: 'note', id: n.id, label: normNote.title || 'Note', localTs: curTs, incomingTs: nTs, resolution: 'Kept newer incoming version' });
+            }
+            nMap.set(n.id, normNote);
+            report.updated.notes++;
+          } else if (differs && nTs > 0 && nTs < curTs) {
+            report.conflicts.push({ entity: 'note', id: n.id, label: cur.title || 'Note', localTs: curTs, incomingTs: nTs, resolution: 'Kept newer local version' });
+          }
         }
-      } else {
-        state = localNorm;
-        allowEmptyOverwrite = true;
-        actionLabel = localHasData ? ('Saved current progress under ' + email) : ('Created profile for ' + email);
-      }
+      });
+      out.notes = [...nMap.values()].filter(n => {
+        const nTs = Number(n.updatedAt || n.createdAt || 0);
+        const isDeleted = (del.notes[n.id] || 0) > 0 && nTs <= del.notes[n.id];
+        if (isDeleted) report.deleted.notes++;
+        return !isDeleted;
+      }).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 
-      if (localHasData && (mode === 'merge' || mode === 'overwrite' || !remoteHasData)) {
-        try { localStorage.removeItem(GUEST_STORAGE_KEY); } catch {}
-        idbDel('guest').catch(() => {});
-      }
+      // 7. Study days, account age & stats
+      out.studyDays = [...new Set([...(incRaw.studyDays || []), ...(local.studyDays || [])])].sort();
+      out.accountCreatedAt = Math.min(local.accountCreatedAt || Date.now(), incRaw.accountCreatedAt || Date.now());
+      out.stateUpdatedAt = Math.max(Number(local.stateUpdatedAt) || 0, Number(incRaw.stateUpdatedAt) || 0, Date.now());
 
-      authMeta.activeEmail = email;
-      authMeta.lastOwnerEmail = email;
-      linkedFileHandle = null;
-      saveAuthMeta();
-      flushSaveState({ force: true, allowEmptyOverwrite, skipCloudPush: true });
-      writeExplicitSnapshot(email);
-
-      const verified = readGmailState(email);
-      const vs = summarizeProgress(verified || state);
-      syncStatusMsg = (verified || idbVaultActive)
-        ? `${actionLabel} ✓ (${vs.foldersCount} folders, ${vs.savedWords} saved, ${vs.customWords} custom, ${vs.notesCount} notes, ${vs.answered} answered)`
-        : `${actionLabel} (warning: browser storage restricted — export .wwsync)`;
-
-      reconcileViewsAfterStateLoad();
-      updateAuthButton();
-      render();
-      renderAuthModal();
-      showToast('Active profile: ' + email);
-      hydrateVaultFromIndexedDB().catch(() => {});
-      const cfg = getActiveCloudConfig();
-      if (cfg && cfg.url) cloudSyncNow({ mode: 'both', silent: true }).catch(() => {});
-    }
-
-    async function reloadSavedProfile() {
-      const email = authMeta.activeEmail;
-      if (!email) { syncStatusMsg = 'Enter a Gmail address first.'; renderAuthModal(); return; }
-      cancelPendingAutoSave();
-      let snap = await idbGet('snapshot:' + normalizeEmail(email));
-      if (snap && snap.state) snap = { savedAt: snap.savedAt || 0, state: normalizeState(snap.state) };
-      if (!snap) snap = readExplicitSnapshot(email);
-      let src = snap && hasMeaningfulProgress(snap.state) ? snap.state : null;
-      let from = snap ? 'last saved checkpoint (' + fmtTime(snap.savedAt) + ')' : '';
-      if (!src) {
-        const rec = readGmailState(email);
-        if (rec && hasMeaningfulProgress(rec)) { src = rec; from = 'stored profile record'; }
-      }
-      if (!src) {
-        syncStatusMsg = 'No saved progress found for ' + email + ' — nothing to reload (current data kept).';
-        renderAuthModal();
-        showToast('Nothing saved to reload');
-        return;
-      }
-      safeLocalSet('wordwise_pre_reload_backup_' + email, JSON.stringify({ savedAt: Date.now(), state: stripStateForLocalStorage(state) }));
-      state = normalizeState(src);
-      flushSaveState({ force: true, allowEmptyOverwrite: true, skipCloudPush: true });
-      const vs = summarizeProgress(state);
-      syncStatusMsg = `Reloaded ${from} for ${email} ✓ (${vs.foldersCount} folders, ${vs.savedWords} saved, ${vs.customWords} custom, ${vs.notesCount} notes, ${vs.answered} answered)`;
-      reconcileViewsAfterStateLoad();
-      updateAuthButton();
-      render();
-      renderAuthModal();
-      showToast('Reloaded saved data');
-    }
-
-    function saveSnapshotNow() {
-      if (!authMeta.activeEmail) {
-        const inp = document.getElementById('gmailInput');
-        if (inp && inp.value.trim()) return activateGmailProfile(inp.value, 'auto');
-        syncStatusMsg = 'Enter a Gmail address first.';
-        renderAuthModal();
-        return;
-      }
-      const savedOk = flushSaveState({ force: true, allowEmptyOverwrite: true, skipCloudPush: true });
-      const snapOk = writeExplicitSnapshot(authMeta.activeEmail);
-      const vs = summarizeProgress(state);
-      syncStatusMsg = savedOk
-        ? `Checkpoint saved for ${authMeta.activeEmail} (${fmtTime(authMeta.lastSavedAt)} · ${vs.savedWords} saved, ${vs.customWords} custom, ${vs.notesCount} notes, ${vs.answered} answered)${snapOk ? ' ✓' : ''}`
-        : `Warning: browser storage is restricted. Use "Download .wwsync" or "1-Tap Copy Sync Code" below.`;
-      updateAuthButton();
-      renderAuthModal();
-      showToast(savedOk ? 'Checkpoint saved ✓' : 'Export .wwsync to save');
-    }
-
-    function signOutGmail() {
-      const prevEmail = authMeta.activeEmail;
-      if (prevEmail) {
-        if (hasMeaningfulProgress(state)) {
-          flushSaveState({ force: true, skipCloudPush: true });
-          writeExplicitSnapshot(prevEmail);
-        } else {
-          cancelPendingAutoSave();
-        }
-      }
-      authMeta.activeEmail = null;
-      pendingGmailSwitch = null;
-      pendingRemoveProfileEmail = null;
-      lastTypedGmail = '';
-      linkedFileHandle = null;
-      saveAuthMeta();
-
-      state = readStoredState(GUEST_STORAGE_KEY) || normalizeState(DEFAULT_STATE);
-      lastSavedSnapshotStr = JSON.stringify(stripStateForLocalStorage(state));
-      syncStatusMsg = prevEmail
-        ? (`Signed out of ${prevEmail}. Progress stays safely stored on this device.`)
-        : 'Signed out of Gmail profile.';
-
-      reconcileViewsAfterStateLoad();
-      updateAuthButton();
-      render();
-      renderAuthModal();
-      showToast('Signed out');
-    }
-
-    function removeGmailProfile(email) {
-      const clean = normalizeEmail(email);
-      if (!clean) return;
-      if (pendingRemoveProfileEmail !== clean) {
-        pendingRemoveProfileEmail = clean;
-        renderAuthModal();
-        return;
-      }
-      pendingRemoveProfileEmail = null;
-      try {
-        localStorage.removeItem(gmailKey(clean));
-        localStorage.removeItem(SNAPSHOT_PREFIX + clean);
-        localStorage.removeItem('wordwise_pre_reload_backup_' + clean);
-      } catch {}
-      idbDel('gmail:' + clean).catch(() => {});
-      idbDel('snapshot:' + clean).catch(() => {});
-      idbDel('filehandle:' + clean).catch(() => {});
-      authMeta.profiles = (authMeta.profiles || []).filter(p => normalizeEmail(p.email) !== clean);
-      if (authMeta.cloudEndpoints) delete authMeta.cloudEndpoints[clean];
-      if (authMeta.syncCheckpoints) delete authMeta.syncCheckpoints[clean];
-      if (normalizeEmail(authMeta.activeEmail) === clean) {
-        authMeta.activeEmail = null;
-        if (normalizeEmail(authMeta.lastOwnerEmail) === clean) authMeta.lastOwnerEmail = null;
-        linkedFileHandle = null;
-        state = readStoredState(GUEST_STORAGE_KEY) || normalizeState(DEFAULT_STATE);
-        lastSavedSnapshotStr = JSON.stringify(stripStateForLocalStorage(state));
-        reconcileViewsAfterStateLoad();
-      }
-      saveAuthMeta();
-      updateAuthButton();
-      render();
-      renderAuthModal();
-      showToast('Removed profile ' + clean);
-    }
-
-    // ---------- Binary DEFLATE & Incremental Delta Sync Engine (WW5: / WWD5: / .wwsync) ----------
-    function fmtBytes(n) {
-      if (!Number.isFinite(n) || n <= 0) return '0 B';
-      if (n < 1024) return n + ' B';
-      return (Math.round((n / 1024) * 10) / 10) + ' KB';
-    }
-
-    function fnv1a32(uint8) {
-      let h = 0x811c9dc5;
-      for (let i = 0; i < uint8.length; i++) {
-        h ^= uint8[i];
-        h = Math.imul(h, 0x01000193);
-      }
-      return h >>> 0;
-    }
-
-    function bytesToBase64Url(uint8) {
-      const CHUNK = 8192;
-      let bin = '';
-      for (let i = 0; i < uint8.length; i += CHUNK) {
-        bin += String.fromCharCode.apply(null, uint8.subarray(i, i + CHUNK));
-      }
-      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    }
-
-    function base64UrlToBytes(str) {
-      const clean = String(str || '').replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
-      const pad = clean.length % 4 ? '='.repeat(4 - (clean.length % 4)) : '';
-      const bin = atob(clean + pad);
-      const out = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-      return out;
-    }
-
-    async function compressBytesAsync(uint8) {
-      if (typeof CompressionStream === 'function') {
-        try {
-          const cs = new CompressionStream('deflate-raw');
-          const stream = new Blob([uint8]).stream().pipeThrough(cs);
-          const buf = await new Response(stream).arrayBuffer();
-          return { alg: 1, bytes: new Uint8Array(buf) };
-        } catch {}
-      }
-      return { alg: 0, bytes: uint8 };
-    }
-
-    async function decompressBytesAsync(uint8, alg) {
-      if (!alg || alg === 0) return uint8;
-      if (alg === 1) {
-        if (typeof DecompressionStream !== 'function') throw new Error('Browser lacks DecompressionStream support — use Chrome/Safari/Firefox 113+.');
-        const ds = new DecompressionStream('deflate-raw');
-        const stream = new Blob([uint8]).stream().pipeThrough(ds);
-        const buf = await new Response(stream).arrayBuffer();
-        return new Uint8Array(buf);
-      }
-      throw new Error('Unsupported compression algorithm: ' + alg);
-    }
-
-    function compactRichDict(rd) {
-      if (!rd || typeof rd !== 'object') return null;
-      return [
-        rd.posLabel || '',
-        rd.formality || '',
-        (rd.meanings || []).map(m => [m.pos || '', m.def || '', m.zhTW || '']),
-        (rd.sampleGroups || []).map(g => [g.titleTW || '', (g.items || []).map(it => [it.en || '', it.zhTW || ''])]),
-        (rd.synonyms || []).map(sg => [sg.group || '', (sg.list || []).map(it => [it.word || '', it.zhTW || '', it.diff || ''])]),
-        (rd.antonyms || []).map(it => [it.word || '', it.zhTW || '', it.diff || '']),
-        (rd.wordForms || []).map(f => [f.word || '', f.pos || '', f.formality || '', f.meaning || '', f.zhTW || '']),
-        (rd.tenses || []).map(t => [t.tense || '', t.form || '', t.ex || '']),
-        (rd.grammarRules || []).map(g => [g.rule || '', g.ex || '']),
-        (rd.collocations || []).map(c => [c.phrase || '', c.zhTW || '', c.ex || '']),
-        rd.comparisonTitle || '',
-        (rd.comparison || []).map(c => [c.word || '', c.zhTW || '', c.nuance || '']),
-        rd.comparisonExamples || [],
-        (rd.mistakes || []).map(m => [m.wrong || '', m.right || '', m.reason || '']),
-        rd.usageNotesTW || [],
-        rd.etymology ? [
-          (rd.etymology.parts || []).map(p => [p.comp || '', p.origin || '', p.meaning || '']),
-          rd.etymology.summary || '',
-          (rd.etymology.cognates || []).map(c => [c.word || '', c.zhTW || '', c.diff || ''])
-        ] : null,
-        rd.practice || []
-      ];
-    }
-
-    function expandRichDict(c) {
-      if (!Array.isArray(c)) return c || null;
-      const et = Array.isArray(c[15]) ? {
-        parts: (c[15][0] || []).map(p => ({ comp: p[0] || '', origin: p[1] || '', meaning: p[2] || '' })),
-        summary: c[15][1] || '',
-        cognates: (c[15][2] || []).map(x => ({ word: x[0] || '', zhTW: x[1] || '', zhCN: x[1] || '', diff: x[2] || '' }))
-      } : null;
-      const usageNotesTW = Array.isArray(c[14]) ? c[14] : [];
-      return {
-        posLabel: c[0] || '',
-        formality: c[1] || '',
-        meanings: (c[2] || []).map(m => ({ pos: m[0] || '', def: m[1] || '', zhTW: m[2] || '', zhCN: m[2] || '' })),
-        sampleGroups: (c[3] || []).map(g => ({ titleTW: g[0] || '', titleCN: g[0] || '', items: (g[1] || []).map(it => ({ en: it[0] || '', zhTW: it[1] || '', zhCN: it[1] || '' })) })),
-        synonyms: (c[4] || []).map(sg => ({ group: sg[0] || '', list: (sg[1] || []).map(it => ({ word: it[0] || '', zhTW: it[1] || '', zhCN: it[1] || '', diff: it[2] || '' })) })),
-        antonyms: (c[5] || []).map(it => ({ word: it[0] || '', zhTW: it[1] || '', zhCN: it[1] || '', diff: it[2] || '' })),
-        wordForms: (c[6] || []).map(f => ({ word: f[0] || '', pos: f[1] || '', formality: f[2] || '', meaning: f[3] || '', zhTW: f[4] || '', zhCN: f[4] || '' })),
-        tenses: (c[7] || []).map(t => ({ tense: t[0] || '', form: t[1] || '', ex: t[2] || '' })),
-        grammarRules: (c[8] || []).map(g => ({ rule: g[0] || '', ex: g[1] || '' })),
-        collocations: (c[9] || []).map(x => ({ phrase: x[0] || '', zhTW: x[1] || '', zhCN: x[1] || '', ex: x[2] || '' })),
-        comparisonTitle: c[10] || '',
-        comparison: (c[11] || []).map(x => ({ word: x[0] || '', zhTW: x[1] || '', zhCN: x[1] || '', nuance: x[2] || '' })),
-        comparisonExamples: Array.isArray(c[12]) ? c[12] : [],
-        mistakes: (c[13] || []).map(m => ({ wrong: m[0] || '', right: m[1] || '', reason: m[2] || '' })),
-        usageNotesTW,
-        usageNotesCN: usageNotesTW,
-        etymology: et,
-        practice: Array.isArray(c[16]) ? c[16] : []
+      const la = local.stats || {}, ra = incRaw.stats || {};
+      out.stats = {
+        ...local.stats,
+        answered: Math.max(la.answered || 0, ra.answered || 0),
+        totalCorrect: Math.max(la.totalCorrect || 0, ra.totalCorrect || 0),
+        totalWrong: Math.max(la.totalWrong || 0, ra.totalWrong || 0),
+        correctFirstTry: Math.max(la.correctFirstTry || 0, ra.correctFirstTry || 0),
+        streak: Math.max(la.streak || 0, ra.streak || 0),
+        bestStreak: Math.max(la.bestStreak || 0, ra.bestStreak || 0),
+        exploredCount: Math.max(la.exploredCount || 0, ra.exploredCount || 0),
+        synonymHits: Math.max(la.synonymHits || 0, ra.synonymHits || 0),
+        dayStreak: Math.max(la.dayStreak || 0, ra.dayStreak || 0),
+        bestDayStreak: Math.max(la.bestDayStreak || 0, ra.bestDayStreak || 0),
+        lastStudyDate: [la.lastStudyDate, ra.lastStudyDate].filter(Boolean).sort().pop() || null,
+        missedIds: [...new Set([...(ra.missedIds || []).map(mapWordId), ...(la.missedIds || [])])].filter(id => !del.words[id]),
+        exploredIds: [...new Set([...(ra.exploredIds || []).map(mapWordId), ...(la.exploredIds || [])])],
+        recentResults: (() => {
+          const rMap = new Map();
+          [...(ra.recentResults || []), ...(la.recentResults || [])].forEach((r, idx) => {
+            if (r === null || r === undefined) return;
+            const obj = typeof r === 'object' ? { ok: r.ok ? 1 : 0, ts: r.ts || idx } : { ok: r ? 1 : 0, ts: idx };
+            rMap.set(obj.ts + '_' + obj.ok, obj);
+          });
+          return [...rMap.values()].sort((a, b) => (a.ts || 0) - (b.ts || 0)).slice(-200);
+        })()
       };
+
+      return { state: normalizeState(out), report };
     }
 
-    function packRecentResults(arr) {
-      if (!Array.isArray(arr) || !arr.length) return { b: 0, bits: '', dt: [] };
-      const norm = arr.map((r, i) => typeof r === 'object' && r !== null ? { ok: r.ok ? 1 : 0, ts: Number(r.ts) || i } : { ok: r ? 1 : 0, ts: i });
-      const b = Math.round(norm[0].ts / 1000);
-      let prev = b;
-      let bits = '';
-      const dt = [];
-      norm.forEach(r => {
-        bits += r.ok ? '1' : '0';
-        const s = Math.round(r.ts / 1000);
-        dt.push(s - prev);
-        prev = s;
-      });
-      return { b, bits, dt };
+    function mergeProgressStates(localSt, remoteSt) {
+      return mergeProgressStatesWithReport(localSt, remoteSt).state;
     }
 
-    function unpackRecentResults(packed) {
-      if (!packed || typeof packed !== 'object' || !packed.bits) return [];
-      let cur = Number(packed.b) || 0;
-      const dt = Array.isArray(packed.dt) ? packed.dt : [];
-      const out = [];
-      for (let i = 0; i < packed.bits.length; i++) {
-        cur += Number(dt[i]) || 0;
-        out.push({ ok: packed.bits[i] === '1' ? 1 : 0, ts: cur * 1000 });
-      }
-      return out;
-    }
+    // ---------- Full & Incremental/Differential JSON File Export / Import ----------
+    function buildSyncJsonEnvelope(mode = 'full') {
+      const exportedAt = Date.now();
+      const baseSyncTs = mode === 'delta' ? (Number(syncMeta.lastExportAt) || 0) : 0;
+      const isDelta = mode === 'delta' && baseSyncTs > 0;
 
-    function packStateForSync(st, { sinceTs = 0 } = {}) {
-      const isDelta = sinceTs > 0;
-      const words = (st.customWords || []).filter(w => {
-        if (!w || !w.id) return false;
-        if (!isDelta) return true;
-        return Number(w.updatedAt || w.createdAt || 0) > sinceTs;
-      }).map(w => [
-        w.id,
-        w.en || '',
-        w.pos || '',
-        w.level || 'Custom',
-        w.ipa || '',
-        w.audio || '',
-        w.zhTW || '',
-        w.needsTranslation ? 1 : 0,
-        w.def || '',
-        w.ex || '',
-        w.exZhTW || '',
-        w.note || '',
-        w.confusables || [],
-        w.richDict ? 1 : 0,
-        w.richDict ? compactRichDict(w.richDict) : null,
-        (!w.richDict || !(w.richDict.synonyms && w.richDict.synonyms.length)) ? (w.customSynonyms || []).map(s => [s.word || '', s.zhTW || '', s.diff || '']) : [],
-        (!w.richDict || !(w.richDict.antonyms && w.richDict.antonyms.length)) ? (w.customAntonyms || []).map(a => [a.word || '', a.zhTW || '']) : [],
-        Number(w.createdAt) || 0,
-        Number(w.updatedAt || w.createdAt) || 0
-      ]);
+      // 1. Folders changed since baseSyncTs (or all folders in full mode)
+      const folders = (state.folders || []).filter(f =>
+        !isDelta || Number(f.updatedAt || f.createdAt || 0) > baseSyncTs
+      );
 
-      const folders = (st.folders || []).filter(f => {
-        if (!f || !f.id) return false;
-        if (!isDelta) return true;
-        return Number(f.updatedAt || f.createdAt || 0) > sinceTs;
-      }).map(f => [f.id, f.name || '', f.wordIds || [], Number(f.createdAt) || 0, Number(f.updatedAt || f.createdAt) || 0]);
+      // 2. Referential closure: always include customWords referenced by exported folders so Saved Words never orphan
+      const referencedIds = new Set(folders.flatMap(f => f.wordIds || []));
+      const customWords = (state.customWords || [])
+        .filter(w => !isDelta || Number(w.updatedAt || w.createdAt || 0) > baseSyncTs || referencedIds.has(w.id))
+        .map(stripWordDuplicates);
 
-      const notes = (st.notes || []).filter(n => {
-        if (!n || !n.id) return false;
-        if (!isDelta) return true;
-        return Number(n.updatedAt || n.createdAt || 0) > sinceTs;
-      }).map(n => [n.id, n.title || '', n.body || '', n.tag || '', n.linkedWordId || '', Number(n.createdAt) || 0, Number(n.updatedAt || n.createdAt) || 0]);
-
+      const notes = (state.notes || []).filter(n => !isDelta || Number(n.updatedAt || n.createdAt || 0) > baseSyncTs);
       const srs = {};
-      Object.entries(st.srs || {}).forEach(([id, s]) => {
-        if (!s || typeof s !== 'object') return;
-        const u = Number(s.u) || 0;
-        if (isDelta && u <= sinceTs && u !== 0) return;
-        srs[id] = [s.reps || 0, s.interval || 0, Math.round((s.ease || 2.5) * 100), Math.round((s.due || 0) / 1000), s.lapses || 0, s.lastStep || '', Math.round(u / 1000)];
+      Object.entries(state.srs || {}).forEach(([id, s]) => {
+        if (!isDelta || Number(s?.u || 0) > baseSyncTs || referencedIds.has(id)) srs[id] = s;
+      });
+      const wordMeta = {};
+      Object.entries(state.wordMeta || {}).forEach(([id, m]) => {
+        if (!isDelta || Number(m?.u || 0) > baseSyncTs || referencedIds.has(id)) wordMeta[id] = m;
       });
 
-      const meta = {};
-      Object.entries(st.wordMeta || {}).forEach(([id, m]) => {
-        if (!m || typeof m !== 'object') return;
-        const u = Number(m.u) || 0;
-        if (isDelta && u <= sinceTs && u !== 0) return;
-        meta[id] = [
-          Number(m.addedAt) || 0,
-          m.firstAttemptCorrect === true ? 1 : (m.firstAttemptCorrect === false ? 0 : -1),
-          m.quizAttempts || 0,
-          m.quizWrongCount || 0,
-          m.quizCorrectCount || 0,
-          Number(m.lastWrongAt) || 0,
-          Math.round(u / 1000),
-          (m.recallHistory || []).slice(0, 60).map(h => [h.ts || 0, h.mode || '', h.result || '', h.typed || '', h.stepId || h.step || '', h.stepLabel || ''])
-        ];
-      });
-
-      const del = { w: {}, f: {}, n: {} };
-      const mapKind = { words: 'w', folders: 'f', notes: 'n' };
-      ['words', 'folders', 'notes'].forEach(kind => {
-        Object.entries((st.deletedIds && st.deletedIds[kind]) || {}).forEach(([id, ts]) => {
-          const nTs = Number(ts) || 0;
-          if (!isDelta || nTs > sinceTs) del[mapKind[kind]][id] = nTs;
+      const deletedIds = { words: {}, folders: {}, notes: {}, folderRemovals: {} };
+      ['words', 'folders', 'notes', 'folderRemovals'].forEach(kind => {
+        Object.entries((state.deletedIds && state.deletedIds[kind]) || {}).forEach(([k, ts]) => {
+          if (!isDelta || Number(ts) > baseSyncTs) deletedIds[kind][k] = Number(ts);
         });
       });
 
-      const recentRaw = Array.isArray(st.stats?.recentResults) ? st.stats.recentResults : [];
-      const recentFiltered = isDelta ? recentRaw.filter(r => (typeof r === 'object' ? Number(r?.ts) || 0 : 0) > sinceTs) : recentRaw;
-      const sa = st.stats || {};
       return {
-        v: 5,
-        d: isDelta ? 1 : 0,
-        since: sinceTs,
-        t: Date.now(),
-        e: authMeta.activeEmail || '',
-        ac: st.accountCreatedAt || Date.now(),
-        p: [st.accent || 'en-GB', st.speechRate || 0.9, st.deck || 'all', st.quizMode || 'mixed', st.recallFirst ? 1 : 0, st.recallStyle || 'type', st.recallRandomize ? 1 : 0],
-        w: words,
-        f: folders,
-        n: notes,
-        s: srs,
-        m: meta,
-        del,
-        sd: st.studyDays || [],
-        sr: st.streakRestore || {},
-        st: [sa.answered || 0, sa.totalCorrect || 0, sa.totalWrong || 0, sa.correctFirstTry || 0, sa.streak || 0, sa.bestStreak || 0, sa.exploredCount || 0, sa.synonymHits || 0, sa.dayStreak || 0, sa.bestDayStreak || 0, sa.lastStudyDate || null, sa.missedIds || [], sa.exploredIds || []],
-        r: packRecentResults(recentFiltered)
-      };
-    }
-
-    function unpackStateFromSync(packed) {
-      if (!packed || typeof packed !== 'object') throw new Error('Invalid capsule payload.');
-      const customWords = (packed.w || []).map(arr => {
-        const hasRich = !!arr[13];
-        const rd = hasRich ? expandRichDict(arr[14]) : null;
-        const rawSyns = Array.isArray(arr[15]) ? arr[15] : [];
-        const rawAnts = Array.isArray(arr[16]) ? arr[16] : [];
-        return {
-          id: arr[0],
-          en: arr[1],
-          pos: arr[2],
-          deck: 'custom',
-          globalPool: true,
-          level: arr[3] || 'Custom',
-          ipa: arr[4] || '',
-          audio: arr[5] || '',
-          zhTW: arr[6] || '',
-          zhCN: arr[6] || '',
-          needsTranslation: !!arr[7],
-          def: arr[8] || '',
-          ex: arr[9] || '',
-          exZhTW: arr[10] || '',
-          exZhCN: arr[10] || '',
-          note: arr[11] || '',
-          confusables: Array.isArray(arr[12]) ? arr[12] : [],
-          richDict: rd,
-          customSynonyms: rawSyns.map(s => ({ word: s[0] || '', zhTW: s[1] || '', zhCN: s[1] || '', diff: s[2] || '' })),
-          customAntonyms: rawAnts.map(a => ({ word: a[0] || '', zhTW: a[1] || '', zhCN: a[1] || '' })),
-          createdAt: Number(arr[17]) || Date.now(),
-          updatedAt: Number(arr[18] || arr[17]) || Date.now()
-        };
-      });
-
-      const folders = (packed.f || []).map(f => ({
-        id: f[0], name: f[1], wordIds: Array.isArray(f[2]) ? f[2] : [], createdAt: Number(f[3]) || Date.now(), updatedAt: Number(f[4] || f[3]) || Date.now()
-      }));
-      const notes = (packed.n || []).map(n => ({
-        id: n[0], title: n[1], body: n[2], tag: n[3] || '', linkedWordId: n[4] || '', createdAt: Number(n[5]) || Date.now(), updatedAt: Number(n[6] || n[5]) || Date.now()
-      }));
-      const srs = {};
-      Object.entries(packed.s || {}).forEach(([id, arr]) => {
-        srs[id] = { reps: arr[0] || 0, interval: arr[1] || 0, ease: (Number(arr[2]) || 250) / 100, due: (Number(arr[3]) || 0) * 1000, lapses: arr[4] || 0, lastStep: arr[5] || '', u: (Number(arr[6]) || 0) * 1000 };
-      });
-      const wordMeta = {};
-      Object.entries(packed.m || {}).forEach(([id, arr]) => {
-        wordMeta[id] = {
-          addedAt: Number(arr[0]) || Date.now(),
-          firstAttemptCorrect: arr[1] === 1 ? true : (arr[1] === 0 ? false : null),
-          quizAttempts: arr[2] || 0,
-          quizWrongCount: arr[3] || 0,
-          quizCorrectCount: arr[4] || 0,
-          lastWrongAt: Number(arr[5]) || null,
-          u: (Number(arr[6]) || 0) * 1000,
-          recallHistory: (arr[7] || []).map(h => ({ ts: h[0] || 0, mode: h[1] || '', result: h[2] || '', typed: h[3] || '', stepId: h[4] || '', stepLabel: h[5] || '' }))
-        };
-      });
-      const d = packed.del || {};
-      const sa = packed.st || [];
-      const p = packed.p || [];
-      return {
-        email: packed.e || '',
-        isDelta: !!packed.d,
-        stateUpdatedAt: Number(packed.t) || Date.now(),
-        state: normalizeState({
-          script: 'zhTW',
-          accent: p[0] || 'en-GB',
-          speechRate: p[1] || 0.9,
-          deck: p[2] || 'all',
-          quizMode: p[3] || 'mixed',
-          recallFirst: !!p[4],
-          recallStyle: p[5] || 'type',
-          recallRandomize: !!p[6],
-          accountCreatedAt: Number(packed.ac) || Date.now(),
-          stateUpdatedAt: Number(packed.t) || Date.now(),
+        app: 'WordWise',
+        schemaVersion: SYNC_SCHEMA_VERSION,
+        mode: isDelta ? 'delta' : 'full',
+        deviceId: syncMeta.deviceId || getDeviceId(),
+        baseSyncTs,
+        exportedAt,
+        payload: {
+          accent: state.accent,
+          speechRate: state.speechRate,
+          deck: state.deck,
+          quizMode: state.quizMode,
+          recallFirst: state.recallFirst,
+          recallStyle: state.recallStyle,
+          recallRandomize: state.recallRandomize,
+          accountCreatedAt: state.accountCreatedAt,
+          stateUpdatedAt: exportedAt,
+          studyDays: state.studyDays || [],
+          streakRestore: state.streakRestore || {},
+          stats: state.stats,
           customWords,
-          folders: folders.length ? folders : JSON.parse(JSON.stringify(DEFAULT_STATE.folders)),
+          folders,
           notes,
           srs,
           wordMeta,
-          deletedIds: { words: d.w || {}, folders: d.f || {}, notes: d.n || {} },
-          studyDays: Array.isArray(packed.sd) ? packed.sd : [],
-          streakRestore: packed.sr || {},
-          stats: {
-            answered: sa[0] || 0,
-            totalCorrect: sa[1] || 0,
-            totalWrong: sa[2] || 0,
-            correctFirstTry: sa[3] || 0,
-            streak: sa[4] || 0,
-            bestStreak: sa[5] || 0,
-            exploredCount: sa[6] || 0,
-            synonymHits: sa[7] || 0,
-            dayStreak: sa[8] || 0,
-            bestDayStreak: sa[9] || 0,
-            lastStudyDate: sa[10] || null,
-            missedIds: Array.isArray(sa[11]) ? sa[11] : [],
-            exploredIds: Array.isArray(sa[12]) ? sa[12] : [],
-            recentResults: unpackRecentResults(packed.r)
-          }
-        })
+          deletedIds
+        }
       };
     }
 
-    async function encodeSyncCapsuleAsync({ delta = false } = {}) {
-      const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-      const checkpoint = delta ? getProfileSyncCheckpoint() : 0;
-      const isDelta = !!(delta && checkpoint > 0);
-      const sinceTs = isDelta ? checkpoint : 0;
-      const packed = packStateForSync(state, { sinceTs });
-      const rawJson = JSON.stringify(packed);
-      const enc = new TextEncoder();
-      const rawBytes = enc.encode(rawJson);
-      const { alg, bytes: compBytes } = await compressBytesAsync(rawBytes);
-      const crc = fnv1a32(compBytes);
-      const crcHex = crc.toString(16).padStart(8, '0');
-      const b64 = bytesToBase64Url(compBytes);
-      const prefix = isDelta ? 'WWD5' : 'WW5';
-      const code = `${prefix}:${alg}.${crcHex}.${b64}`;
-
-      // Binary .wwsync header: 'W','W','5', (isDelta?0x10:0)|alg, crc32 BE (4B), payload
-      const binary = new Uint8Array(8 + compBytes.length);
-      binary[0] = 0x57; binary[1] = 0x57; binary[2] = 0x35;
-      binary[3] = (isDelta ? 0x10 : 0x00) | (alg & 0x0f);
-      binary[4] = (crc >>> 24) & 0xff;
-      binary[5] = (crc >>> 16) & 0xff;
-      binary[6] = (crc >>> 8) & 0xff;
-      binary[7] = crc & 0xff;
-      binary.set(compBytes, 8);
-
-      const legacyJsonBytes = enc.encode(buildBackupPayload()).length;
-      const savingsPct = legacyJsonBytes > 0 ? Math.max(0, Math.round((1 - (code.length / legacyJsonBytes)) * 100)) : 0;
-      const elapsedMs = Math.max(0, Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0));
-      return {
-        code,
-        binary,
-        isDelta,
-        alg,
-        crcHex,
-        rawBytes: rawBytes.length,
-        compressedBytes: compBytes.length,
-        legacyJsonBytes,
-        savingsPct,
-        elapsedMs,
-        counts: { words: packed.w.length, folders: packed.f.length, notes: packed.n.length, srs: Object.keys(packed.s).length }
-      };
+    function buildBackupPayload(mode = 'full') {
+      return JSON.stringify(buildSyncJsonEnvelope(mode));
     }
 
-    function buildCloudPairingToken() {
-      const cfg = getActiveCloudConfig();
-      if (!authMeta.activeEmail || !cfg || !cfg.url) return null;
-      const json = JSON.stringify({ e: authMeta.activeEmail, u: cfg.url, k: cfg.syncKey || '' });
-      const b64 = bytesToBase64Url(new TextEncoder().encode(json));
-      const token = 'WWPAIR:' + b64;
-      const url = /^https?:|^file:/.test(location.href) ? (location.href.split('#')[0] + '#wwpair=' + b64) : token;
-      return { token, url };
-    }
-
-    async function applyCloudPairingToken(rawB64OrToken) {
+    async function exportSyncJsonFile(mode = 'full', useShare = false) {
       try {
-        const b64 = String(rawB64OrToken || '').trim().replace(/^WWPAIR:/i, '').replace(/^#?wwpair=/i, '');
-        const json = new TextDecoder().decode(base64UrlToBytes(b64));
-        const obj = JSON.parse(json);
-        if (!obj || !isValidEmail(obj.e) || !obj.u || !/^https:\/\//i.test(obj.u)) {
-          syncStatusMsg = 'Invalid device pairing token.';
-          renderAuthModal();
-          return false;
-        }
-        const email = normalizeEmail(obj.e);
-        if (!authMeta.cloudEndpoints) authMeta.cloudEndpoints = {};
-        authMeta.cloudEndpoints[email] = { url: String(obj.u).trim(), syncKey: String(obj.k || ''), autoSync: true, lastCloudSyncAt: 0 };
-        saveAuthMeta();
-        if (authMeta.activeEmail !== email) activateGmailProfile(email, 'auto');
-        syncStatusMsg = `Paired Google Drive Cloud Sync for ${email} ✓ — syncing now…`;
-        renderAuthModal();
-        await cloudSyncNow({ mode: 'both', silent: false });
-        return true;
-      } catch (err) {
-        syncStatusMsg = 'Pairing failed: ' + (err?.message || 'corrupted pairing code');
-        renderAuthModal();
-        return false;
-      }
-    }
+        const envelope = buildSyncJsonEnvelope(mode);
+        const jsonText = JSON.stringify(envelope);
+        const stamp = new Date(envelope.exportedAt).toISOString().slice(0, 16).replace(/[:T]/g, '-');
+        const filename = `wordwise-${envelope.mode}-${stamp}.json`;
+        const blob = new Blob([jsonText], { type: 'application/json' });
+        const sizeStr = fmtBytes(blob.size);
 
-    async function decodeAndApplySyncCapsuleAsync(input, { sourceLabel = 'Sync Capsule' } = {}) {
-      try {
-        let alg = 1;
-        let expectedCrc = 0;
-        let compBytes = null;
-
-        if (input instanceof ArrayBuffer) input = new Uint8Array(input);
-        if (input instanceof Uint8Array) {
-          if (input.length < 8 || input[0] !== 0x57 || input[1] !== 0x57 || input[2] !== 0x35) {
-            throw new Error('Not a valid .wwsync binary capsule.');
-          }
-          alg = input[3] & 0x0f;
-          expectedCrc = (((input[4] << 24) | (input[5] << 16) | (input[6] << 8) | input[7]) >>> 0);
-          compBytes = input.subarray(8);
-        } else {
-          let s = String(input || '').trim();
-          const hashSyncM = s.match(/#wwsync=([A-Za-z0-9._:-]+)/);
-          const hashPairM = s.match(/#wwpair=([A-Za-z0-9_-]+)/);
-          if (hashPairM || /^WWPAIR:/i.test(s)) return await applyCloudPairingToken(hashPairM ? hashPairM[1] : s);
-          if (hashSyncM) s = decodeURIComponent(hashSyncM[1]);
-          const m = s.match(/^(WWD?5):(\d+)\.([0-9a-fA-F]{8})\.([A-Za-z0-9_-]+)$/);
-          if (!m) throw new Error('Invalid sync code format (expected WW5: or WWD5:).');
-          alg = parseInt(m[2], 10);
-          expectedCrc = parseInt(m[3], 16) >>> 0;
-          compBytes = base64UrlToBytes(m[4]);
-        }
-
-        const actualCrc = fnv1a32(compBytes);
-        if (actualCrc !== expectedCrc) {
-          throw new Error('Sync code checksum mismatch — copy/paste was truncated or modified.');
-        }
-        const rawBytes = await decompressBytesAsync(compBytes, alg);
-        const packed = JSON.parse(new TextDecoder().decode(rawBytes));
-        const decoded = unpackStateFromSync(packed);
-
-        if (decoded.email && isValidEmail(decoded.email) && !authMeta.activeEmail) {
-          authMeta.activeEmail = normalizeEmail(decoded.email);
-          authMeta.lastOwnerEmail = authMeta.activeEmail;
-          saveAuthMeta();
-        }
-        state = mergeProgressStates(state, decoded.state, { preferLatestFolderMembership: true });
-        flushSaveState({ force: true, allowEmptyOverwrite: true, skipCloudPush: true });
-        if (authMeta.activeEmail) writeExplicitSnapshot(authMeta.activeEmail);
-        setProfileSyncCheckpoint(Date.now());
-
-        const vs = summarizeProgress(state);
-        syncStatusMsg = `${sourceLabel} (${decoded.isDelta ? 'Delta' : 'Full'} · ${fmtBytes(compBytes.length)}) merged & verified ✓ (${vs.foldersCount} folders, ${vs.savedWords} saved, ${vs.customWords} custom, ${vs.notesCount} notes, ${vs.answered} answered)`;
-        reconcileViewsAfterStateLoad();
-        updateAuthButton();
-        render();
-        renderAuthModal();
-        showToast(decoded.isDelta ? 'Delta synced ✓' : 'Capsule synced ✓');
-        return true;
-      } catch (err) {
-        syncStatusMsg = 'Sync import failed: ' + (err?.message || 'Unable to decode capsule');
-        renderAuthModal();
-        return false;
-      }
-    }
-
-    // ---------- Google Drive Personal Cloud Auto-Sync ----------
-    async function fetchWithTimeout(url, opts = {}, ms = 12000) {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), ms);
-      try { return await fetch(url, { ...opts, signal: ctrl.signal }); }
-      finally { clearTimeout(timer); }
-    }
-
-    async function cloudSyncNow({ mode = 'both', silent = false } = {}) {
-      if (cloudSyncBusy) return false;
-      const email = authMeta.activeEmail;
-      const cfg = getActiveCloudConfig();
-      if (!email || !cfg || !cfg.url) {
-        if (!silent) { syncStatusMsg = 'Sign in with Gmail and connect your Google Drive Sync URL first.'; renderAuthModal(); }
-        return false;
-      }
-      cloudSyncBusy = true;
-      if (!silent) { syncStatusMsg = 'Syncing with Google Drive…'; renderAuthModal(); }
-      try {
-        // 1. Pull remote capsule
-        const sep = cfg.url.includes('?') ? '&' : '?';
-        const getUrl = cfg.url + sep + 'email=' + encodeURIComponent(email) + '&key=' + encodeURIComponent(cfg.syncKey || '') + '&_t=' + Date.now();
-        const getRes = await fetchWithTimeout(getUrl, { method: 'GET', redirect: 'follow' }, 12000);
-        const getJson = await getRes.json();
-        if (!getJson || !getJson.ok) throw new Error(getJson?.error || 'Google Drive rejected GET request');
-
-        let pulledCountMsg = 'No remote copy yet';
-        if (!getJson.empty && getJson.capsule) {
-          const prevCustom = state.customWords.length;
-          await decodeAndApplySyncCapsuleAsync(getJson.capsule, { sourceLabel: 'Google Drive Pull' });
-          pulledCountMsg = `Pulled (${state.customWords.length} custom words, ${state.customWords.length >= prevCustom ? '+' + (state.customWords.length - prevCustom) : 0})`;
-        }
-
-        // 2. Push compact WW5 capsule using text/plain (avoids CORS OPTIONS preflight!)
-        if (mode !== 'pull') {
-          const cap = await encodeSyncCapsuleAsync({ delta: false });
-          const postRes = await fetchWithTimeout(cfg.url, {
-            method: 'POST',
-            redirect: 'follow',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ email, key: cfg.syncKey || '', capsule: cap.code })
-          }, 12000);
-          const postJson = await postRes.json();
-          if (!postJson || !postJson.ok) throw new Error(postJson?.error || 'Google Drive rejected POST request');
-          cfg.lastCloudSyncAt = Date.now();
-          authMeta.cloudEndpoints[email] = cfg;
-          setProfileSyncCheckpoint(cfg.lastCloudSyncAt);
-          if (!silent) {
-            syncStatusMsg = `Google Drive synced ✓ (${pulledCountMsg} · pushed ${fmtBytes(cap.code.length)}, ${cap.savingsPct}% smaller than JSON)`;
-            showToast('Google Drive synced ✓');
-          }
-        } else if (!silent) {
-          cfg.lastCloudSyncAt = Date.now();
-          authMeta.cloudEndpoints[email] = cfg;
-          saveAuthMeta();
-          syncStatusMsg = `Google Drive pulled ✓ (${pulledCountMsg})`;
-        }
-        lastAutoPullAt = Date.now();
-        return true;
-      } catch (err) {
-        if (!silent) {
-          const isBlocked = /Failed to fetch|NetworkError|Load failed|AbortError/i.test(err?.message || '');
-          syncStatusMsg = isBlocked
-            ? 'Google Drive sync could not reach script.google.com (offline, wrong Web App URL, or blocked inside preview sandbox). Open standalone index.html in Chrome/Safari, or use 1-Tap Copy / .wwsync file.'
-            : 'Google Drive sync error: ' + (err?.message || 'Unknown error');
-        }
-        return false;
-      } finally {
-        cloudSyncBusy = false;
-        if (!document.getElementById('authModal').classList.contains('hidden')) renderAuthModal();
-      }
-    }
-
-    // ---------- Live Linked Sync File (.wwsync via File System Access API) ----------
-    async function linkLiveSyncFile() {
-      if (typeof window.showSaveFilePicker !== 'function') {
-        syncStatusMsg = 'Live file auto-sync requires desktop Chrome/Edge. On mobile, use "Google Drive (.wwsync)" or "1-Tap Copy Sync Code".';
-        renderAuthModal();
-        return false;
-      }
-      try {
-        const handle = await window.showSaveFilePicker({
-          suggestedName: 'WordWise-Sync.wwsync',
-          types: [{ description: 'WordWise Binary Sync Capsule', accept: { 'application/octet-stream': ['.wwsync'] } }]
-        });
-        linkedFileHandle = handle;
-        await idbSet('filehandle:' + (authMeta.activeEmail || 'guest'), handle);
-        const cap = await encodeSyncCapsuleAsync({ delta: false });
-        const writable = await handle.createWritable();
-        await writable.write(cap.binary);
-        await writable.close();
-        setProfileSyncCheckpoint(Date.now());
-        syncStatusMsg = `Linked live sync file "${handle.name}" ✓ (${fmtBytes(cap.binary.length)} binary, ${cap.savingsPct}% smaller than JSON). Updates save automatically.`;
-        renderAuthModal();
-        showToast('Live sync file linked ✓');
-        return true;
-      } catch (err) {
-        if (err && err.name !== 'AbortError') {
-          syncStatusMsg = 'Could not link file: ' + (err.message || 'Permission denied');
-          renderAuthModal();
-        }
-        return false;
-      }
-    }
-
-    async function writeLinkedSyncFileIfPermitted() {
-      if (!linkedFileHandle) return false;
-      try {
-        const perm = linkedFileHandle.queryPermission ? await linkedFileHandle.queryPermission({ mode: 'readwrite' }) : 'granted';
-        if (perm !== 'granted') return false;
-        const cap = await encodeSyncCapsuleAsync({ delta: false });
-        const writable = await linkedFileHandle.createWritable();
-        await writable.write(cap.binary);
-        await writable.close();
-        setProfileSyncCheckpoint(Date.now());
-        return true;
-      } catch { return false; }
-    }
-
-    async function pullFromLinkedSyncFile() {
-      if (!linkedFileHandle || typeof linkedFileHandle.getFile !== 'function') return linkLiveSyncFile();
-      try {
-        const perm = linkedFileHandle.queryPermission ? await linkedFileHandle.queryPermission({ mode: 'read' }) : 'granted';
-        if (perm !== 'granted' && linkedFileHandle.requestPermission) {
-          const req = await linkedFileHandle.requestPermission({ mode: 'read' });
-          if (req !== 'granted') return false;
-        }
-        const file = await linkedFileHandle.getFile();
-        const buf = await file.arrayBuffer();
-        return await decodeAndApplySyncCapsuleAsync(new Uint8Array(buf), { sourceLabel: `Live File "${file.name}"` });
-      } catch (err) {
-        syncStatusMsg = 'Could not read linked file: ' + (err?.message || 'Unknown error');
-        renderAuthModal();
-        return false;
-      }
-    }
-
-    function buildBackupPayload() {
-      return JSON.stringify({ app: 'WordWise', version: 4, email: authMeta.activeEmail || null, exportedAt: Date.now(), state }, null, 2);
-    }
-
-    async function exportBackupFile(dest = 'local') {
-      try {
-        const cap = await encodeSyncCapsuleAsync({ delta: false });
-        const slug = authMeta.activeEmail ? authMeta.activeEmail.replace(/[^a-z0-9]/gi, '_') + '-' : '';
-        const filename = 'wordwise-' + slug + dateKey(0) + '.wwsync';
-        const blob = new Blob([cap.binary], { type: 'application/octet-stream' });
-
-        // Mobile 1-tap Share sheet straight to Google Drive app
-        if (dest === 'drive' && typeof File === 'function' && navigator.canShare) {
-          const shareFile = new File([blob], filename, { type: 'application/octet-stream' });
+        if (useShare && typeof File === 'function' && navigator.canShare) {
+          const shareFile = new File([blob], filename, { type: 'application/json' });
           if (navigator.canShare({ files: [shareFile] })) {
             try {
-              await navigator.share({ files: [shareFile], title: 'WordWise Sync Capsule' });
-              setProfileSyncCheckpoint(Date.now());
-              syncStatusMsg = `Shared "${filename}" (${fmtBytes(cap.binary.length)} · ${cap.savingsPct}% smaller than JSON) ✓`;
+              await navigator.share({ files: [shareFile], title: 'WordWise JSON Backup' });
+              syncMeta.lastExportAt = envelope.exportedAt;
+              saveSyncMeta();
+              syncStatusMsg = `Shared "${filename}" (${envelope.mode.toUpperCase()} · ${sizeStr} · v${envelope.schemaVersion}) ✓`;
               renderAuthModal();
-              showToast('Ready for Google Drive!');
-              return;
-            } catch (e) {
-              if (e && e.name === 'AbortError') return;
+              showToast('Shared JSON backup ✓');
+              return true;
+            } catch (err) {
+              if (err && err.name === 'AbortError') return false;
             }
           }
         }
 
-        let downloaded = false;
-        try {
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = filename;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 1500);
-          downloaded = true;
-        } catch {}
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
 
-        setProfileSyncCheckpoint(Date.now());
-        if (dest === 'drive') {
-          if (navigator.clipboard?.writeText) navigator.clipboard.writeText(cap.code).catch(() => {});
-          try { window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener,noreferrer'); } catch {}
-          syncStatusMsg = `Google Drive opened! ${downloaded ? `Downloaded "${filename}" (${fmtBytes(cap.binary.length)}, ${cap.savingsPct}% smaller than JSON). ` : ''}Upload it to My Drive — compact WW5 code also copied to clipboard (zero lag).`;
-          renderAuthModal();
-          showToast('Saved compact .wwsync!');
-        } else {
-          syncStatusMsg = downloaded
-            ? `Exported "${filename}" (${fmtBytes(cap.binary.length)} binary · ${cap.savingsPct}% smaller than ${fmtBytes(cap.legacyJsonBytes)} JSON · ${cap.elapsedMs} ms) ✓`
-            : 'Download blocked by browser — tap "1-Tap Copy Sync Code" below.';
-          renderAuthModal();
-          showToast(downloaded ? `Exported ${fmtBytes(cap.binary.length)}!` : 'Use 1-Tap Copy');
-        }
+        syncMeta.lastExportAt = envelope.exportedAt;
+        saveSyncMeta();
+        const savedLinksCount = new Set((envelope.payload.folders || []).flatMap(f => f.wordIds || [])).size;
+        syncStatusMsg = `Downloaded "${filename}" (${envelope.mode.toUpperCase()} · ${sizeStr} · ${envelope.payload.customWords.length} custom words, ${savedLinksCount} saved words, ${envelope.payload.notes.length} notes) ✓`;
+        renderAuthModal();
+        showToast(`Downloaded ${sizeStr} JSON ✓`);
+        return true;
       } catch (err) {
         syncStatusMsg = 'Export failed: ' + (err?.message || 'Unknown error');
         renderAuthModal();
+        return false;
       }
     }
 
-    async function copyBackupJson() {
-      try {
-        const useDelta = authMeta.preferDeltaSync !== false && getProfileSyncCheckpoint() > 0;
-        const cap = await encodeSyncCapsuleAsync({ delta: useDelta });
-        // NEVER dump giant strings into #pasteBackupArea — zero textarea DOM lag!
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(cap.code);
-          if (useDelta || !getProfileSyncCheckpoint()) setProfileSyncCheckpoint(Date.now());
-          syncStatusMsg = `Copied ${cap.isDelta ? 'Delta (WWD5)' : 'Full (WW5)'} Sync Code: ${fmtBytes(cap.code.length)} (${cap.savingsPct}% smaller than ${fmtBytes(cap.legacyJsonBytes)} JSON · ${cap.elapsedMs} ms) ✓`;
-          renderAuthModal();
-          showToast(`Copied ${fmtBytes(cap.code.length)} sync code ✓`);
-        } else {
-          syncStatusMsg = 'Clipboard write blocked in this browser — tap "Download .wwsync" instead.';
-          renderAuthModal();
-          showToast('Use Download .wwsync');
-        }
-      } catch (err) {
-        syncStatusMsg = 'Copy failed — try "Download .wwsync" instead.';
-        renderAuthModal();
-      }
+    async function savePreImportRollback() {
+      const snap = { savedAt: Date.now(), state: stripStateForLocalStorage(state) };
+      await idbSet('pre_import_rollback', { savedAt: snap.savedAt, state });
+      safeLocalSet(ROLLBACK_KEY, JSON.stringify(snap));
+      syncMeta.hasRollback = true;
+      saveSyncMeta();
     }
 
-    async function pasteFromClipboardOneTap() {
-      if (navigator.clipboard?.readText) {
+    async function undoLastImport() {
+      let snap = await idbGet('pre_import_rollback');
+      if (!snap || !snap.state) {
         try {
-          const text = await navigator.clipboard.readText();
-          if (text && text.trim()) {
-            return await importBackupJsonString(text);
-          }
-          syncStatusMsg = 'Clipboard is empty — tap "1-Tap Copy Sync Code" on your other device first.';
-          renderAuthModal();
-          return false;
+          const raw = localStorage.getItem(ROLLBACK_KEY);
+          if (raw) snap = JSON.parse(raw);
         } catch {}
       }
-      const drawer = document.getElementById('manualImportDrawer');
-      if (drawer) drawer.open = true;
-      const box = document.getElementById('pasteBackupArea');
-      if (box) setTimeout(() => box.focus(), 40);
-      syncStatusMsg = 'Clipboard read needs permission — press Ctrl+V / Paste in the box below (auto-imports without lag).';
+      if (!snap || !snap.state) {
+        syncStatusMsg = 'No pre-import backup available to restore.';
+        renderAuthModal();
+        return false;
+      }
+      state = normalizeState(snap.state);
+      flushSaveState({ force: true, allowEmptyOverwrite: true });
+      lastMergeReport = null;
+      syncStatusMsg = `Restored state from before last import (${fmtTime(snap.savedAt)}) ✓`;
+      reconcileViewsAfterStateLoad();
+      updateAuthButton();
+      render();
       renderAuthModal();
-      return false;
+      showToast('Undid last import ✓');
+      return true;
     }
 
     function parseCsvLine(line, delim = ',') {
@@ -3691,20 +2759,14 @@ function doPost(e) {
       return items;
     }
 
-    function importBackupJsonString(rawText) {
+    async function importBackupJsonString(rawText, sourceLabel = 'File') {
       const trimmed = String(rawText || '').trim();
       if (!trimmed) {
-        syncStatusMsg = 'Paste a WW5/WWD5 sync code, pairing link, CSV/word list, or JSON backup first.';
+        syncStatusMsg = 'Select a JSON backup file or CSV/word list first.';
         renderAuthModal();
         return false;
       }
 
-      // 0. Compact WW5:/WWD5: capsules, WWPAIR: tokens, or #wwsync=/#wwpair= URLs (async DEFLATE)
-      if (/^(WWD?5|WWPAIR):/i.test(trimmed) || /#ww(?:sync|pair)=/i.test(trimmed)) {
-        return decodeAndApplySyncCapsuleAsync(trimmed, { sourceLabel: 'Sync Code' });
-      }
-
-      // 1. Legacy JSON backup or Rich Gemini JSON array
       const unfenced = typeof stripJsonCodeFences === 'function' ? stripJsonCodeFences(trimmed) : trimmed;
       let parsed = null;
       let jsonOk = false;
@@ -3713,6 +2775,7 @@ function doPost(e) {
       }
 
       if (jsonOk && parsed) {
+        // 1a. Rich Gemini JSON array or single rich word object
         if (Array.isArray(parsed) || (parsed && typeof parsed === 'object' && typeof parsed.word === 'string' && Array.isArray(parsed.meanings))) {
           const gRes = parseAndImportGeminiJson(unfenced, { dupMode: 'skip', addToRecall: false });
           if (!gRes.ok) {
@@ -3720,7 +2783,6 @@ function doPost(e) {
             renderAuthModal();
             return false;
           }
-          if (authMeta.activeEmail) writeExplicitSnapshot(authMeta.activeEmail);
           syncStatusMsg = 'Imported ' + gRes.imported.length + ' rich word(s)' + (gRes.duplicates.length ? ' (skipped ' + gRes.duplicates.length + ' duplicate)' : '') + ' · saved ✓';
           updateAuthButton();
           render();
@@ -3729,24 +2791,28 @@ function doPost(e) {
           return true;
         }
 
-        const incoming = parsed.state || parsed;
+        // 1b. WordWise v5 (payload) or legacy v4 (state) JSON backup
+        const incoming = parsed.payload || parsed.state || parsed;
         if (incoming && typeof incoming === 'object' && (incoming.stats || incoming.folders || incoming.customWords || incoming.notes)) {
-          state = mergeProgressStates(state, incoming);
-          if (parsed.email && isValidEmail(parsed.email) && !authMeta.activeEmail) {
-            authMeta.activeEmail = normalizeEmail(parsed.email);
-            authMeta.lastOwnerEmail = authMeta.activeEmail;
-            saveAuthMeta();
-          }
+          await savePreImportRollback();
+          const { state: merged, report } = mergeProgressStatesWithReport(state, incoming, {
+            mode: parsed.mode || 'full',
+            schemaVersion: parsed.schemaVersion || parsed.version || 4,
+            exportedAt: parsed.exportedAt || 0,
+            deviceId: parsed.deviceId || ''
+          });
+          state = merged;
           flushSaveState({ force: true, allowEmptyOverwrite: true });
-          if (authMeta.activeEmail) writeExplicitSnapshot(authMeta.activeEmail);
-          setProfileSyncCheckpoint(Date.now());
+          syncMeta.lastImportAt = Date.now();
+          saveSyncMeta();
+          lastMergeReport = report;
           const vs = summarizeProgress(state);
-          syncStatusMsg = 'Legacy JSON backup imported & upgraded ✓ (' + vs.foldersCount + ' folders, ' + vs.customWords + ' custom words, ' + vs.answered + ' answered)';
+          syncStatusMsg = `Merged ${sourceLabel} (${report.mode.toUpperCase()} v${report.schemaVersion}) ✓ — ${vs.savedWords} saved words, ${vs.customWords} custom, ${vs.foldersCount} folders, ${vs.notesCount} notes, ${vs.dayStreak}d streak`;
           reconcileViewsAfterStateLoad();
           updateAuthButton();
           render();
           renderAuthModal();
-          showToast('Imported & merged!');
+          showToast(`Merged (${vs.savedWords} saved words) ✓`);
           return true;
         }
       }
@@ -3754,7 +2820,7 @@ function doPost(e) {
       // 2. Non-JSON CSV / TSV / plain-text word list
       const parsedItems = parseNonJsonVocabText(trimmed);
       if (!parsedItems.length) {
-        syncStatusMsg = 'Import failed: unrecognized format. Use a WW5 sync code, .wwsync file, JSON backup, or CSV/word list.';
+        syncStatusMsg = 'Import failed: select a valid WordWise .json backup file or CSV/word list.';
         renderAuthModal();
         return false;
       }
@@ -3773,14 +2839,13 @@ function doPost(e) {
       });
 
       if (added === 0) {
-        syncStatusMsg = 'All ' + skipped + ' word(s) in this text are already in WordWise.';
+        syncStatusMsg = 'All ' + skipped + ' word(s) in this list are already in WordWise.';
         renderAuthModal();
         return false;
       }
 
       flushSaveState({ force: true });
-      if (authMeta.activeEmail) writeExplicitSnapshot(authMeta.activeEmail);
-      syncStatusMsg = 'Imported ' + added + ' word(s) from text/CSV' + (skipped ? ' (skipped ' + skipped + ' existing)' : '') + ' · verified ✓ (' + state.customWords.length + ' custom total)';
+      syncStatusMsg = 'Imported ' + added + ' word(s) from CSV/text' + (skipped ? ' (skipped ' + skipped + ' existing)' : '') + ' · saved ✓';
       if (needsZhIds.length) setTimeout(() => retryPendingTranslations(), 1200);
       updateAuthButton();
       render();
@@ -3789,274 +2854,156 @@ function doPost(e) {
       return true;
     }
 
-    function importBackupFile(file) {
-      if (!file) return;
-      if (typeof file.arrayBuffer === 'function') {
-        file.arrayBuffer().then(buf => {
-          const u8 = new Uint8Array(buf);
-          if (u8.length >= 4 && u8[0] === 0x57 && u8[1] === 0x57 && u8[2] === 0x35) {
-            return decodeAndApplySyncCapsuleAsync(u8, { sourceLabel: `File "${file.name}"` });
-          }
-          const txt = new TextDecoder().decode(u8);
-          return importBackupJsonString(txt);
-        }).catch(() => {
-          syncStatusMsg = 'Could not read file. Try 1-Tap Copy / Paste instead.';
-          renderAuthModal();
-        });
-        return;
+    async function importBackupFile(file) {
+      if (!file) return false;
+      try {
+        const text = typeof file.text === 'function'
+          ? await file.text()
+          : await new Promise((resolve, reject) => {
+              const r = new FileReader();
+              r.onload = () => resolve(r.result);
+              r.onerror = () => reject(new Error('Read error'));
+              r.readAsText(file);
+            });
+        return await importBackupJsonString(text, `"${file.name}"`);
+      } catch (err) {
+        syncStatusMsg = 'Could not read file: ' + (err?.message || 'Unknown error');
+        renderAuthModal();
+        return false;
       }
-      const reader = new FileReader();
-      reader.onload = () => importBackupJsonString(reader.result);
-      reader.onerror = () => { syncStatusMsg = 'Could not read file.'; renderAuthModal(); };
-      reader.readAsText(file);
     }
 
     function updateAuthButton() {
       const btn = document.getElementById('authBtn');
       const dot = document.getElementById('authStatusDot');
       if (!btn) return;
-      if (authMeta.activeEmail) {
-        const cfg = getActiveCloudConfig();
-        btn.title = (cfg && cfg.url ? 'Cloud Synced with ' : 'Synced with ') + authMeta.activeEmail;
+      const healthy = storageHealth.ok || idbVaultActive;
+      if (healthy) {
+        btn.title = 'Local Auto-Save Active · Tap for JSON File Backup & Sync';
         btn.setAttribute('aria-label', btn.title);
         btn.style.borderColor = 'var(--success)';
         btn.style.background = 'color-mix(in srgb, var(--success) 12%, var(--card))';
         if (dot) dot.style.background = 'var(--success)';
       } else {
-        btn.title = 'Not synced — click to enter Gmail';
-        btn.setAttribute('aria-label', 'Not synced — click to enter Gmail');
+        btn.title = 'Browser Storage Restricted · Tap to Export JSON Backup';
+        btn.setAttribute('aria-label', btn.title);
         btn.style.borderColor = 'var(--error)';
         btn.style.background = 'color-mix(in srgb, var(--error) 10%, var(--card))';
         if (dot) dot.style.background = 'var(--error)';
       }
     }
 
-    async function refreshAuthModalSizePreview() {
-      const badge = document.getElementById('wwSyncSizeBadge');
-      if (!badge) return;
-      try {
-        const useDelta = authMeta.preferDeltaSync !== false && getProfileSyncCheckpoint() > 0;
-        const cap = await encodeSyncCapsuleAsync({ delta: useDelta });
-        if (!document.getElementById('wwSyncSizeBadge')) return;
-        badge.textContent = `${cap.isDelta ? 'Delta' : 'Full'} · ${fmtBytes(cap.code.length)} (${cap.savingsPct}% smaller than ${fmtBytes(cap.legacyJsonBytes)} JSON · ${cap.elapsedMs} ms)`;
-      } catch {}
-    }
-
     function renderAuthModal() {
       const body = document.getElementById('authModalBody');
       if (!body) return;
-      const active = authMeta.activeEmail;
-      const profiles = authMeta.profiles || [];
       const curSum = summarizeProgress(state);
-      const activeSnap = active ? readExplicitSnapshot(active) : null;
-      const cloudCfg = getActiveCloudConfig();
-      const hasCheckpoint = getProfileSyncCheckpoint() > 0;
-      const preferDelta = authMeta.preferDeltaSync !== false;
-      const canLiveFile = typeof window.showSaveFilePicker === 'function';
+      const hasBaseExport = (Number(syncMeta.lastExportAt) || 0) > 0;
+      const fullPreview = buildSyncJsonEnvelope('full');
+      const deltaPreview = hasBaseExport ? buildSyncJsonEnvelope('delta') : null;
+      const fullBytes = new TextEncoder().encode(JSON.stringify(fullPreview)).length;
+      const deltaBytes = deltaPreview ? new TextEncoder().encode(JSON.stringify(deltaPreview)).length : 0;
+      const canShareFiles = typeof File === 'function' && typeof navigator.canShare === 'function';
       storageHealth = checkStorageHealth();
 
       body.innerHTML = `
         ${!storageHealth.ok && !idbVaultActive ? `
           <div class="rounded-xl border tone-error p-3 text-xs space-y-1">
             <div class="font-semibold">Browser storage is restricted (${esc(storageHealth.reason || 'blocked')})</div>
-            <p class="text-[var(--muted-foreground)] leading-relaxed">Auto-save cannot persist across reloads here. Open standalone <strong>index.html</strong> in Chrome/Safari, or use <strong>Download .wwsync</strong> below.</p>
+            <p class="text-[var(--muted-foreground)] leading-relaxed">Auto-save cannot persist in this window. Use <strong>Export Full JSON</strong> below to save your progress to Downloads or Google Drive.</p>
           </div>
         ` : ''}
 
-        ${active ? `
-          <div class="rounded-xl border tone-success p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center font-semibold text-xs shrink-0" style="background: var(--primary); color: var(--primary-foreground);">${esc(active[0].toUpperCase())}</div>
-                <div class="min-w-0">
-                  <div class="text-sm font-semibold truncate">${esc(active)}</div>
-                  <div id="authLastSavedLabel" class="text-xs text-[var(--muted-foreground)] tabular-nums">${saveDirty ? 'Auto-saving changes…' : ('Auto-saved · ' + (authMeta.lastSavedAt ? esc(fmtTime(authMeta.lastSavedAt)) : 'Just now') + ' ✓')}</div>
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                <button id="authSaveNowBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Save Now</button>
-                <button id="authReloadGmailBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium">Reload Saved</button>
-                <button id="authSignOutBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium">Switch</button>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)] tabular-nums">
-              <span>${curSum.foldersCount} folders · ${curSum.savedWords} saved · ${curSum.customWords} custom · ${curSum.notesCount} notes · ${curSum.answered} answered</span>
-              <span>${idbVaultActive ? 'IndexedDB + Local ✓' : 'Local ✓'}${activeSnap ? (' · Checkpoint ' + esc(fmtTime(activeSnap.savedAt))) : ''}</span>
-            </div>
-          </div>
-        ` : `
-          <form id="gmailSyncForm" novalidate class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-sm font-semibold">Google Account Profile</div>
-              <span class="text-xs text-[var(--muted-foreground)] tabular-nums">${(storageHealth.ok || idbVaultActive) ? 'Auto-save ready ✓' : 'Storage blocked'}</span>
-            </div>
-            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
-              Enter your Gmail address — every account is isolated in its own IndexedDB + compact localStorage vault and auto-saves within 0.5 s.
-            </p>
+        <!-- Card 1: Local Storage Status -->
+        <div class="rounded-xl border tone-success p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <label for="gmailInput" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Gmail address</label>
-              <input id="gmailInput" type="email" autocomplete="email" placeholder="yourname@gmail.com" value="${esc(lastTypedGmail)}"
-                class="w-full px-3 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-sm" />
+              <div class="text-sm font-semibold">Local Device Vault (${idbVaultActive ? 'IndexedDB + localStorage' : 'localStorage'})</div>
+              <div id="authLastSavedLabel" class="text-xs text-[var(--muted-foreground)] tabular-nums">${saveDirty ? 'Auto-saving changes…' : ('Auto-saved · ' + (syncMeta.lastSavedAt ? esc(fmtTime(syncMeta.lastSavedAt)) : 'Ready') + ' ✓')}</div>
             </div>
-            <button id="gmailSyncSubmitBtn" type="submit" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold"
-              style="background: var(--primary); color: var(--primary-foreground);">
-              Save / Load Progress
-            </button>
-          </form>
-        `}
-
-        ${pendingGmailSwitch ? `
-          <div class="rounded-xl border tone-warning p-4 space-y-2.5">
-            <div class="text-xs sm:text-sm font-semibold">Conflict detected for ${esc(pendingGmailSwitch.email)}</div>
-            <p class="text-xs text-[var(--muted-foreground)]">Both this Gmail profile and your guest session have progress. Choose how to proceed:</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5 space-y-0.5">
-                <div class="font-semibold">Saved Gmail Profile</div>
-                <div class="text-[var(--muted-foreground)] tabular-nums">${pendingGmailSwitch.remoteSummary.answered} answered · ${pendingGmailSwitch.remoteSummary.savedWords} saved · ${pendingGmailSwitch.remoteSummary.customWords} custom · ${pendingGmailSwitch.remoteSummary.notesCount} notes · ${pendingGmailSwitch.remoteSummary.foldersCount} folders</div>
-              </div>
-              <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5 space-y-0.5">
-                <div class="font-semibold">Current Guest Session</div>
-                <div class="text-[var(--muted-foreground)] tabular-nums">${pendingGmailSwitch.localSummary.answered} answered · ${pendingGmailSwitch.localSummary.savedWords} saved · ${pendingGmailSwitch.localSummary.customWords} custom · ${pendingGmailSwitch.localSummary.notesCount} notes · ${pendingGmailSwitch.localSummary.foldersCount} folders</div>
-              </div>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button id="gmailMergeBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Merge Both (Recommended)</button>
-              <button id="gmailLoadOnlyBtn" type="button" class="px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium">Load Saved Only</button>
-              <button id="gmailOverwriteBtn" type="button" class="px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--muted-foreground)]">Replace Saved with Current</button>
-              <button id="gmailCancelSwitchBtn" type="button" class="px-3 py-2 rounded-lg text-xs text-[var(--muted-foreground)]">Cancel</button>
-            </div>
+            <button id="authSaveNowBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Save Now</button>
           </div>
-        ` : ''}
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)] tabular-nums">
+            <span>${curSum.savedWords} saved words · ${curSum.customWords} custom · ${curSum.foldersCount} folders · ${curSum.notesCount} notes · ${curSum.dayStreak}d streak</span>
+            <span>Schema v${SYNC_SCHEMA_VERSION}</span>
+          </div>
+        </div>
 
         ${syncStatusMsg ? `<div id="authSyncStatusMsg" class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-xs text-[var(--foreground)] leading-relaxed">${esc(syncStatusMsg)}</div>` : ''}
 
-        ${profiles.length ? `
-          <div class="space-y-2">
-            <div class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Saved Profiles on This Device</div>
-            <div class="space-y-1.5">
-              ${profiles.map(p => `
-                <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs">
-                  <div class="min-w-0">
-                    <div class="font-semibold truncate">${esc(p.email)} ${p.email === active ? '<span class="tone-success-text">(Active)</span>' : ''}</div>
-                    <div class="text-[var(--muted-foreground)] tabular-nums">${p.savedWords || 0} saved · ${p.answered || 0} answered · ${p.dayStreak || 0}d streak · ${esc(fmtTime(p.lastSavedAt))}</div>
-                  </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    ${p.email !== active ? `<button type="button" data-load-gmail="${esc(p.email)}" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--primary)]">Load</button>` : ''}
-                    ${pendingRemoveProfileEmail === p.email
-                      ? `<button type="button" data-rm-gmail="${esc(p.email)}" class="px-2 py-1 rounded text-xs font-semibold" style="background: var(--error); color: var(--primary-foreground);">Confirm?</button>
-                         <button type="button" data-cancel-rm-gmail="1" class="px-2 py-1 rounded border border-[var(--border)] text-xs">Keep</button>`
-                      : `<button type="button" data-rm-gmail="${esc(p.email)}" class="px-2 py-1 rounded border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--error)]" title="Remove profile">✕</button>`}
-                  </div>
-                </div>
-              `).join('')}
+        <!-- Merge & Conflict Report Card -->
+        ${lastMergeReport ? `
+          <div class="rounded-xl border ${lastMergeReport.conflicts.length ? 'tone-warning' : 'tone-primary-soft'} p-3.5 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="font-semibold">Last Import Report (${esc(lastMergeReport.mode.toUpperCase())} · v${lastMergeReport.schemaVersion})</div>
+              <span class="text-[var(--muted-foreground)] tabular-nums">${lastMergeReport.exportedAt ? ('Backup: ' + esc(fmtTime(lastMergeReport.exportedAt))) : ''}</span>
             </div>
-          </div>
-        ` : ''}
-
-        <!-- Card 2: Automatic Google Drive Cloud Sync & Live Linked File -->
-        <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div class="text-xs font-semibold uppercase tracking-wide text-[var(--foreground)]">Google Drive Auto-Sync (Zero Copy-Paste)</div>
-              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">${cloudCfg ? 'Connected · Auto-syncs compressed capsules to your Drive.' : 'Sync automatically across phone & laptop using your own Google Drive.'}</p>
+            <div class="text-[var(--muted-foreground)] tabular-nums">
+              Added: +${lastMergeReport.added.savedLinks} saved words, +${lastMergeReport.added.words} custom, +${lastMergeReport.added.folders} folders, +${lastMergeReport.added.notes} notes, +${lastMergeReport.added.srs} SRS
+              ${(lastMergeReport.deleted.words || lastMergeReport.deleted.folders || lastMergeReport.deleted.notes || lastMergeReport.deleted.savedLinks)
+                ? ` · Removed: ${lastMergeReport.deleted.savedLinks} saved, ${lastMergeReport.deleted.words} custom, ${lastMergeReport.deleted.folders} folders, ${lastMergeReport.deleted.notes} notes`
+                : ''}
             </div>
-          </div>
-
-          ${active && cloudCfg ? `
-            <div class="rounded-lg border tone-primary-soft p-3 space-y-2.5 text-xs">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-semibold">Cloud Drive Connected ✓</span>
-                <span class="text-[var(--muted-foreground)] tabular-nums">${cloudCfg.lastCloudSyncAt ? ('Last: ' + esc(fmtTime(cloudCfg.lastCloudSyncAt))) : 'Ready to sync'}</span>
+            ${lastMergeReport.conflicts.length ? `
+              <div class="space-y-1 pt-1 border-t border-[var(--border)]">
+                <div class="font-semibold">Conflicts resolved (${lastMergeReport.conflicts.length}):</div>
+                ${lastMergeReport.conflicts.slice(0, 6).map(c => `
+                  <div class="text-[var(--muted-foreground)]">• [${esc(c.entity)}] <strong>${esc(c.label)}</strong> — ${esc(c.resolution)}</div>
+                `).join('')}
               </div>
-              <div class="flex flex-wrap gap-2">
-                <button id="cloudSyncNowBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">${cloudSyncBusy ? 'Syncing…' : 'Sync Now'}</button>
-                <button id="copyCloudPairLinkBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Copy Pair Token</button>
-                <button id="disconnectCloudBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)]">Disconnect</button>
-              </div>
-            </div>
-          ` : `
-            <button id="toggleCloudSetupBtn" type="button" class="w-full px-3.5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-semibold hover:border-[var(--primary)] text-left flex items-center justify-between gap-2">
-              <span>${cloudSetupOpen ? 'Hide' : 'Enable'} Automatic Google Drive Cloud Sync (Free · No OAuth Client ID)</span>
-              <span class="text-[var(--muted-foreground)]">${cloudSetupOpen ? '▴' : '▾'}</span>
-            </button>
-            ${cloudSetupOpen ? `
-              <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 space-y-2.5 text-xs">
-                <ol class="list-decimal pl-4 space-y-1.5 text-[var(--muted-foreground)] leading-relaxed">
-                  <li>Open <strong>script.google.com</strong> → New Project → paste our 42-line Google Drive bridge script.</li>
-                  <li>Click <strong>Deploy → New deployment → Web app</strong> (Execute as: <em>Me</em>, Access: <em>Anyone</em>) and copy the Web App URL.</li>
-                </ol>
-                <button id="copyAppsScriptBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-semibold hover:border-[var(--primary)]">1. Copy Google Drive Script</button>
-                <div class="space-y-1.5 pt-1">
-                  <label for="cloudWebAppUrl" class="block text-xs font-medium text-[var(--muted-foreground)]">2. Paste Web App URL</label>
-                  <input id="cloudWebAppUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(cloudCfg?.url || '')}"
-                    class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-mono" />
-                  <input id="cloudSyncKey" type="text" placeholder="Optional sync passcode (blank if unused)" value="${esc(cloudCfg?.syncKey || '')}"
-                    class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs" />
-                </div>
-                <button id="saveCloudConfigBtn" type="button" class="w-full px-3.5 py-2 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Connect &amp; Sync Now</button>
+            ` : `<div class="text-[var(--muted-foreground)]">Zero conflicts detected ✓</div>`}
+            ${syncMeta.hasRollback ? `
+              <div class="pt-1">
+                <button id="undoLastImportBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Undo Last Import</button>
               </div>
             ` : ''}
-          `}
+          </div>
+        ` : (syncMeta.hasRollback ? `
+          <div class="flex items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-xs">
+            <span class="text-[var(--muted-foreground)]">Pre-import rollback checkpoint available</span>
+            <button id="undoLastImportBtn" type="button" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--primary)]">Undo Last Import</button>
+          </div>
+        ` : '')}
 
-          ${canLiveFile ? `
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs">
-              <span class="text-[var(--muted-foreground)] truncate">${linkedFileHandle ? ('Linked file: ' + esc(linkedFileHandle.name)) : 'Or sync via a local Drive/iCloud folder file:'}</span>
-              <div class="flex gap-1.5 shrink-0">
-                ${linkedFileHandle ? `<button id="pullLiveSyncFileBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Pull File</button>` : ''}
-                <button id="linkLiveSyncFileBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">${linkedFileHandle ? 'Change File' : 'Link Auto-Sync File (.wwsync)'}</button>
-              </div>
-            </div>
+        <!-- Card 2: Export JSON File (No Clipboard Limits) -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wide text-[var(--foreground)]">1. Export JSON File (Full or Incremental Delta)</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5 tabular-nums">
+              ${hasBaseExport ? ('Last export: ' + esc(fmtTime(syncMeta.lastExportAt)) + ' · Delta: ' + fmtBytes(deltaBytes) + ' vs Full: ' + fmtBytes(fullBytes)) : ('Full backup size: ' + fmtBytes(fullBytes) + ' · First export sets your delta baseline')}
+            </p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button id="exportDeltaBtn" type="button" class="px-3.5 py-2.5 rounded-lg text-xs font-semibold text-left" style="background: var(--primary); color: var(--primary-foreground);">
+              <div>${hasBaseExport ? 'Export Delta JSON' : 'Export Full JSON'}</div>
+              <div class="text-xs opacity-85 font-normal mt-0.5">${hasBaseExport ? ('Changes since last export (' + fmtBytes(deltaBytes) + ')') : ('Complete snapshot (' + fmtBytes(fullBytes) + ')')}</div>
+            </button>
+            <button id="exportLocalBtn" type="button" class="px-3.5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-semibold hover:border-[var(--primary)] text-left">
+              <div>Export Full JSON</div>
+              <div class="text-xs text-[var(--muted-foreground)] font-normal mt-0.5">Complete archive (${fmtBytes(fullBytes)})</div>
+            </button>
+          </div>
+          ${canShareFiles ? `
+            <button id="exportDriveBtn" type="button" class="w-full px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-semibold hover:border-[var(--primary)] text-left flex items-center justify-between gap-2">
+              <span>Share ${hasBaseExport ? 'Delta' : 'Full'} JSON to Google Drive / Cloud</span>
+              <span class="text-[var(--muted-foreground)]">Share Sheet →</span>
+            </button>
           ` : ''}
         </div>
 
-        <!-- Card 3: Instant Compact Sync (Binary DEFLATE .wwsync & Delta WWD5) -->
+        <!-- Card 3: Merge Import JSON File -->
         <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div class="text-xs font-semibold uppercase tracking-wide text-[var(--foreground)]">Instant Compact Sync (No Large JSON)</div>
-              <div id="wwSyncSizeBadge" class="text-xs text-[var(--muted-foreground)] tabular-nums mt-0.5">Calculating compact size…</div>
-            </div>
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wide text-[var(--foreground)]">2. Merge Import File (Google Drive / Downloads)</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Pick a Full or Delta .json file directly from Google Drive or Downloads. Saved words, folders, notes, SRS &amp; streaks merge losslessly.</p>
           </div>
-
-          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl border border-[var(--border)] bg-[var(--card)]">
-            <button id="syncModeDeltaBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold"
-              style="${preferDelta ? 'background: color-mix(in srgb, var(--primary) 13%, var(--background)); color: var(--primary); border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));' : 'color: var(--muted-foreground); border: 1px solid transparent;'}">Smart Delta${hasCheckpoint ? ' ✓' : ''}</button>
-            <button id="syncModeFullBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold"
-              style="${!preferDelta ? 'background: color-mix(in srgb, var(--primary) 13%, var(--background)); color: var(--primary); border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));' : 'color: var(--muted-foreground); border: 1px solid transparent;'}">Full Capsule</button>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button id="copyBackupBtn" type="button" class="px-3.5 py-2.5 rounded-lg text-xs font-semibold text-left" style="background: var(--primary); color: var(--primary-foreground);">
-              <div>1-Tap Copy Sync Code</div>
-              <div class="text-xs opacity-85 font-normal mt-0.5">Direct to clipboard · 0 ms lag</div>
-            </button>
-            <button id="oneTapPasteSyncBtn" type="button" class="px-3.5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-semibold hover:border-[var(--primary)] text-left">
-              <div>1-Tap Paste &amp; Sync</div>
-              <div class="text-xs text-[var(--muted-foreground)] font-normal mt-0.5">Reads clipboard without textbox</div>
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button id="exportLocalBtn" type="button" class="px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)] text-left">
-              <div>Download .wwsync</div>
-              <div class="text-xs text-[var(--muted-foreground)] font-normal mt-0.5">Tiny compressed binary file</div>
-            </button>
-            <button id="exportDriveBtn" type="button" class="px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)] text-left">
-              <div>Google Drive (.wwsync)</div>
-              <div class="text-xs text-[var(--muted-foreground)] font-normal mt-0.5">Share / download to Drive</div>
-            </button>
-          </div>
-
-          <div class="flex flex-wrap gap-2">
-            <button id="importBackupBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Open .wwsync / JSON / CSV File</button>
-            <input id="importBackupInput" type="file" accept=".wwsync,application/octet-stream,application/json,.json,.csv,.tsv,.txt,.md,text/plain,text/csv" class="hidden" />
-          </div>
+          <button id="importBackupBtn" type="button" class="w-full px-4 py-2.5 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Import &amp; Merge File (.json / .csv / .txt)</button>
+          <input id="importBackupInput" type="file" accept="application/json,.json,.csv,.tsv,.txt,.md,text/plain,text/csv" class="hidden" />
 
           <details id="manualImportDrawer" class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs">
-            <summary class="cursor-pointer font-medium text-[var(--muted-foreground)] select-none">Manual Paste / CSV Word List / Legacy JSON</summary>
+            <summary class="cursor-pointer font-medium text-[var(--muted-foreground)] select-none">Import CSV / Plain-Text Word List (Optional)</summary>
             <div class="space-y-1.5 pt-2">
-              <textarea id="pasteBackupArea" rows="3" placeholder='Paste WW5/WWD5 code, pair token, CSV/word list, or legacy JSON (large pastes import directly with zero lag)' class="w-full px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-mono"></textarea>
-              <button id="importPasteBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Import Data</button>
+              <textarea id="pasteBackupArea" rows="3" placeholder='e.g. ubiquitous, 無處不在的, present everywhere' class="w-full px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-mono"></textarea>
+              <button id="importPasteBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Import List</button>
             </div>
           </details>
         </div>
@@ -4064,13 +3011,10 @@ function doPost(e) {
 
       const impInp = document.getElementById('importBackupInput');
       if (impInp) impInp.onchange = (e) => { if (e.target.files?.[0]) importBackupFile(e.target.files[0]); impInp.value = ''; };
-      refreshAuthModalSizePreview();
     }
 
     function openAuthModal() {
       syncStatusMsg = '';
-      pendingGmailSwitch = null;
-      pendingRemoveProfileEmail = null;
       renderAuthModal();
       const m = document.getElementById('authModal');
       m.classList.remove('hidden');
@@ -4320,6 +3264,7 @@ function doPost(e) {
       if (!f.wordIds.includes(wordId)) {
         f.wordIds.push(wordId);
         f.updatedAt = Date.now();
+        setFolderWordState(f.id, wordId, true);
         if (!state.wordMeta[wordId].addedAt) state.wordMeta[wordId].addedAt = Date.now();
         state.wordMeta[wordId].u = Date.now();
         saveState(); updateHeaderMeta();
@@ -4331,8 +3276,8 @@ function doPost(e) {
     function toggleWordInFolder(wordId, folderId) {
       const f = state.folders.find(x => x.id === folderId); if (!f) return;
       ensureMeta(wordId);
-      if (f.wordIds.includes(wordId)) { f.wordIds = f.wordIds.filter(x => x !== wordId); showToast(`Removed from "${f.name}"`); }
-      else { f.wordIds.push(wordId); showToast(`Added to "${f.name}"`); }
+      if (f.wordIds.includes(wordId)) { f.wordIds = f.wordIds.filter(x => x !== wordId); setFolderWordState(f.id, wordId, false); showToast(`Removed from "${f.name}"`); }
+      else { f.wordIds.push(wordId); setFolderWordState(f.id, wordId, true); showToast(`Added to "${f.name}"`); }
       f.updatedAt = Date.now();
       state.wordMeta[wordId].u = Date.now();
       saveState({ allowEmptyOverwrite: true }); updateHeaderMeta();
@@ -4340,11 +3285,11 @@ function doPost(e) {
     function removeWordFromFolder(wordId, folderId) {
       const rmNow = Date.now();
       if (folderId === ALL_SAVED_ID) {
-        state.folders.forEach(f => { if (f.wordIds.includes(wordId)) { f.wordIds = f.wordIds.filter(x => x !== wordId); f.updatedAt = rmNow; } });
+        state.folders.forEach(f => { if (f.wordIds.includes(wordId)) { f.wordIds = f.wordIds.filter(x => x !== wordId); f.updatedAt = rmNow; setFolderWordState(f.id, wordId, false); } });
         showToast('Removed from all folders');
       } else {
         const f = state.folders.find(x => x.id === folderId);
-        if (f) { f.wordIds = f.wordIds.filter(x => x !== wordId); f.updatedAt = rmNow; showToast(`Removed from "${f.name}"`); }
+        if (f) { f.wordIds = f.wordIds.filter(x => x !== wordId); f.updatedAt = rmNow; setFolderWordState(f.id, wordId, false); showToast(`Removed from "${f.name}"`); }
       }
       saveState({ allowEmptyOverwrite: true }); updateHeaderMeta();
     }
@@ -7693,126 +6638,42 @@ function doPost(e) {
     document.getElementById('accentToggle').addEventListener('click', () => { state.accent = state.accent === 'en-US' ? 'en-GB' : 'en-US'; saveState(); updateHeaderMeta(); showToast(`Accent: ${state.accent === 'en-US' ? 'US' : 'UK'}`); });
     
     
-    // Single-source controller on #authModal (zero double-submit, anti-lag paste, drag/drop .wwsync)
+    // Single-source controller on #authModal (Path A JSON File Sync & drag/drop)
     const authModalEl = document.getElementById('authModal');
     if (authModalEl) {
-      authModalEl.addEventListener('submit', (e) => {
-        if (e.target && e.target.id === 'gmailSyncForm') {
-          e.preventDefault();
-          const inp = document.getElementById('gmailInput');
-          activateGmailProfile(inp ? inp.value : '', 'auto');
-        }
-      });
-      authModalEl.addEventListener('paste', (e) => {
-        const tgt = e.target;
-        if (!tgt || tgt.id !== 'pasteBackupArea') return;
-        const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
-        if (text && (/^(WWD?5|WWPAIR):/i.test(text.trim()) || /#ww(?:sync|pair)=/i.test(text) || text.length > 2000)) {
-          e.preventDefault();
-          tgt.value = '';
-          importBackupJsonString(text);
-        }
-      });
       authModalEl.addEventListener('dragover', (e) => {
         if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files')) e.preventDefault();
       });
       authModalEl.addEventListener('drop', (e) => {
         const file = e.dataTransfer?.files?.[0];
-        if (file) {
-          e.preventDefault();
-          importBackupFile(file);
-        }
+        if (file) { e.preventDefault(); importBackupFile(file); }
       });
       authModalEl.addEventListener('click', (e) => {
         if (e.target === authModalEl) { closeAuthModal(); return; }
         const t = e.target;
-        if (t.closest('#authSaveNowBtn')) { e.preventDefault(); saveSnapshotNow(); return; }
-        if (t.closest('#authReloadGmailBtn')) { e.preventDefault(); reloadSavedProfile(); return; }
-        if (t.closest('#authSignOutBtn')) { e.preventDefault(); signOutGmail(); return; }
-        if (t.closest('#gmailMergeBtn') && pendingGmailSwitch) { e.preventDefault(); activateGmailProfile(pendingGmailSwitch.email, 'merge'); return; }
-        if (t.closest('#gmailLoadOnlyBtn') && pendingGmailSwitch) { e.preventDefault(); activateGmailProfile(pendingGmailSwitch.email, 'load'); return; }
-        if (t.closest('#gmailOverwriteBtn') && pendingGmailSwitch) { e.preventDefault(); activateGmailProfile(pendingGmailSwitch.email, 'overwrite'); return; }
-        if (t.closest('#gmailCancelSwitchBtn')) { e.preventDefault(); pendingGmailSwitch = null; renderAuthModal(); return; }
-        const loadProf = t.closest('[data-load-gmail]');
-        if (loadProf) { e.preventDefault(); activateGmailProfile(loadProf.dataset.loadGmail, 'auto'); return; }
-        const rmProf = t.closest('[data-rm-gmail]');
-        if (rmProf) { e.preventDefault(); removeGmailProfile(rmProf.dataset.rmGmail); return; }
-        if (t.closest('[data-cancel-rm-gmail]')) { e.preventDefault(); pendingRemoveProfileEmail = null; renderAuthModal(); return; }
-        if (t.closest('#syncModeDeltaBtn')) { e.preventDefault(); authMeta.preferDeltaSync = true; saveAuthMeta(); renderAuthModal(); return; }
-        if (t.closest('#syncModeFullBtn')) { e.preventDefault(); authMeta.preferDeltaSync = false; saveAuthMeta(); renderAuthModal(); return; }
-        if (t.closest('#copyBackupBtn')) { e.preventDefault(); copyBackupJson(); return; }
-        if (t.closest('#oneTapPasteSyncBtn')) { e.preventDefault(); pasteFromClipboardOneTap(); return; }
-        if (t.closest('#exportLocalBtn')) { e.preventDefault(); exportBackupFile('local'); return; }
-        if (t.closest('#exportDriveBtn')) { e.preventDefault(); exportBackupFile('drive'); return; }
+        if (t.closest('#authSaveNowBtn')) {
+          e.preventDefault();
+          const ok = flushSaveState({ force: true, allowEmptyOverwrite: true });
+          syncStatusMsg = ok ? ('Saved locally at ' + fmtTime(syncMeta.lastSavedAt) + ' ✓') : 'Browser storage restricted — export JSON file below.';
+          renderAuthModal();
+          showToast(ok ? 'Saved locally ✓' : 'Export JSON file');
+          return;
+        }
+        if (t.closest('#exportDeltaBtn')) { e.preventDefault(); exportSyncJsonFile((Number(syncMeta.lastExportAt) || 0) > 0 ? 'delta' : 'full', false); return; }
+        if (t.closest('#exportLocalBtn')) { e.preventDefault(); exportSyncJsonFile('full', false); return; }
+        if (t.closest('#exportDriveBtn')) { e.preventDefault(); exportSyncJsonFile((Number(syncMeta.lastExportAt) || 0) > 0 ? 'delta' : 'full', true); return; }
         if (t.closest('#importBackupBtn')) { e.preventDefault(); const inp = document.getElementById('importBackupInput'); if (inp) inp.click(); return; }
+        if (t.closest('#undoLastImportBtn')) { e.preventDefault(); undoLastImport(); return; }
         if (t.closest('#importPasteBtn')) {
           e.preventDefault();
           const box = document.getElementById('pasteBackupArea');
           const val = box ? box.value : '';
-          if (box && val.length > 2000) box.value = '';
-          importBackupJsonString(val);
+          if (box) box.value = '';
+          importBackupJsonString(val, 'Pasted Text');
           return;
         }
-        if (t.closest('#toggleCloudSetupBtn')) { e.preventDefault(); cloudSetupOpen = !cloudSetupOpen; renderAuthModal(); return; }
-        if (t.closest('#copyAppsScriptBtn')) {
-          e.preventDefault();
-          if (navigator.clipboard?.writeText) {
-            navigator.clipboard.writeText(GOOGLE_DRIVE_APPS_SCRIPT_CODE).then(() => {
-              syncStatusMsg = 'Copied Google Drive Apps Script (42 lines) ✓ — paste into script.google.com and deploy as Web App.';
-              renderAuthModal();
-              showToast('Apps Script copied ✓');
-            }).catch(() => { syncStatusMsg = 'Clipboard blocked — allow clipboard permission and retry.'; renderAuthModal(); });
-          }
-          return;
-        }
-        if (t.closest('#saveCloudConfigBtn')) {
-          e.preventDefault();
-          const url = (document.getElementById('cloudWebAppUrl')?.value || '').trim();
-          const key = (document.getElementById('cloudSyncKey')?.value || '').trim();
-          if (!authMeta.activeEmail) {
-            syncStatusMsg = 'Enter & save your Gmail address in Card 1 above first.';
-            renderAuthModal();
-            return;
-          }
-          if (!/^https:\/\//i.test(url)) {
-            syncStatusMsg = 'Please enter a valid https:// Web App URL from Google Apps Script.';
-            renderAuthModal();
-            return;
-          }
-          if (!authMeta.cloudEndpoints) authMeta.cloudEndpoints = {};
-          authMeta.cloudEndpoints[normalizeEmail(authMeta.activeEmail)] = { url, syncKey: key, autoSync: true, lastCloudSyncAt: 0 };
-          cloudSetupOpen = false;
-          saveAuthMeta();
-          cloudSyncNow({ mode: 'both', silent: false });
-          return;
-        }
-        if (t.closest('#cloudSyncNowBtn')) { e.preventDefault(); cloudSyncNow({ mode: 'both', silent: false }); return; }
-        if (t.closest('#copyCloudPairLinkBtn')) {
-          e.preventDefault();
-          const pair = buildCloudPairingToken();
-          if (pair && navigator.clipboard?.writeText) {
-            navigator.clipboard.writeText(pair.token).then(() => {
-              syncStatusMsg = 'Copied 1-click pairing token (WWPAIR:...) ✓ — paste via "1-Tap Paste & Sync" on your other device.';
-              renderAuthModal();
-              showToast('Pair token copied ✓');
-            }).catch(() => { syncStatusMsg = 'Could not copy pairing token.'; renderAuthModal(); });
-          }
-          return;
-        }
-        if (t.closest('#disconnectCloudBtn')) {
-          e.preventDefault();
-          if (authMeta.activeEmail && authMeta.cloudEndpoints) delete authMeta.cloudEndpoints[normalizeEmail(authMeta.activeEmail)];
-          saveAuthMeta();
-          syncStatusMsg = 'Disconnected Google Drive auto-sync (your local profile remains safe).';
-          updateAuthButton();
-          renderAuthModal();
-          return;
-        }
-        if (t.closest('#linkLiveSyncFileBtn')) { e.preventDefault(); linkLiveSyncFile(); return; }
-        if (t.closest('#pullLiveSyncFileBtn')) { e.preventDefault(); pullFromLinkedSyncFile(); return; }
       });
     }
-    
     
     document.getElementById('statsModal').addEventListener('click', (e) => { if (e.target.id === 'statsModal') closeStatsModal(); });
 
@@ -8169,8 +7030,7 @@ function doPost(e) {
       }
     });
 
-    // Hydration finished: state was already loaded Gmail-first via loadState().
-    // Capture baseline snapshot before enabling auto-save so mount/init NEVER overwrites saved data.
+    // Hydration finished: capture baseline snapshot before enabling auto-save
     state = normalizeState(state);
     lastSavedSnapshotStr = JSON.stringify(stripStateForLocalStorage(state));
     isHydrated = true;
@@ -8179,18 +7039,12 @@ function doPost(e) {
       if (!isHydrated) return;
       try {
         if (saveDirty || JSON.stringify(stripStateForLocalStorage(state)) !== lastSavedSnapshotStr) {
-          flushSaveState({ allowEmptyOverwrite: pendingSaveAllowEmpty, skipCloudPush: true });
+          flushSaveState({ allowEmptyOverwrite: pendingSaveAllowEmpty });
         }
       } catch {}
     }
     window.addEventListener('beforeunload', flushAutoSaveOnExit);
-    window.addEventListener('online', () => {
-      retryPendingTranslations();
-      if (Date.now() - lastAutoPullAt > 45000 && getActiveCloudConfig()?.url) cloudSyncNow({ mode: 'pull', silent: true });
-    });
-    window.addEventListener('focus', () => {
-      if (Date.now() - lastAutoPullAt > 45000 && getActiveCloudConfig()?.url) cloudSyncNow({ mode: 'pull', silent: true });
-    });
+    window.addEventListener('online', () => { retryPendingTranslations(); });
     setTimeout(() => { retryPendingTranslations(); }, 2000);
     window.addEventListener('pagehide', flushAutoSaveOnExit);
     window.addEventListener('blur', flushAutoSaveOnExit);
@@ -8199,13 +7053,11 @@ function doPost(e) {
       if (document.visibilityState === 'hidden') flushAutoSaveOnExit();
     });
 
-    // Cross-tab live sync via BroadcastChannel + localStorage event fallback
     if (syncBroadcastChannel) {
       syncBroadcastChannel.onmessage = (ev) => {
         if (!isHydrated || saveDirty || !ev || !ev.data) return;
-        const msg = ev.data;
-        if (msg.type === 'state_updated' && (msg.email || null) === (authMeta.activeEmail || null) && (msg.updatedAt || 0) > (state.stateUpdatedAt || 0)) {
-          const fresh = readStoredState(activeStorageKey());
+        if (ev.data.type === 'state_updated' && (ev.data.updatedAt || 0) > (state.stateUpdatedAt || 0)) {
+          const fresh = readStoredState(STORAGE_KEY);
           if (fresh) {
             state = fresh;
             lastSavedSnapshotStr = JSON.stringify(stripStateForLocalStorage(state));
@@ -8217,53 +7069,28 @@ function doPost(e) {
       };
     }
     window.addEventListener('storage', (e) => {
-      if (!isHydrated || !e || !e.key) return;
-      if (e.key === AUTH_META_KEY) {
-        const nextMeta = loadAuthMeta();
-        if (nextMeta.activeEmail !== authMeta.activeEmail) {
-          authMeta = nextMeta;
-          state = loadState();
+      if (!isHydrated || !e || e.key !== STORAGE_KEY || saveDirty || !e.newValue || e.newValue === lastSavedSnapshotStr) return;
+      try {
+        const parsed = JSON.parse(e.newValue);
+        if (parsed && typeof parsed === 'object') {
+          state = normalizeState(parsed);
           lastSavedSnapshotStr = JSON.stringify(stripStateForLocalStorage(state));
           reconcileViewsAfterStateLoad();
-          updateAuthButton();
           render();
           if (!document.getElementById('authModal').classList.contains('hidden')) renderAuthModal();
-          return;
+          showToast('Synced update from another tab');
         }
-        authMeta = nextMeta;
-        updateAutoSaveLabel();
-      } else if (e.key === activeStorageKey() && !saveDirty && e.newValue && e.newValue !== lastSavedSnapshotStr) {
-        try {
-          const parsed = JSON.parse(e.newValue);
-          if (parsed && typeof parsed === 'object') {
-            state = normalizeState(parsed);
-            lastSavedSnapshotStr = JSON.stringify(stripStateForLocalStorage(state));
-            reconcileViewsAfterStateLoad();
-            render();
-            if (!document.getElementById('authModal').classList.contains('hidden')) renderAuthModal();
-            showToast('Synced update from another tab');
-          }
-        } catch {}
-      }
+      } catch {}
     });
 
-    function checkUrlSyncHash() {
-      try {
-        const h = location.hash || '';
-        if (!/#ww(?:sync|pair)=/i.test(h)) return;
-        const raw = h;
-        try { history.replaceState(null, '', location.pathname + location.search); } catch {}
-        openAuthModal();
-        decodeAndApplySyncCapsuleAsync(raw, { sourceLabel: 'Sync Link' });
-      } catch {}
+    setTimeout(() => { hydrateVaultFromIndexedDB().catch(() => {}); }, 50);
+
+    // PWA Service Worker registration (enables Install App & offline support on HTTPS / GitHub Pages)
+    if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
     }
-    setTimeout(() => {
-      hydrateVaultFromIndexedDB().catch(() => {});
-      checkUrlSyncHash();
-      if (getActiveCloudConfig()?.url) {
-        setTimeout(() => cloudSyncNow({ mode: 'pull', silent: true }).catch(() => {}), 1200);
-      }
-    }, 50);
 
     function bootRender() {
       try {
