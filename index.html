@@ -327,7 +327,7 @@
         </div>
         <div class="min-w-0">
           <h1 class="text-base sm:text-lg font-semibold tracking-tight leading-tight">WordWise</h1>
-          <p class="text-xs text-[var(--muted-foreground)] truncate">Quiz · Practice · Active Recall · Pronunciation · Dictionary · Notes</p>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">Quiz · Practice · Synonyms Distinguish · Active Recall · Pronunciation · Dictionary · Notes</p>
         </div>
       </div>
 
@@ -396,6 +396,7 @@
         <div class="mobile-nav-grid">
           <button data-tab="quiz" type="button" class="nav-tab mobile-nav-item"><span>Quiz</span></button>
           <button data-tab="practice" type="button" class="nav-tab mobile-nav-item"><span>Practice</span></button>
+          <button data-tab="distinguish" type="button" class="nav-tab mobile-nav-item"><span>Synonyms Distinguish</span></button>
           <button data-tab="recall" type="button" class="nav-tab mobile-nav-item"><span>Active Recall</span><span id="dueBadgeMob" class="hidden px-1.5 py-0.5 rounded-full text-xs font-semibold tabular-nums" style="background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning);">0</span></button>
           <button data-tab="pronunciation" type="button" class="nav-tab mobile-nav-item"><span>Pronunciation</span></button>
           <button data-tab="dict" type="button" class="nav-tab mobile-nav-item"><span>Dictionary</span></button>
@@ -414,6 +415,10 @@
       <button data-tab="practice" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
         <span>Practice</span>
+      </button>
+      <button data-tab="distinguish" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg>
+        <span>Synonyms Distinguish</span>
       </button>
       <button data-tab="recall" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7c0 2.5-1.3 4.7-3.3 6-.5.3-.7.8-.7 1.4V17H9v-.6c0-.6-.2-1.1-.7-1.4A7 7 0 0 1 12 2z"/><path d="M9 21h6"/></svg>
@@ -1721,6 +1726,625 @@
     };
 
     const getPairContrast = (a, b) => PAIR_NOTES[a + '|' + b] || PAIR_NOTES[b + '|' + a] || '';
+
+    const SYNONYM_PAIRS = [
+      {
+        id: 'feasible|plausible',
+        category: 'academic',
+        summary: '"Feasible" asks "Can we actually do it?" (practical execution); "plausible" asks "Could this be true?" (believable explanation).',
+        summaryZh: 'feasible 著重「能否實際執行（可行性）」；plausible 著重「說法是否看似合理可信（可信性）」。',
+        a: {
+          word: 'feasible', pos: 'adj.', ipa: '/ˈfiː.zə.bəl/', zhTW: '可行的；切實可行的',
+          formality: 'Professional–Formal',
+          focus: 'Evaluates whether a plan, project, or schedule can practically be carried out with available resources, time, and budget.',
+          collocations: ['technically ______', 'economically ______', 'a ______ plan'],
+          ex: 'Building a new metro line in just six months is not financially {{feasible}}.',
+          exZhTW: '僅在六個月內建成新地鐵線在財政上並不可行。'
+        },
+        b: {
+          word: 'plausible', pos: 'adj.', ipa: '/ˈplɔː.zə.bəl/', zhTW: '看似合理的；說得通的',
+          formality: 'Formal–Neutral',
+          focus: 'Describes an excuse, theory, or explanation that sounds believable and logically consistent, even without final proof.',
+          collocations: ['a ______ explanation', 'a ______ excuse', 'sound ______'],
+          ex: 'Her account of why the server rebooted overnight sounded completely {{plausible}}.',
+          exZhTW: '她對伺服器在夜間重啟原因的解釋聽起來完全說得通。'
+        }
+      },
+      {
+        id: 'alleviate|mitigate',
+        category: 'academic',
+        summary: '"Alleviate" eases physical pain, hardship, or immediate burden; "mitigate" reduces the severity of risk, damage, or negative impact.',
+        summaryZh: 'alleviate 多用於「舒緩痛苦、壓力或困境」；mitigate 多用於「降低風險、損害或負面影響」。',
+        a: {
+          word: 'alleviate', pos: 'v.', ipa: '/əˈliː.vi.eɪt/', zhTW: '減輕；緩和（痛苦／負擔）',
+          formality: 'Formal',
+          focus: 'Targets suffering, discomfort, poverty, or congestion—making an unpleasant condition easier to bear.',
+          collocations: ['______ pain', '______ poverty', '______ traffic congestion'],
+          ex: 'Extra express trains helped {{alleviate}} overcrowding during the morning rush.',
+          exZhTW: '加開快車有助於紓緩早高峰時段的擁擠情況。'
+        },
+        b: {
+          word: 'mitigate', pos: 'v.', ipa: '/ˈmɪt.ɪ.ɡeɪt/', zhTW: '緩解；減低（風險／損失）',
+          formality: 'Formal',
+          focus: 'Standard in risk management, law, and policy to lessen future harm, loss, or adverse side effects.',
+          collocations: ['______ the risk', '______ climate impact', '______ potential losses'],
+          ex: 'Storing backups in two regions helps {{mitigate}} the risk of total data loss.',
+          exZhTW: '將備份儲存在兩個地區有助於減低資料完全遺失的風險。'
+        }
+      },
+      {
+        id: 'resilient|tenacious',
+        category: 'academic',
+        summary: '"Resilient" means bouncing back after a setback or shock; "tenacious" means gripping tightly and refusing to give up.',
+        summaryZh: 'resilient 強調「受挫後快速復原」；tenacious 強調「緊咬目標、絕不輕言放棄」。',
+        a: {
+          word: 'resilient', pos: 'adj.', ipa: '/rɪˈzɪl.jənt/', zhTW: '堅韌的；有復原力的',
+          formality: 'Neutral–Formal',
+          focus: 'Highlights flexibility, recovery, and regaining strength after failure, stress, or crisis (people, systems, economies).',
+          collocations: ['a ______ economy', 'emotionally ______', '______ to change'],
+          ex: 'The coastal town proved remarkably {{resilient}}, reopening schools a week after the typhoon.',
+          exZhTW: '這座沿海城鎮展現了驚人的復原力，颱風一週後便重新開學。'
+        },
+        b: {
+          word: 'tenacious', pos: 'adj.', ipa: '/təˈneɪ.ʃəs/', zhTW: '頑強的；堅持不懈的',
+          formality: 'Formal–Neutral',
+          focus: 'Highlights fierce persistence and holding firmly onto a goal, belief, or clue despite heavy resistance.',
+          collocations: ['a ______ grip', 'a ______ defender', '______ pursuit'],
+          ex: 'The journalist was {{tenacious}} in tracking down every document until the full story emerged.',
+          exZhTW: '該名記者堅持不懈地追查每一份文件，直到事情全貌水落石出。'
+        }
+      },
+      {
+        id: 'ambiguous|vague',
+        category: 'academic',
+        summary: '"Ambiguous" has two or more specific conflicting interpretations; "vague" simply lacks detail, precision, or clarity.',
+        summaryZh: 'ambiguous 指「存在兩種以上明確但不同的解釋（歧義）」；vague 指「缺乏細節或界線不清（籠統）」。',
+        a: {
+          word: 'ambiguous', pos: 'adj.', ipa: '/æmˈbɪɡ.ju.əs/', zhTW: '模稜兩可的；有歧義的',
+          formality: 'Formal–Neutral',
+          focus: 'Creates confusion because a sentence or clause can legitimately be read in more than one distinct way.',
+          collocations: ['______ wording', 'morally ______', 'an ______ clause'],
+          ex: 'The phrase "submit by Monday" is {{ambiguous}} because it fails to clarify whether Monday is included.',
+          exZhTW: '「週一前提交」這句話模稜兩可，因為沒有說清楚是否包括週一當天。'
+        },
+        b: {
+          word: 'vague', pos: 'adj.', ipa: '/veɪɡ/', zhTW: '模糊的；籠統不具體的',
+          formality: 'Neutral',
+          focus: 'Lacks concrete facts, numbers, boundaries, or exact descriptions—too sketchy to act on.',
+          collocations: ['a ______ memory', 'keep answers ______', 'a ______ promise'],
+          ex: 'He gave only a {{vague}} estimate, saying the renovation would finish "sometime in spring."',
+          exZhTW: '他只給了一個籠統的估計，說裝修工程會「在春天某個時候」完工。'
+        }
+      },
+      {
+        id: 'skeptical|cynical',
+        category: 'nuance',
+        summary: '"Skeptical" questions truth until evidence is shown; "cynical" assumes people are driven by selfish or dishonest motives.',
+        summaryZh: 'skeptical 是「要求證據、審慎存疑」；cynical 是「預設他人動機自私、憤世嫉俗」。',
+        a: {
+          word: 'skeptical', pos: 'adj.', ipa: '/ˈskep.tɪ.kəl/', zhTW: '持懷疑態度的',
+          formality: 'Neutral–Formal',
+          focus: 'Healthy, evidence-based doubt about whether a claim, forecast, or statistic is accurate or proven.',
+          collocations: ['remain ______ about', 'deeply ______ of', 'a ______ mindset'],
+          ex: 'Scientists remained {{skeptical}} about the bold claim until independent labs replicated the results.',
+          exZhTW: '在獨立實驗室成功重複實驗結果前，科學家對該大膽說法仍持懷疑態度。'
+        },
+        b: {
+          word: 'cynical', pos: 'adj.', ipa: '/ˈsɪn.ɪ.kəl/', zhTW: '憤世嫉俗的；懷疑動機的',
+          formality: 'Neutral–Formal',
+          focus: 'Distrusts sincerity, generosity, or idealism—assuming people act purely out of self-interest.',
+          collocations: ['______ view of politics', 'grow ______ about', 'a ______ remark'],
+          ex: 'She grew {{cynical}} after assuming every charity donation was merely a corporate tax stunt.',
+          exZhTW: '在認定每筆慈善捐款都只是企業避稅手段後，她變得憤世嫉俗。'
+        }
+      },
+      {
+        id: 'empathy|sympathy',
+        category: 'academic',
+        summary: '"Empathy" means sharing and understanding another person’s feelings from within; "sympathy" means feeling sorry for them from the outside.',
+        summaryZh: 'empathy 是「感同身受（同理）」；sympathy 是「站在旁觀角度表示惋惜（同情）」。',
+        a: {
+          word: 'empathy', pos: 'n.', ipa: '/ˈem.pə.θi/', zhTW: '同理心；共情',
+          formality: 'Neutral',
+          focus: 'Stepping into someone else’s shoes to grasp what their situation feels like directly.',
+          collocations: ['show ______ for', 'lack of ______', 'deep ______'],
+          ex: 'Having failed the exam once herself, she felt genuine {{empathy}} for the nervous students.',
+          exZhTW: '由於自己也曾考砸過，她對那些緊張的學生抱有真誠的同理心。'
+        },
+        b: {
+          word: 'sympathy', pos: 'n.', ipa: '/ˈsɪm.pə.θi/', zhTW: '同情；慰問',
+          formality: 'Neutral',
+          focus: 'Expressing pity, sorrow, or condolence for someone’s misfortune without necessarily sharing the feeling.',
+          collocations: ['express ______', 'a letter of ______', 'out of ______'],
+          ex: 'Colleagues sent a card to express their {{sympathy}} after hearing about his loss.',
+          exZhTW: '得知他痛失至親的消息後，同事們寄了一張卡片表達慰問與同情。'
+        }
+      },
+      {
+        id: 'pragmatic|feasible',
+        category: 'business',
+        summary: '"Pragmatic" describes a realistic, results-driven mindset or person; "feasible" describes whether a specific plan can be executed.',
+        summaryZh: 'pragmatic 形容「務實的心態、作風或決策者」；feasible 形容「具體方案或目標是否可行」。',
+        a: {
+          word: 'pragmatic', pos: 'adj.', ipa: '/præɡˈmæt.ɪk/', zhTW: '務實的；實事求是的',
+          formality: 'Formal–Professional',
+          focus: 'Prioritizes real-world outcomes and sensible trade-offs over pure idealism or rigid theory (people & approaches).',
+          collocations: ['a ______ approach', 'a ______ leader', '______ decision-making'],
+          ex: 'Rather than chasing perfection, the {{pragmatic}} manager shipped a clean first version on schedule.',
+          exZhTW: '與其盲目追求完美，這位務實的經理如期推出了簡潔的第一版。'
+        },
+        b: {
+          word: 'feasible', pos: 'adj.', ipa: '/ˈfiː.zə.bəl/', zhTW: '可行的；切實可行的',
+          formality: 'Professional–Formal',
+          focus: 'Measures technical, legal, or financial possibility of carrying out a concrete task or plan (never describes a person).',
+          collocations: ['is it ______ to', 'commercially ______', 'a ______ option'],
+          ex: 'Because the lab lacks funding, running a full nationwide trial is not {{feasible}} this year.',
+          exZhTW: '由於實驗室缺乏經費，今年展開全國性試驗並不可行。'
+        }
+      },
+      {
+        id: 'articulate|eloquent',
+        category: 'academic',
+        summary: '"Articulate" emphasizes expressing ideas clearly and accurately; "eloquent" adds emotional beauty, fluency, and persuasive power.',
+        summaryZh: 'articulate 強調「表達清晰、措辭準確」；eloquent 更進一步強調「富感染力、優雅動人且具說服力」。',
+        a: {
+          word: 'articulate', pos: 'adj.', ipa: '/ɑːˈtɪk.jʊ.lət/', zhTW: '口齒清晰的；表達清楚的',
+          formality: 'Formal–Neutral',
+          focus: 'Translating complex thoughts into crisp, intelligible, and well-formed sentences.',
+          collocations: ['an ______ speaker', 'highly ______', '______ about goals'],
+          ex: 'She is an {{articulate}} engineer who explains difficult architecture choices plainly to clients.',
+          exZhTW: '她是一位表達清晰的工程師，能向客戶淺白地解釋複雜的架構決策。'
+        },
+        b: {
+          word: 'eloquent', pos: 'adj.', ipa: '/ˈel.ə.kwənt/', zhTW: '雄辯的；動人流暢的',
+          formality: 'Formal–Literary',
+          focus: 'Combines grace, vivid imagery, and emotional resonance to move or persuade an audience.',
+          collocations: ['an ______ speech', 'an ______ plea', '______ prose'],
+          ex: 'His {{eloquent}} farewell address brought half the auditorium to tears.',
+          exZhTW: '他極具感染力的告別演說令半數聽眾感動落淚。'
+        }
+      },
+      {
+        id: 'coherent|eloquent',
+        category: 'academic',
+        summary: '"Coherent" means logically organized and easy to follow; "eloquent" means graceful, vivid, and emotionally persuasive.',
+        summaryZh: 'coherent 強調「邏輯嚴密、前後連貫」；eloquent 強調「辭藻優雅、富有感染力與說服力」。',
+        a: {
+          word: 'coherent', pos: 'adj.', ipa: '/kəʊˈhɪə.rənt/', zhTW: '連貫的；條理清晰的',
+          formality: 'Formal–Academic',
+          focus: 'Checks structural unity—every paragraph, claim, and conclusion connects smoothly without contradictions.',
+          collocations: ['a ______ argument', 'a ______ strategy', '______ structure'],
+          ex: 'Even without fancy vocabulary, her essay earned high marks for its {{coherent}} line of reasoning.',
+          exZhTW: '即使沒有華麗詞藻，她的文章仍憑條理清晰的論證獲得高分。'
+        },
+        b: {
+          word: 'eloquent', pos: 'adj.', ipa: '/ˈel.ə.kwənt/', zhTW: '雄辯的；富感染力的',
+          formality: 'Formal–Literary',
+          focus: 'Goes beyond clarity to achieve rhetorical elegance and memorable emotional power.',
+          collocations: ['an ______ defence', '______ tribute', '______ writer'],
+          ex: 'The novelist delivered an {{eloquent}} tribute celebrating the power of public libraries.',
+          exZhTW: '那位小說家發表了一篇動人流暢的致詞，讚揚公共圖書館的力量。'
+        }
+      },
+      {
+        id: 'transparent|candid',
+        category: 'business',
+        summary: '"Transparent" describes open, inspectable systems, pricing, or motives; "candid" describes blunt, honest personal speech or feedback.',
+        summaryZh: 'transparent 形容「制度、定價或資訊公開透明」；candid 形容「個人言論、意見坦誠率直」。',
+        a: {
+          word: 'transparent', pos: 'adj.', ipa: '/trænsˈpær.ənt/', zhTW: '透明的；公開可檢視的',
+          formality: 'Neutral–Professional',
+          focus: 'Ensures nothing is concealed in processes, rules, fees, or governance so anyone can verify them.',
+          collocations: ['______ pricing', 'a ______ process', 'fully ______'],
+          ex: 'Customers trust platforms with {{transparent}} fee breakdowns and no surprise charges.',
+          exZhTW: '顧客更信任收費明細公開透明、沒有隱藏費用的平台。'
+        },
+        b: {
+          word: 'candid', pos: 'adj.', ipa: '/ˈkæn.dɪd/', zhTW: '坦誠的；率直的',
+          formality: 'Neutral–Formal',
+          focus: 'Speaking freely and directly about sensitive topics without sugar-coating (also unposed photos).',
+          collocations: ['______ feedback', 'a ______ conversation', '______ admission'],
+          ex: 'During the retrospective, she offered {{candid}} feedback about why the demo had felt rushed.',
+          exZhTW: '在檢討會議上，她對示範顯得倉促的原因提出了坦誠的回饋。'
+        }
+      },
+      {
+        id: 'reluctant|skeptical',
+        category: 'academic',
+        summary: '"Reluctant" means hesitant to act or participate; "skeptical" means hesitant to believe or accept a claim.',
+        summaryZh: 'reluctant 是「不情願去做（行動猶豫）」；skeptical 是「不輕易相信（判斷存疑）」。',
+        a: {
+          word: 'reluctant', pos: 'adj.', ipa: '/rɪˈlʌk.tənt/', zhTW: '不情願的；勉強的',
+          formality: 'Neutral',
+          focus: 'Focuses on unwillingness or discomfort when asked to take an action (followed by "to + verb").',
+          collocations: ['______ to admit', '______ to participate', 'a ______ volunteer'],
+          ex: 'He was {{reluctant}} to relocate overseas even though the promotion offered higher pay.',
+          exZhTW: '即使升遷伴隨更高薪酬，他仍然不太願意調職到海外。'
+        },
+        b: {
+          word: 'skeptical', pos: 'adj.', ipa: '/ˈskep.tɪ.kəl/', zhTW: '持懷疑態度的',
+          formality: 'Neutral–Formal',
+          focus: 'Focuses on demanding proof before trusting a statement, promise, or forecast (followed by "of/about").',
+          collocations: ['______ of claims', '______ about forecasts', 'a ______ reviewer'],
+          ex: 'Investors were {{skeptical}} of the forecast predicting tenfold growth within three months.',
+          exZhTW: '投資人對預測三個月內增長十倍的說法持懷疑態度。'
+        }
+      },
+      {
+        id: 'feasible|viable',
+        category: 'business',
+        summary: '"Feasible" asks whether a task can practically be done; "viable" asks whether it can survive and succeed over the long term.',
+        summaryZh: 'feasible 偏重「目前能否做得成（技術／資源）」；viable 偏重「能否長期生存、持續運作」。',
+        a: {
+          word: 'feasible', pos: 'adj.', ipa: '/ˈfiː.zə.bəl/', zhTW: '可行的；做得成的',
+          formality: 'Professional–Formal',
+          focus: 'Evaluates upfront technical, resource, or timeline practicality of completing a specific task.',
+          collocations: ['logistically ______', '______ within budget', 'a ______ prototype'],
+          ex: 'Installing solar panels on every bus shelter is technically {{feasible}} with current batteries.',
+          exZhTW: '憑現有電池技術，在每個巴士候車亭安裝太陽能板在技術上是可行的。'
+        },
+        b: {
+          word: 'viable', pos: 'adj.', ipa: '/ˈvaɪ.ə.bəl/', zhTW: '可行且可持續發展的',
+          formality: 'Professional–Formal',
+          focus: 'Emphasizes durability, commercial sustainability, and ability to thrive long term (e.g., business model, organism).',
+          collocations: ['a ______ business model', 'economically ______', 'a ______ alternative'],
+          ex: 'Without recurring subscribers, the café’s delivery service was no longer a {{viable}} business.',
+          exZhTW: '若缺乏持續訂戶，這家咖啡店的外送服務已不再是可持續經營的生意。'
+        }
+      },
+      {
+        id: 'accountable|responsible',
+        category: 'business',
+        summary: '"Responsible" means having a duty to perform a task (can be shared); "accountable" means owning the final outcome and answering for it.',
+        summaryZh: 'responsible 指「負責執行任務（可多人分擔）」；accountable 指「對最終結果負全責並須交代」。',
+        a: {
+          word: 'accountable', pos: 'adj.', ipa: '/əˈkaʊn.tə.bəl/', zhTW: '須承擔交代責任的',
+          formality: 'Professional–Formal',
+          focus: 'Emphasizes final ownership, answerability, and explaining outcomes to leadership or the public.',
+          collocations: ['hold someone ______', '______ for results', 'publicly ______'],
+          ex: 'While three engineers write the code, the project lead is {{accountable}} for meeting the launch deadline.',
+          exZhTW: '雖然由三名工程師撰寫程式碼，但專案主管須對如期上線負最終交代責任。'
+        },
+        b: {
+          word: 'responsible', pos: 'adj.', ipa: '/rɪˈspɒn.sə.bəl/', zhTW: '負責任的；掌管任務的',
+          formality: 'Neutral',
+          focus: 'Describes day-to-day duty to execute a task—or being trustworthy and reliable in general.',
+          collocations: ['______ for managing', 'a ______ citizen', 'jointly ______'],
+          ex: 'Each designer is {{responsible}} for updating the shared component notes every Friday.',
+          exZhTW: '每位設計師每週五都有責任更新共用元件筆記。'
+        }
+      },
+      {
+        id: 'deteriorate|escalate',
+        category: 'academic',
+        summary: '"Deteriorate" means declining in quality, health, or condition; "escalate" means growing more intense or moving up to higher authority.',
+        summaryZh: 'deteriorate 指「品質、健康或狀況逐漸惡化」；escalate 指「衝突／問題升級加劇或上報高層」。',
+        a: {
+          word: 'deteriorate', pos: 'v.', ipa: '/dɪˈtɪə.ri.ə.reɪt/', zhTW: '惡化；退化',
+          formality: 'Formal–Neutral',
+          focus: 'Intransitive decline in standard, condition, weather, eyesight, or diplomatic relations over time.',
+          collocations: ['health ______s', 'rapidly ______', 'conditions ______'],
+          ex: 'Visibility began to {{deteriorate}} quickly as thick coastal fog rolled across the harbour.',
+          exZhTW: '隨著濃密海霧籠罩海港，能見度開始迅速惡化。'
+        },
+        b: {
+          word: 'escalate', pos: 'v.', ipa: '/ˈes.kə.leɪt/', zhTW: '升級；加劇；上報',
+          formality: 'Professional–Formal',
+          focus: 'Rapid upward spiral in intensity/cost—or formally handing an urgent incident to senior management.',
+          collocations: ['______ a complaint', '______ into conflict', 'costs ______'],
+          ex: 'Support staff must {{escalate}} any payment outage lasting over five minutes to the engineering director.',
+          exZhTW: '支援人員必須將任何持續超過五分鐘的付款故障上報給工程總監。'
+        }
+      },
+      {
+        id: 'ubiquitous|pervasive',
+        category: 'academic',
+        summary: '"Ubiquitous" is neutral and describes appearing visibly everywhere; "pervasive" means spreading throughout and often carries a negative tone.',
+        summaryZh: 'ubiquitous 屬中性，強調「隨處可見」；pervasive 強調「瀰漫滲透」，且常帶有微妙負面語氣。',
+        a: {
+          word: 'ubiquitous', pos: 'adj.', ipa: '/juːˈbɪk.wɪ.təs/', zhTW: '無處不在的；隨處可見的',
+          formality: 'Formal',
+          focus: 'Neutral observation that a product, device, or trend seems to be present in every corner of daily life.',
+          collocations: ['become ______', '______ smartphones', '______ presence'],
+          ex: 'QR-code menus have become {{ubiquitous}} in cafés and casual restaurants across Hong Kong.',
+          exZhTW: '二維碼餐牌在香港的咖啡店與休閒餐廳已變得隨處可見。'
+        },
+        b: {
+          word: 'pervasive', pos: 'adj.', ipa: '/pəˈveɪ.sɪv/', zhTW: '瀰漫的；根深蒂固的',
+          formality: 'Formal',
+          focus: 'Describes an influence, smell, fear, or bias soaking through an entire environment—often unwanted.',
+          collocations: ['______ influence', '______ smell', '______ inequality'],
+          ex: 'Critics warned about the {{pervasive}} sense of anxiety created by constant breaking-news alerts.',
+          exZhTW: '評論者警告持續不斷的突發新聞推送會造成瀰漫的焦慮感。'
+        }
+      },
+      {
+        id: 'ephemeral|temporary',
+        category: 'nuance',
+        summary: '"Ephemeral" highlights fragile, poetic brevity (vanishing fast); "temporary" is practical and neutral for short-term arrangements.',
+        summaryZh: 'ephemeral 具文學感，強調「轉瞬即逝」；temporary 屬實用中性詞，指「短期、臨時的安排」。',
+        a: {
+          word: 'ephemeral', pos: 'adj.', ipa: '/ɪˈfem.ər.əl/', zhTW: '短暫的；轉瞬即逝的',
+          formality: 'Formal–Literary',
+          focus: 'Evokes fleeting beauty, viral fads, or delicate moments that disappear almost immediately.',
+          collocations: ['______ fame', '______ beauty', '______ trends'],
+          ex: 'Cherry blossoms are prized precisely because their delicate pink bloom is so {{ephemeral}}.',
+          exZhTW: '櫻花之所以倍受珍視，正是因為其嬌嫩粉紅的花期如此短暫易逝。'
+        },
+        b: {
+          word: 'temporary', pos: 'adj.', ipa: '/ˈtem.pər.ər.i/', zhTW: '暫時的；臨時的',
+          formality: 'Neutral',
+          focus: 'Everyday label for anything scheduled to last for a limited period (a pass, contract, or detour).',
+          collocations: ['a ______ contract', 'a ______ shelter', '______ closure'],
+          ex: 'Visitors must wear a {{temporary}} ID badge until their permanent security card is printed.',
+          exZhTW: '訪客在永久門禁卡印製完成前必須配戴臨時證件。'
+        }
+      },
+      {
+        id: 'meticulous|thorough',
+        category: 'nuance',
+        summary: '"Meticulous" stresses obsessive precision with tiny details; "thorough" stresses completeness—covering every part without skipping anything.',
+        summaryZh: 'meticulous 強調「對微細之處一絲不苟」；thorough 強調「全面徹底、毫無遺漏」。',
+        a: {
+          word: 'meticulous', pos: 'adj.', ipa: '/məˈtɪk.jʊ.ləs/', zhTW: '一絲不苟的；極其細緻的',
+          formality: 'Formal–Neutral',
+          focus: 'Praises craftsmanship, exact alignment, and intense care devoted to the smallest particulars.',
+          collocations: ['______ attention to detail', '______ records', 'a ______ craftsman'],
+          ex: 'The watchmaker was {{meticulous}}, calibrating every microscopic gear under a magnifying lens.',
+          exZhTW: '製錶師一絲不苟，在放大鏡下校準每一個微小的齒輪。'
+        },
+        b: {
+          word: 'thorough', pos: 'adj.', ipa: '/ˈθʌr.ə/', zhTW: '徹底的；全面的',
+          formality: 'Neutral',
+          focus: 'Means leaving no stone unturned—checking an entire scope from start to finish.',
+          collocations: ['a ______ investigation', 'a ______ check', '______ preparation'],
+          ex: 'Before approving the purchase, the committee ordered a {{thorough}} inspection of the entire building.',
+          exZhTW: '在批准收購前，委員會下令對整棟大樓進行全面徹底的檢查。'
+        }
+      },
+      {
+        id: 'discrepancy|inconsistency',
+        category: 'academic',
+        summary: '"Discrepancy" flags an unexpected gap between two records that should match; "inconsistency" means failing to stay uniform over time.',
+        summaryZh: 'discrepancy 指「理應一致的兩份數據／記錄出現差額」；inconsistency 指「標準、行為或規則前後不一」。',
+        a: {
+          word: 'discrepancy', pos: 'n.', ipa: '/dɪˈskrep.ən.si/', zhTW: '差額；不一致（尤指數據）',
+          formality: 'Formal–Professional',
+          focus: 'Used in audits, invoices, and witness accounts when two specific figures or stories conflict.',
+          collocations: ['a ______ between A and B', 'account for a ______', 'spot a ______'],
+          ex: 'Accounting flagged a HK$450 {{discrepancy}} between the printed receipt and the bank statement.',
+          exZhTW: '會計部門發現列印收據與銀行月結單之間存在 450 港元的差額。'
+        },
+        b: {
+          word: 'inconsistency', pos: 'n.', ipa: '/ˌɪn.kənˈsɪs.tən.si/', zhTW: '前後矛盾；不連貫',
+          formality: 'Neutral–Formal',
+          focus: 'Describes uneven quality, changing standards, or fluctuating behavior across multiple instances.',
+          collocations: ['internal ______', '______ in grading', 'eliminate ______'],
+          ex: 'Students complained about the {{inconsistency}} in how strictly different teachers marked essays.',
+          exZhTW: '學生投訴不同老師批改作文的嚴格標準前後不一致。'
+        }
+      },
+      {
+        id: 'consensus|unanimity',
+        category: 'business',
+        summary: '"Consensus" means broad general agreement across a group; "unanimity" demands 100% agreement with zero dissenting voices.',
+        summaryZh: 'consensus 是「廣泛共識（未必百分百）」；unanimity 是「全體一致（零反對）」。',
+        a: {
+          word: 'consensus', pos: 'n.', ipa: '/kənˈsen.səs/', zhTW: '共識；普遍一致',
+          formality: 'Formal–Professional',
+          focus: 'Workable majority alignment reached through discussion, even if minor reservations remain.',
+          collocations: ['reach a ______', 'build ______', 'broad ______'],
+          ex: 'Although two members preferred a later date, the board reached a broad {{consensus}} to launch in May.',
+          exZhTW: '儘管兩名成員偏好較遲的日期，董事會仍就五月啟動達成了廣泛共識。'
+        },
+        b: {
+          word: 'unanimity', pos: 'n.', ipa: '/ˌjuː.nəˈnɪm.ə.ti/', zhTW: '全體一致；無異議',
+          formality: 'Formal',
+          focus: 'Absolute agreement from every single voter or member—one dissent breaks it.',
+          collocations: ['require ______', 'achieve ______', 'vote with ______'],
+          ex: 'Because the jury verdict required {{unanimity}}, a single holdout delayed the decision for days.',
+          exZhTW: '由於陪審團裁決需要全體一致，只要有一人持異議便令決定延誤數天。'
+        }
+      },
+      {
+        id: 'leverage|delegate',
+        category: 'business',
+        summary: '"Leverage" amplifies results using an asset you keep and use; "delegate" hands a task and responsibility off to someone else.',
+        summaryZh: 'leverage 是「善用現有優勢／資源放大成果」；delegate 是「將工作與權責委派給他人執行」。',
+        a: {
+          word: 'leverage', pos: 'v.', ipa: '/ˈliː.vər.ɪdʒ/', zhTW: '充分利用；善用（優勢）',
+          formality: 'Professional',
+          focus: 'Stretches existing networks, data, reputation, or technology to multiply strategic payoff.',
+          collocations: ['______ existing assets', '______ data', '______ a network'],
+          ex: 'The startup plans to {{leverage}} its university partnerships to recruit top researchers early.',
+          exZhTW: '這家初創公司計劃善用其大學合作關係，及早招募頂尖研究人員。'
+        },
+        b: {
+          word: 'delegate', pos: 'v.', ipa: '/ˈdel.ɪ.ɡeɪt/', zhTW: '委派；授權（工作）',
+          formality: 'Professional–Neutral',
+          focus: 'Transfers routine tasks or authority downward to colleagues so you can focus on higher-priority work.',
+          collocations: ['______ tasks', '______ authority', 'learn to ______'],
+          ex: 'New managers often struggle to {{delegate}} routine scheduling instead of doing everything themselves.',
+          exZhTW: '新任主管往往難以把例行排程委派出去，結果凡事親力親為。'
+        }
+      },
+      {
+        id: 'streamline|simplify',
+        category: 'business',
+        summary: '"Streamline" removes friction from a workflow to make it faster; "simplify" makes something easier to understand or use.',
+        summaryZh: 'streamline 強調「精簡流程以提升效率與速度」；simplify 強調「化繁為簡以更易理解或操作」。',
+        a: {
+          word: 'streamline', pos: 'v.', ipa: '/ˈstriːm.laɪn/', zhTW: '精簡；優化（流程）',
+          formality: 'Professional',
+          focus: 'Cuts redundant approval stages and bottlenecks inside operations, logistics, or organizations.',
+          collocations: ['______ operations', '______ workflow', '______ approvals'],
+          ex: 'Automating expense receipts helped {{streamline}} the reimbursement process from two weeks to two days.',
+          exZhTW: '將費用收據自動化有助於精簡報銷流程，從兩週縮短至兩天。'
+        },
+        b: {
+          word: 'simplify', pos: 'v.', ipa: '/ˈsɪm.plɪ.faɪ/', zhTW: '簡化；使通俗易懂',
+          formality: 'Neutral',
+          focus: 'Removes unnecessary complexity from explanations, rules, designs, or math equations.',
+          collocations: ['______ the explanation', '______ the interface', '______ a concept'],
+          ex: 'The tutor drew a quick diagram to {{simplify}} the grammar rule for beginners.',
+          exZhTW: '導師畫了一張簡圖，為初學者簡化該文法規則。'
+        }
+      },
+      {
+        id: 'stakeholder|shareholder',
+        category: 'business',
+        summary: '"Stakeholder" is anyone affected by a decision or project; "shareholder" specifically owns stock/equity in a company.',
+        summaryZh: 'stakeholder 是「所有受影響的持份者（員工、客戶等）」；shareholder 專指「持有公司股票的股東」。',
+        a: {
+          word: 'stakeholder', pos: 'n.', ipa: '/ˈsteɪkˌhəʊl.dər/', zhTW: '持份者；利益相關者',
+          formality: 'Professional',
+          focus: 'Broad umbrella covering employees, customers, suppliers, regulators, and local communities.',
+          collocations: ['key ______s', 'engage ______s', '______ feedback'],
+          ex: 'Before redesigning the park, the council invited local residents and other {{stakeholder}} groups to comment.',
+          exZhTW: '在重新設計公園前，議會邀請了當地居民及其他持份者團體發表意見。'
+        },
+        b: {
+          word: 'shareholder', pos: 'n.', ipa: '/ˈʃeəˌhəʊl.dər/', zhTW: '股東',
+          formality: 'Professional–Financial',
+          focus: 'Strictly a person or institution holding legal ownership shares (stock) in a corporation.',
+          collocations: ['______ value', 'annual ______ meeting', 'majority ______'],
+          ex: 'Every registered {{shareholder}} received a quarterly dividend based on how many shares they owned.',
+          exZhTW: '每位登記股東都按其持股數量獲得季度股息。'
+        }
+      },
+      {
+        id: 'lucrative|profitable',
+        category: 'business',
+        summary: '"Lucrative" emphasizes earning substantial, enviable wealth; "profitable" simply means making any net financial gain.',
+        summaryZh: 'lucrative 強調「利潤極為豐厚」；profitable 僅表示「有盈利、沒有虧損」。',
+        a: {
+          word: 'lucrative', pos: 'adj.', ipa: '/ˈluː.krə.tɪv/', zhTW: '利潤豐厚的；高回報的',
+          formality: 'Formal–Professional',
+          focus: 'Describes unusually high-paying deals, contracts, markets, or careers (never describes a person).',
+          collocations: ['a ______ contract', 'a ______ market', '______ career'],
+          ex: 'Signing a global broadcast deal turned out to be the most {{lucrative}} contract in the league’s history.',
+          exZhTW: '簽署全球轉播協議成為該聯賽史上利潤最豐厚的合約。'
+        },
+        b: {
+          word: 'profitable', pos: 'adj.', ipa: '/ˈprɒf.ɪ.tə.bəl/', zhTW: '盈利的；賺錢的',
+          formality: 'Neutral–Professional',
+          focus: 'Factual financial threshold: revenue exceeds costs, even if the profit margin is modest.',
+          collocations: ['become ______', 'barely ______', 'a ______ quarter'],
+          ex: 'After cutting delivery overhead, the small bakery finally became {{profitable}} by December.',
+          exZhTW: '削減外送開支後，這家小麵包店終於在十二月開始盈利。'
+        }
+      },
+      {
+        id: 'contradict|refute',
+        category: 'academic',
+        summary: '"Contradict" merely states the opposite or clashes with facts; "refute" goes further by proving a claim false with evidence.',
+        summaryZh: 'contradict 僅指「提出相反說法或互相矛盾」；refute 強調「拿出證據徹底駁倒對方」。',
+        a: {
+          word: 'contradict', pos: 'v.', ipa: '/ˌkɒn.trəˈdɪkt/', zhTW: '反駁；與…矛盾',
+          formality: 'Neutral–Formal',
+          focus: 'Asserting the opposite—or two statements/records directly clashing (no "with" needed).',
+          collocations: ['______ the data', '______ each other', 'directly ______'],
+          ex: 'His second email seemed to {{contradict}} the timeline he had promised the previous afternoon.',
+          exZhTW: '他的第二封電郵似乎與前一天下午承諾的時程互相矛盾。'
+        },
+        b: {
+          word: 'refute', pos: 'v.', ipa: '/rɪˈfjuːt/', zhTW: '駁倒；證偽',
+          formality: 'Formal–Academic',
+          focus: 'Disproving an argument convincingly using concrete logic, experiments, or verified facts.',
+          collocations: ['______ an allegation', 'conclusively ______', '______ a theory'],
+          ex: 'Researchers published peer-reviewed measurements to {{refute}} the flawed headline claim.',
+          exZhTW: '研究人員發表經同行評審的數據，徹底駁倒了該則有瑕疵的標題說法。'
+        }
+      },
+      {
+        id: 'subtle|ambiguous',
+        category: 'nuance',
+        summary: '"Subtle" means delicately faint and understated (often tasteful); "ambiguous" means unclear because of competing meanings.',
+        summaryZh: 'subtle 指「細膩微妙、不易察覺（常具匠心）」；ambiguous 指「具多重解釋而令人混淆」。',
+        a: {
+          word: 'subtle', pos: 'adj.', ipa: '/ˈsʌt.əl/', zhTW: '微妙的；細微難察的',
+          formality: 'Neutral',
+          focus: 'Small, refined shifts in flavour, tone, colour, or humour that reward close attention.',
+          collocations: ['a ______ difference', 'a ______ hint', '______ flavour'],
+          ex: 'There is a {{subtle}} hint of ginger in the broth that you notice only on the second sip.',
+          exZhTW: '湯裡有一股微妙的薑味，要喝第二口才能察覺。'
+        },
+        b: {
+          word: 'ambiguous', pos: 'adj.', ipa: '/æmˈbɪɡ.ju.əs/', zhTW: '模稜兩可的；含糊的',
+          formality: 'Formal–Neutral',
+          focus: 'Two or more plausible interpretations exist, causing uncertainty in instructions, law, or endings.',
+          collocations: ['______ instructions', '______ ending', 'remain ______'],
+          ex: 'Two teams read the {{ambiguous}} contract sentence differently and billed separate amounts.',
+          exZhTW: '兩個團隊對那句模稜兩可的合約條文理解不同，開出了截然不同的帳單金額。'
+        }
+      },
+      {
+        id: 'complacent|confident',
+        category: 'nuance',
+        summary: '"Complacent" is dangerously self-satisfied and stops preparing; "confident" trusts one’s ability while staying prepared.',
+        summaryZh: 'complacent 屬貶義，指「盲目自滿、鬆懈大意」；confident 屬褒義，指「有把握且穩健自信」。',
+        a: {
+          word: 'complacent', pos: 'adj.', ipa: '/kəmˈpleɪ.sənt/', zhTW: '自滿的；安於現狀的',
+          formality: 'Formal–Neutral',
+          focus: 'Always carries a warning: past success breeds comfort and blinds someone to new risks.',
+          collocations: ['grow ______', 'become ______ about', '______ attitude'],
+          ex: 'After leading the market for a decade, the firm grew {{complacent}} and ignored nimble rivals.',
+          exZhTW: '領先市場十年後，該公司變得安於現狀，忽視了靈活的新對手。'
+        },
+        b: {
+          word: 'confident', pos: 'adj.', ipa: '/ˈkɒn.fɪ.dənt/', zhTW: '有信心的；自信的',
+          formality: 'Neutral',
+          focus: 'Positive self-assurance grounded in preparation, skill, or solid evidence.',
+          collocations: ['feel ______ about', 'a ______ presenter', 'quietly ______'],
+          ex: 'Because she had rehearsed twice with timers, she felt {{confident}} stepping onto the stage.',
+          exZhTW: '因為已經計時彩排過兩次，她踏上舞台時充滿信心。'
+        }
+      },
+      {
+        id: 'nostalgia|homesickness',
+        category: 'nuance',
+        summary: '"Nostalgia" longs for a past time or era; "homesickness" specifically longs for your home or familiar place while away.',
+        summaryZh: 'nostalgia 是「眷戀過去的時光（懷舊）」；homesickness 是「離家時思念故土或家人（思鄉）」。',
+        a: {
+          word: 'nostalgia', pos: 'n.', ipa: '/nɒˈstæl.dʒə/', zhTW: '懷舊；對往昔的眷戀',
+          formality: 'Neutral',
+          focus: 'Bittersweet affection for childhood summers, old music, or bygone decades—even while sitting at home.',
+          collocations: ['a wave of ______', 'pure ______', 'feel ______ for'],
+          ex: 'Flipping through old cassette tapes from 2005 filled the room with warm {{nostalgia}}.',
+          exZhTW: '翻看 2005 年的舊卡式錄音帶令滿室湧起溫暖的懷舊之情。'
+        },
+        b: {
+          word: 'homesickness', pos: 'n.', ipa: '/ˈhəʊmˌsɪk.nəs/', zhTW: '思鄉之情',
+          formality: 'Neutral',
+          focus: 'Distress or longing caused specifically by being physically far away from home and family.',
+          collocations: ['cure ______', 'suffer from ______', 'bouts of ______'],
+          ex: 'During her first winter abroad at university, cooking her mother’s soup eased her {{homesickness}}.',
+          exZhTW: '在國外讀大學的第一個冬天，煮母親的湯品紓解了她的思鄉之情。'
+        }
+      },
+      {
+        id: 'cut_corners|take_shortcuts',
+        category: 'nuance',
+        summary: '"Cut corners" always warns that quality or safety was sacrificed; "take shortcuts" can simply mean finding a faster path.',
+        summaryZh: 'cut corners 必然帶有「犧牲品質或安全（偷工減料）」的貶義；take shortcuts 則屬中性，有時指聰明省時的方法。',
+        a: {
+          word: 'cut corners', pos: 'phrase', ipa: '/kʌt ˈkɔː.nəz/', zhTW: '偷工減料；犧牲品質走捷徑',
+          formality: 'Idiomatic–Neutral',
+          focus: 'Always critical: skipping mandatory steps or using cheaper materials in a way that causes risk or poor quality.',
+          collocations: ['______ on safety', 'never ______', '______ to save money'],
+          ex: 'The contractor tried to {{cut corners}} on waterproofing, so the ceiling leaked during the first storm.',
+          exZhTW: '承建商在防水工程上偷工減料，結果第一場暴雨就令天花板漏水。'
+        },
+        b: {
+          word: 'take shortcuts', pos: 'phrase', ipa: '/teɪk ˈʃɔːt.kʌts/', zhTW: '走捷徑；抄近路',
+          formality: 'Neutral–Idiomatic',
+          focus: 'Broader and more neutral: can mean a literal shorter path or a quicker, smarter workflow trick.',
+          collocations: ['______ through the park', '______ on your commute', 'clever ways to ______'],
+          ex: 'Experienced editors {{take shortcuts}} by mapping frequent formatting commands to single keys.',
+          exZhTW: '經驗豐富的編輯會把常用排版指令設為單一快速鍵以節省時間。'
+        }
+      }
+    ];
 
     /* ================================================================
        SCHEDULE ENGINE (7 steps: 1m, 10m, 20m, 1h, 4h, Good, Easy)
@@ -3106,6 +3730,22 @@
       expandedOptionIds: [], exploredIds: [], recentIds: [],
       scheduledStepId: null, scheduledLabel: null, correctExpanded: false,
       sessionCount: 0
+    };
+
+    let distinguish = {
+      pair: null,
+      question: null,
+      order: ['a', 'b'],
+      selectedSlot: null,
+      showHint: false,
+      showComparison: true,
+      deckFilter: 'all',
+      modeFilter: 'mixed',
+      sessionCorrect: 0,
+      sessionTotal: 0,
+      sessionStreak: 0,
+      recentPairIds: [],
+      recentQKeys: []
     };
 
     let recall = {
@@ -4639,7 +5279,7 @@
       if (nBadge) { nBadge.textContent = notesCount; nBadge.classList.toggle('hidden', notesCount === 0); }
       const nMob = document.getElementById('notesBadgeMob');
       if (nMob) { nMob.textContent = notesCount; nMob.classList.toggle('hidden', notesCount === 0); }
-      const tabNames = { quiz: 'Quiz', practice: 'Practice', recall: 'Active Recall', pronunciation: 'Pronunciation', dict: 'Dictionary', saved: 'Saved Words', bank: 'Word Bank', notes: 'Notes' };
+      const tabNames = { quiz: 'Quiz', practice: 'Practice', distinguish: 'Synonyms Distinguish', recall: 'Active Recall', pronunciation: 'Pronunciation', dict: 'Dictionary', saved: 'Saved Words', bank: 'Word Bank', notes: 'Notes' };
       const mobLbl = document.getElementById('mobileNavCurrentLabel');
       if (mobLbl) mobLbl.textContent = tabNames[activeTab] || 'Quiz';
 
@@ -4664,6 +5304,7 @@
 
       const bar = document.getElementById('shortcutBar');
       if (activeTab === 'quiz' || activeTab === 'practice') bar.innerHTML = '<span><kbd class="kbd">1</kbd>–<kbd class="kbd">4</kbd> choose</span><span><kbd class="kbd">Space</kbd> reveal</span><span><kbd class="kbd">E</kbd> expand wrong options</span><span><kbd class="kbd">Enter</kbd> next</span>';
+      else if (activeTab === 'distinguish') bar.innerHTML = '<span><kbd class="kbd">1</kbd> / <kbd class="kbd">2</kbd> choose</span><span><kbd class="kbd">C</kbd> toggle comparison</span><span><kbd class="kbd">Enter</kbd> next pair</span>';
       else if (activeTab === 'recall') bar.innerHTML = '<span><kbd class="kbd">Space</kbd> reveal</span><span><kbd class="kbd">1</kbd>–<kbd class="kbd">7</kbd> schedule (1m · 10m · 20m · 1h · 4h · Good · Easy)</span>';
       else if (activeTab === 'pronunciation') bar.innerHTML = '<span>Type any word or pick from the list · Speed, US/UK, Record &amp; Speak Test.</span>';
       else if (activeTab === 'saved') bar.innerHTML = '<span>Folders auto-sync into All Saved Words · Full per-attempt recall logs.</span>';
@@ -5042,6 +5683,475 @@
                   <button id="revealChoicesBtn" type="button" class="mt-3 px-4 py-2 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Show 4 choices</button>
                 </div>
               </div>` : ''}
+          </div>
+          ${postAnswerHtml}
+        </section>`;
+    }
+
+    /* ================================================================
+       VIEW 1B: SYNONYMS DISTINGUISH (Side-by-Side Confusable Pairs)
+    ================================================================ */
+    function parseMarkedCloze(markedEx) {
+      const s = String(markedEx || '').trim();
+      const m = /\{\{([^}]+)\}\}/.exec(s);
+      if (!m) return { before: s, target: '', after: '', plain: s, hasBlank: false };
+      const before = s.slice(0, m.index);
+      const target = m[1];
+      const after = s.slice(m.index + m[0].length);
+      return { before, target, after, plain: before + target + after, hasBlank: true };
+    }
+
+    function fillCollocationBlank(pattern, word) {
+      return String(pattern || '').replace(/______/g, String(word || ''));
+    }
+
+    function buildCompareGeminiPrompt(wordA, wordB) {
+      return `Compare the English words/phrases "${wordA}" and "${wordB}" in clear English and Traditional Chinese written form (書面語 only): 1) core difference in one sentence, 2) key characteristics & nuance of each, 3) tone/formality, 4) 3 natural collocations each, 5) common mistakes, and 6) 2 bilingual example sentences each.`;
+    }
+
+    function findDistinctSentence(candidates, targetWord, otherWord) {
+      const escRe = (s) => s.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+      const tw = String(targetWord || '').trim();
+      const ow = String(otherWord || '').trim();
+      if (!tw) return { ex: '', exZhTW: '' };
+      const tRe = new RegExp(`\\b(${escRe(tw)})\\b`, 'i');
+      const oRe = ow ? new RegExp(`\\b${escRe(ow)}\\b`, 'i') : null;
+      for (const c of candidates) {
+        const en = String(c?.en || '').trim();
+        if (!en) continue;
+        if (tRe.test(en) && (!oRe || !oRe.test(en))) {
+          return { ex: en.replace(tRe, '{{$1}}'), exZhTW: String(c?.zhTW || '').trim() };
+        }
+      }
+      return { ex: '', exZhTW: '' };
+    }
+
+    function maskWordInPhrase(phrase, word) {
+      const p = String(phrase || '').trim();
+      const w = String(word || '').trim();
+      if (!p || !w) return '';
+      const re = new RegExp(`\\b${w.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')}\\b`, 'i');
+      return re.test(p) ? p.replace(re, '______') : '';
+    }
+
+    function getDistinguishPairs() {
+      const normKey = (a, b) => [String(a || '').toLowerCase().trim(), String(b || '').toLowerCase().trim()].sort().join('|');
+      const seen = new Set(SYNONYM_PAIRS.map(p => normKey(p.a.word, p.b.word)));
+      const customPairs = [];
+      (state.customWords || []).forEach(cw => {
+        const comp = cw && cw.richDict && Array.isArray(cw.richDict.comparison) ? cw.richDict.comparison : [];
+        if (comp.length < 2) return;
+        const baseIdx = comp.findIndex(item => item && String(item.word || '').toLowerCase().trim() === String(cw.en || '').toLowerCase().trim());
+        const base = comp[baseIdx >= 0 ? baseIdx : 0];
+        if (!base || !base.word || !base.nuance) return;
+        const sentCandidates = [
+          ...(Array.isArray(cw.richDict.comparisonExamples) ? cw.richDict.comparisonExamples.map(ce => ({ en: ce?.en || '', zhTW: ce?.note || '' })) : []),
+          ...(Array.isArray(cw.richDict.sampleGroups) ? cw.richDict.sampleGroups.flatMap(g => (g?.items || []).map(it => ({ en: it?.en || '', zhTW: it?.zhTW || '' }))) : [])
+        ];
+        const baseCollocs = (Array.isArray(cw.richDict.collocations) ? cw.richDict.collocations : [])
+          .map(c => maskWordInPhrase(c?.phrase, base.word))
+          .filter(Boolean)
+          .slice(0, 3);
+        const baseLocal = findWordByEn(base.word);
+        comp.forEach((other, idx) => {
+          if (idx === (baseIdx >= 0 ? baseIdx : 0)) return;
+          if (!other || !other.word || !other.nuance) return;
+          if (isSpellingMatch(base.word, other.word)) return;
+          const k = normKey(base.word, other.word);
+          if (seen.has(k)) return;
+          seen.add(k);
+          const otherLocal = findWordByEn(other.word);
+          const aSent = findDistinctSentence(sentCandidates, base.word, other.word);
+          const bSent = findDistinctSentence(sentCandidates, other.word, base.word);
+          const aZh = String(base.zhTW || baseLocal?.zhTW || '').trim();
+          const bZh = String(other.zhTW || otherLocal?.zhTW || '').trim();
+          customPairs.push({
+            id: `custom::${k}`,
+            category: 'custom',
+            summary: `"${base.word}" — ${base.nuance}  vs.  "${other.word}" — ${other.nuance}`,
+            summaryZh: (aZh && bZh) ? `${base.word}（${aZh}）對比 ${other.word}（${bZh}）。` : '',
+            a: {
+              word: String(base.word).trim(),
+              pos: baseLocal?.pos || cw.pos || '',
+              ipa: baseLocal?.ipa || cw.ipa || '',
+              zhTW: aZh,
+              formality: cw.richDict.formality || baseLocal?.formality || '',
+              focus: String(base.nuance).trim(),
+              collocations: baseCollocs,
+              ex: aSent.ex,
+              exZhTW: aSent.exZhTW
+            },
+            b: {
+              word: String(other.word).trim(),
+              pos: otherLocal?.pos || '',
+              ipa: otherLocal?.ipa || '',
+              zhTW: bZh,
+              formality: otherLocal?.richDict?.formality || otherLocal?.formality || '',
+              focus: String(other.nuance).trim(),
+              collocations: [],
+              ex: bSent.ex,
+              exZhTW: bSent.exZhTW
+            }
+          });
+        });
+      });
+      return [...SYNONYM_PAIRS, ...customPairs];
+    }
+
+    function buildDistinguishQuestionsForPair(pair) {
+      if (!pair || !pair.a || !pair.b) return [];
+      const qs = [];
+      ['a', 'b'].forEach(slot => {
+        const side = pair[slot];
+        if (!side) return;
+        const cloze = side.ex ? parseMarkedCloze(side.ex) : null;
+        if (cloze && cloze.hasBlank) {
+          qs.push({
+            key: `context_${slot}`,
+            type: 'context',
+            answer: slot,
+            prompt: 'Choose the word that best fits this sentence:',
+            cloze,
+            traitText: '',
+            collocations: [],
+            zhHint: side.exZhTW || side.zhTW || '',
+            explain: pair.summary
+          });
+        }
+        if (side.focus) {
+          qs.push({
+            key: `trait_${slot}`,
+            type: 'trait',
+            answer: slot,
+            prompt: 'Which word matches this characteristic?',
+            cloze: null,
+            traitText: side.focus,
+            collocations: [],
+            zhHint: side.zhTW || '',
+            explain: pair.summary
+          });
+        }
+        if (Array.isArray(side.collocations) && side.collocations.length) {
+          qs.push({
+            key: `collocation_${slot}`,
+            type: 'collocation',
+            answer: slot,
+            prompt: 'Which word naturally fits these collocations?',
+            cloze: null,
+            traitText: '',
+            collocations: side.collocations,
+            zhHint: side.zhTW || '',
+            explain: pair.summary
+          });
+        }
+      });
+      return qs;
+    }
+
+    function buildDistinguishQuestion({ pairId = null, samePair = false, initial = false } = {}) {
+      const allPairs = getDistinguishPairs();
+      if (!allPairs.length) return null;
+      const filtered = distinguish.deckFilter === 'all'
+        ? allPairs
+        : allPairs.filter(p => p.category === distinguish.deckFilter);
+      const pool = filtered.length ? filtered : allPairs;
+
+      const prevPairId = distinguish.pair?.id || null;
+      const prevQ = distinguish.question || null;
+      let pair = null;
+      if (pairId) {
+        pair = allPairs.find(p => p.id === pairId) || pool[0];
+        if (distinguish.deckFilter !== 'all' && pair.category !== distinguish.deckFilter) {
+          distinguish.deckFilter = 'all';
+        }
+      } else if (samePair && prevPairId) {
+        pair = allPairs.find(p => p.id === prevPairId) || pool[0];
+      } else if (initial) {
+        pair = pool.find(p => p.id === 'feasible|plausible') || pool[0];
+      } else {
+        const fresh = pool.filter(p => !distinguish.recentPairIds.includes(p.id));
+        const pickFrom = fresh.length ? fresh : pool;
+        pair = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+      }
+
+      const switchedPair = !prevPairId || prevPairId !== pair.id;
+      if (switchedPair) distinguish.recentQKeys = [];
+      distinguish.recentPairIds = [pair.id, ...distinguish.recentPairIds.filter(id => id !== pair.id)]
+        .slice(0, Math.min(10, Math.max(0, pool.length - 1)));
+
+      const allQs = buildDistinguishQuestionsForPair(pair);
+      const modeQs = distinguish.modeFilter === 'mixed'
+        ? allQs
+        : allQs.filter(q => q.type === distinguish.modeFilter);
+      const qPool = modeQs.length ? modeQs : allQs;
+
+      let chosen = null;
+      if (initial && !samePair && !pairId) {
+        chosen = qPool.find(q => q.key === 'context_a') || qPool[0];
+      } else if (samePair && prevQ) {
+        const altSideFresh = qPool.filter(q => q.answer !== prevQ.answer && !distinguish.recentQKeys.includes(q.key));
+        const anyFresh = qPool.filter(q => !distinguish.recentQKeys.includes(q.key));
+        const notSameKey = qPool.filter(q => q.key !== prevQ.key);
+        const pickFrom = altSideFresh.length ? altSideFresh : (anyFresh.length ? anyFresh : (notSameKey.length ? notSameKey : qPool));
+        chosen = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+      } else {
+        chosen = qPool[Math.floor(Math.random() * qPool.length)];
+      }
+
+      distinguish.pair = pair;
+      distinguish.question = chosen;
+      if (chosen) {
+        distinguish.recentQKeys = [chosen.key, ...distinguish.recentQKeys.filter(k => k !== chosen.key)]
+          .slice(0, Math.max(1, qPool.length - 1));
+      }
+      distinguish.order = Math.random() < 0.5 ? ['a', 'b'] : ['b', 'a'];
+      distinguish.selectedSlot = null;
+      distinguish.showHint = false;
+      distinguish.showComparison = true;
+      return chosen;
+    }
+
+    function selectDistinguishChoice(slot) {
+      if (distinguish.selectedSlot !== null || !distinguish.question || !['a', 'b'].includes(slot)) return;
+      distinguish.selectedSlot = slot;
+      distinguish.sessionTotal += 1;
+      if (slot === distinguish.question.answer) {
+        distinguish.sessionCorrect += 1;
+        distinguish.sessionStreak += 1;
+      } else {
+        distinguish.sessionStreak = 0;
+      }
+      distinguish.showComparison = true;
+      render();
+    }
+
+    function renderDistinguishView() {
+      if (!distinguish.pair || !distinguish.question) {
+        buildDistinguishQuestion({ initial: true });
+      }
+      const allPairs = getDistinguishPairs();
+      const customCount = allPairs.filter(p => p.category === 'custom').length;
+      const filteredPairs = distinguish.deckFilter === 'all'
+        ? allPairs
+        : allPairs.filter(p => p.category === distinguish.deckFilter);
+      const pairSelectList = filteredPairs.length ? filteredPairs : allPairs;
+      const pair = distinguish.pair;
+      const q = distinguish.question;
+      const solved = distinguish.selectedSlot !== null;
+      const isRight = solved && distinguish.selectedSlot === q.answer;
+      const ansSide = pair[q.answer];
+      const catLabels = { academic: 'Academic', business: 'Business', nuance: 'Nuance & Idioms', custom: 'Imported Pair' };
+      const typeLabels = { context: 'Context Cloze', trait: 'Nuance & Characteristic', collocation: 'Collocation & Pattern' };
+
+      const decks = [
+        { id: 'all', label: `All Pairs (${allPairs.length})` },
+        { id: 'academic', label: 'Academic' },
+        { id: 'business', label: 'Business' },
+        { id: 'nuance', label: 'Nuance & Idioms' },
+        ...(customCount > 0 ? [{ id: 'custom', label: `My Imported Pairs (${customCount})` }] : [])
+      ];
+      const modes = [
+        { id: 'mixed', label: 'Mixed (All)' },
+        { id: 'context', label: 'Context Cloze' },
+        { id: 'trait', label: 'Nuance & Trait' },
+        { id: 'collocation', label: 'Collocation' }
+      ];
+
+      let promptBody = '';
+      if (q.type === 'context' && q.cloze) {
+        const blankDisplay = solved ? esc(q.cloze.target) : '______';
+        const blankCls = solved
+          ? (isRight ? 'tone-success tone-success-text border-solid' : 'tone-error tone-error-text border-solid')
+          : 'border-dashed border-[var(--primary)] text-[var(--primary)]';
+        promptBody = `
+          <div class="text-xs font-medium text-[var(--muted-foreground)]">${esc(q.prompt)}</div>
+          <p class="text-lg sm:text-xl leading-relaxed font-medium text-[var(--foreground)]">
+            ${esc(q.cloze.before)}<span class="inline-block px-2.5 py-0.5 mx-0.5 rounded-lg border ${blankCls} font-semibold align-baseline">${blankDisplay}</span>${esc(q.cloze.after)}
+          </p>`;
+      } else if (q.type === 'trait') {
+        promptBody = `
+          <div class="text-xs font-medium text-[var(--muted-foreground)]">${esc(q.prompt)}</div>
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3.5 text-base sm:text-lg font-medium leading-relaxed text-[var(--foreground)]">
+            ${esc(q.traitText)}
+          </div>`;
+      } else {
+        promptBody = `
+          <div class="text-xs font-medium text-[var(--muted-foreground)]">${esc(q.prompt)}</div>
+          <div class="flex flex-wrap gap-2 pt-0.5">
+            ${(q.collocations || []).map(pat => {
+              const filled = solved ? fillCollocationBlank(pat, ansSide.word) : pat;
+              return `<span class="px-3 py-1.5 rounded-xl border text-sm font-medium ${solved ? (isRight ? 'tone-success tone-success-text' : 'tone-error tone-error-text') : 'border-dashed border-[var(--primary)] bg-[var(--background)] text-[var(--foreground)]'}">${esc(filled)}</span>`;
+            }).join('')}
+          </div>`;
+      }
+
+      const hintHtml = (!solved && q.zhHint)
+        ? (distinguish.showHint
+          ? `<div class="rounded-lg border tone-primary-soft px-3 py-2 text-xs text-[var(--foreground)]"><strong style="color: var(--primary);">Hint:</strong> ${esc(q.zhHint)}</div>`
+          : `<div><button id="distinguishHintBtn" type="button" class="text-xs font-medium underline hover:opacity-80" style="color: var(--primary);">Show Chinese hint</button></div>`)
+        : '';
+
+      const choicesHtml = distinguish.order.map((slot, idx) => {
+        const side = pair[slot];
+        const isAnswer = slot === q.answer;
+        const isPicked = distinguish.selectedSlot === slot;
+        let wrapCls = 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]';
+        let statusTag = '';
+        if (solved) {
+          if (isAnswer) {
+            wrapCls = 'tone-success';
+            statusTag = `<span class="text-xs font-semibold tone-success-text shrink-0">✓ Correct</span>`;
+          } else if (isPicked) {
+            wrapCls = 'tone-error';
+            statusTag = `<span class="text-xs font-semibold tone-error-text shrink-0">✗ Chosen</span>`;
+          } else {
+            wrapCls = 'border-[var(--border)] bg-[var(--card)] opacity-75';
+          }
+        }
+        return `
+          <div class="choice-wrap rounded-xl border overflow-hidden transition-colors ${wrapCls}">
+            <div class="flex items-stretch">
+              <button type="button" data-distinguish-choice="${slot}" ${solved ? 'disabled' : ''}
+                class="flex-1 min-w-0 text-left px-3.5 sm:px-4 py-3.5 flex items-start gap-3">
+                <kbd class="kbd mt-0.5 shrink-0">${idx + 1}</kbd>
+                <div class="flex-1 min-w-0 space-y-1">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xl sm:text-2xl font-semibold tracking-tight">${esc(side.word)}</span>
+                    ${statusTag}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+                    ${side.pos ? `<span class="px-1.5 py-0.5 rounded tone-muted-badge font-medium">${esc(side.pos)}</span>` : ''}
+                    ${side.ipa ? `<span class="font-mono">${esc(side.ipa)}</span>` : ''}
+                  </div>
+                  ${solved && side.zhTW ? `<div class="text-xs sm:text-sm font-medium pt-0.5" style="color: var(--primary);">${esc(side.zhTW)}</div>` : ''}
+                </div>
+              </button>
+              <div class="flex items-center pr-2.5 pl-1 shrink-0">
+                ${speakBtnHtml(side.word, 'Hear')}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      let postAnswerHtml = '';
+      if (solved) {
+        const compCards = ['a', 'b'].map(slot => {
+          const side = pair[slot];
+          const isAnsSide = slot === q.answer;
+          const local = findWordByEn(side.word);
+          const inRecall = !!(local && state.srs[local.id] && state.srs[local.id].due <= Date.now());
+          const exParsed = side.ex ? parseMarkedCloze(side.ex) : null;
+          return `
+            <div class="rounded-xl border ${isAnsSide ? 'tone-success' : 'border-[var(--border)] bg-[var(--background)]'} p-3.5 space-y-2.5">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-lg font-semibold">${esc(side.word)}</span>
+                    ${speakBtnHtml(side.word, 'Hear')}
+                    ${isAnsSide ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold tone-success-text border" style="border-color: color-mix(in srgb, var(--success) 45%, var(--border));">✓ Answer</span>' : ''}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-[var(--muted-foreground)]">
+                    ${side.pos ? `<span class="px-1.5 py-0.5 rounded tone-muted-badge font-medium">${esc(side.pos)}</span>` : ''}
+                    ${side.ipa ? `<span class="font-mono">${esc(side.ipa)}</span>` : ''}
+                  </div>
+                  ${side.zhTW ? `<div class="text-sm font-medium mt-1" style="color: var(--primary);">${esc(side.zhTW)}</div>` : ''}
+                </div>
+              </div>
+              <div class="text-xs sm:text-sm leading-relaxed">
+                <strong class="text-[var(--foreground)]">Focus / Nuance:</strong> <span class="text-[var(--muted-foreground)]">${esc(side.focus)}</span>
+              </div>
+              ${side.formality ? `<div class="text-xs"><strong class="text-[var(--foreground)]">Tone / Formality:</strong> <span class="text-[var(--muted-foreground)]">${esc(side.formality)}</span></div>` : ''}
+              ${Array.isArray(side.collocations) && side.collocations.length ? `
+                <div class="space-y-1">
+                  <div class="text-xs font-semibold text-[var(--foreground)]">Collocations:</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${side.collocations.map(col => `<span class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs">${esc(fillCollocationBlank(col, side.word))}</span>`).join('')}
+                  </div>
+                </div>` : ''}
+              ${exParsed && exParsed.plain ? `
+                <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs space-y-1">
+                  <div class="flex items-start justify-between gap-2">
+                    <p class="leading-relaxed">${esc(exParsed.before)}${exParsed.target ? `<strong>${esc(exParsed.target)}</strong>` : ''}${esc(exParsed.after)}</p>
+                    ${speakBtnHtml(exParsed.plain, 'Hear')}
+                  </div>
+                  ${side.exZhTW ? `<p class="text-[var(--muted-foreground)]">${esc(side.exZhTW)}</p>` : ''}
+                </div>` : ''}
+              <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--border)]">
+                ${local
+                  ? `<button type="button" data-open-dict="${esc(local.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Dictionary →</button>
+                     ${folderBtnHtml(local.id)}
+                     <button type="button" data-save-recall="${esc(local.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium border"
+                       style="${inRecall ? 'border-color: color-mix(in srgb, var(--success) 50%, var(--border)); background: color-mix(in srgb, var(--success) 10%, var(--card)); color: var(--success);' : 'border-color: var(--border); background: var(--card); color: var(--foreground);'}">${inRecall ? 'In Recall ✓' : '+ Recall'}</button>`
+                  : `<button type="button" data-lookup-word="${esc(side.word)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Dictionary →</button>`}
+              </div>
+            </div>`;
+        }).join('');
+
+        const compPrompt = buildCompareGeminiPrompt(pair.a.word, pair.b.word);
+        postAnswerHtml = `
+          <div class="mt-5 pt-4 border-t border-[var(--border)] space-y-3.5 anim-enter">
+            <div class="rounded-xl border ${isRight ? 'tone-success' : 'tone-error'} px-3.5 py-2.5 text-sm space-y-1">
+              <div class="font-semibold ${isRight ? 'tone-success-text' : 'tone-error-text'}">
+                ${isRight ? `✓ Correct — “${esc(ansSide.word)}”` : `✗ Not quite — the answer is “${esc(ansSide.word)}”`}
+              </div>
+              <p class="text-xs text-[var(--foreground)] leading-relaxed">${esc(q.explain)}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="distinguishDrillBtn" type="button" class="flex-1 min-w-[130px] px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm font-medium hover:border-[var(--primary)]">Drill this pair</button>
+              <button id="distinguishToggleCompBtn" type="button" class="flex-1 min-w-[150px] px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm font-medium hover:border-[var(--primary)]">${distinguish.showComparison ? 'Hide comparison ▲' : 'Show comparison ▼'}</button>
+              <button id="distinguishNextBtn" type="button" class="flex-1 min-w-[130px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold hover:opacity-95" style="background: var(--primary); color: var(--primary-foreground);">Next pair →</button>
+            </div>
+            ${distinguish.showComparison ? `
+              <div class="space-y-3 anim-pop">
+                <div class="rounded-xl border tone-warning px-3.5 py-2.5 text-xs sm:text-sm space-y-1">
+                  <div class="font-semibold text-[var(--foreground)]">Key Difference: ${esc(pair.a.word)} vs. ${esc(pair.b.word)}</div>
+                  <p class="leading-relaxed">${esc(pair.summary)}</p>
+                  ${pair.summaryZh ? `<p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${esc(pair.summaryZh)}</p>` : ''}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${compCards}</div>
+                <div class="flex justify-end">
+                  <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" data-gemini-prompt="${esc(compPrompt)}"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)] transition-colors">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="color: var(--primary);"><path d="M12 2C12 7.5 16.5 12 22 12C16.5 12 12 16.5 12 22C12 16.5 7.5 12 2 12C7.5 12 12 7.5 12 2Z"/></svg>
+                    <span>Ask Gemini: Compare ${esc(pair.a.word)} vs. ${esc(pair.b.word)}</span>
+                  </a>
+                </div>
+              </div>` : ''}
+          </div>`;
+      }
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="distinguishDeckSelect" aria-label="Synonym pair deck" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium">
+              ${decks.map(d => `<option value="${esc(d.id)}" ${distinguish.deckFilter === d.id ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}
+            </select>
+            <select id="distinguishModeSelect" aria-label="Question type" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium">
+              ${modes.map(m => `<option value="${esc(m.id)}" ${distinguish.modeFilter === m.id ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
+            </select>
+            <select id="distinguishPairSelect" aria-label="Jump to word pair" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium max-w-[200px] sm:max-w-none">
+              ${pairSelectList.map(p => `<option value="${esc(p.id)}" ${pair.id === p.id ? 'selected' : ''}>${esc(p.a.word)} vs. ${esc(p.b.word)}</option>`).join('')}
+            </select>
+          </div>
+          <span class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] tabular-nums font-medium">
+            Score: ${distinguish.sessionCorrect}/${distinguish.sessionTotal} · Streak: ${distinguish.sessionStreak}
+          </span>
+        </div>
+        <section class="card-surface rounded-2xl p-4 sm:p-6 anim-enter">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-full tone-primary-soft border font-semibold" style="color: var(--primary);">${esc(typeLabels[q.type] || 'Distinguish')}</span>
+              <span class="px-2 py-0.5 rounded-full tone-muted-badge font-medium">${esc(catLabels[pair.category] || 'Pair')}</span>
+              <span class="font-medium text-[var(--foreground)]">${esc(pair.a.word)} vs. ${esc(pair.b.word)}</span>
+            </div>
+            <span>Practice · Stats Off</span>
+          </div>
+          <div class="space-y-3">
+            ${promptBody}
+            ${hintHtml}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
+            ${choicesHtml}
           </div>
           ${postAnswerHtml}
         </section>`;
@@ -7933,6 +9043,7 @@
       const main = document.getElementById('mainView');
       if (activeTab === 'quiz') main.innerHTML = renderQuizView(false);
       else if (activeTab === 'practice') main.innerHTML = renderQuizView(true);
+      else if (activeTab === 'distinguish') main.innerHTML = renderDistinguishView();
       else if (activeTab === 'recall') {
         main.innerHTML = renderRecallView();
         const inp = document.getElementById('recallInput');
@@ -7988,6 +9099,23 @@
       const nq = document.getElementById('nextQuestionBtn'); if (nq) nq.onclick = () => { buildQuestion(null, isPrac); render(); };
       document.querySelectorAll('[data-save-recall]').forEach(b => b.onclick = (e) => { e.stopPropagation(); enqueueForRecall(b.dataset.saveRecall, true); render(); });
       document.querySelectorAll('[data-tab-switch]').forEach(b => b.onclick = () => { activeTab = b.dataset.tabSwitch; render(); });
+
+      // Synonyms Distinguish
+      const ddSel = document.getElementById('distinguishDeckSelect');
+      if (ddSel) ddSel.onchange = () => { distinguish.deckFilter = ddSel.value; buildDistinguishQuestion(); render(); };
+      const dmSel = document.getElementById('distinguishModeSelect');
+      if (dmSel) dmSel.onchange = () => { distinguish.modeFilter = dmSel.value; buildDistinguishQuestion({ samePair: true }); render(); };
+      const dpSel = document.getElementById('distinguishPairSelect');
+      if (dpSel) dpSel.onchange = () => { buildDistinguishQuestion({ pairId: dpSel.value }); render(); };
+      const dhBtn = document.getElementById('distinguishHintBtn');
+      if (dhBtn) dhBtn.onclick = () => { distinguish.showHint = true; render(); };
+      document.querySelectorAll('[data-distinguish-choice]').forEach(b => b.onclick = () => selectDistinguishChoice(b.dataset.distinguishChoice));
+      const dDrill = document.getElementById('distinguishDrillBtn');
+      if (dDrill) dDrill.onclick = () => { buildDistinguishQuestion({ samePair: true }); render(); };
+      const dComp = document.getElementById('distinguishToggleCompBtn');
+      if (dComp) dComp.onclick = () => { distinguish.showComparison = !distinguish.showComparison; render(); };
+      const dNext = document.getElementById('distinguishNextBtn');
+      if (dNext) dNext.onclick = () => { buildDistinguishQuestion(); render(); };
 
       // Active Recall
       document.querySelectorAll('[data-recall-style]').forEach(b => b.onclick = () => { state.recallStyle = b.dataset.recallStyle; recall.revealed = false; recall.checkResult = null; recall.matchedSyn = null; recall.pendingAttempt = null; saveState(); render(); });
@@ -8136,7 +9264,12 @@
       const dlf = document.getElementById('dictLookupForm'); if (dlf) dlf.onsubmit = (e) => { e.preventDefault(); lookupAnyWord(document.getElementById('dictSearchInput').value); };
       const dsi = document.getElementById('dictSearchInput'); if (dsi) dsi.oninput = () => { const pos = dsi.selectionStart; dictSearch = dsi.value; render(); const n = document.getElementById('dictSearchInput'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
       document.querySelectorAll('[data-dict-pick]').forEach(b => b.onclick = () => { activeLiveWord = null; dictWordId = b.dataset.dictPick; dictSearch = ''; render(); });
-      document.querySelectorAll('[data-lookup-word]').forEach(b => b.onclick = () => { dictSearch = b.dataset.lookupWord; lookupAnyWord(b.dataset.lookupWord); });
+      document.querySelectorAll('[data-lookup-word]').forEach(b => b.onclick = () => {
+        activeTab = 'dict';
+        dictSearch = b.dataset.lookupWord;
+        lookupAnyWord(b.dataset.lookupWord);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
       document.querySelectorAll('[data-refresh-lookup]').forEach(b => b.onclick = () => lookupAnyWord(b.dataset.refreshLookup, { forceRefresh: true }));
       document.querySelectorAll('[data-retry-zh-live]').forEach(b => b.onclick = async () => {
         const w = b.dataset.retryZhLive;
@@ -8409,6 +9542,7 @@
         try { tabBtn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' }); } catch {}
         if (activeTab === 'recall' && !recall.currentId && !recall.sessionDone) initRecallSession(recall.folderFilterId);
         if (activeTab === 'practice' && !practiceQuiz.word) buildQuestion(null, true);
+        if (activeTab === 'distinguish' && !distinguish.pair) buildDistinguishQuestion({ initial: true });
         render();
       }
     });
@@ -8948,6 +10082,15 @@
         else if (['1','2','3','4'].includes(e.key) && !curQ.solved && !curQ.choicesHidden) { const o = curQ.options[Number(e.key)-1]; if (o) selectQuizOption(o.id, isPrac); }
         else if (curQ.solved && (e.key === 'Enter' || e.key === 'ArrowRight')) { e.preventDefault(); buildQuestion(null, isPrac); render(); }
         else if (curQ.solved && e.key.toLowerCase() === 'e') { e.preventDefault(); toggleAllIncorrectInline(isPrac); }
+      } else if (activeTab === 'distinguish') {
+        if (['1','2'].includes(e.key) && distinguish.selectedSlot === null && distinguish.question) {
+          const slot = distinguish.order[Number(e.key) - 1];
+          if (slot) { e.preventDefault(); selectDistinguishChoice(slot); }
+        } else if (distinguish.selectedSlot !== null && (e.key === 'Enter' || e.key === 'ArrowRight')) {
+          e.preventDefault(); buildDistinguishQuestion(); render();
+        } else if (distinguish.selectedSlot !== null && e.key.toLowerCase() === 'c') {
+          e.preventDefault(); distinguish.showComparison = !distinguish.showComparison; render();
+        }
       } else if (activeTab === 'recall') {
         if (e.key === ' ' && !recall.revealed && recall.currentId) { e.preventDefault(); recall.revealed = true; recall.pendingAttempt = { ts: Date.now(), mode: state.recallStyle, result: 'flip', typed: '' }; render(); }
         else if (recall.revealed) { const step = SCHEDULE_STEPS.find(s => s.key === e.key); if (step) { e.preventDefault(); rateRecallCard(step.id); } }
