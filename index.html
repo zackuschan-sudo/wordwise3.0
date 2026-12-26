@@ -5237,7 +5237,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div class="flex flex-wrap items-center gap-1.5">
                         <span class="text-[var(--muted-foreground)]">Attempts:</span>
-                        ${hist.slice(0, isExpanded ? hist.length : 5).map(h => { const lb = attemptLabel(h); return `<span class="px-2 py-0.5 rounded-md border text-xs ${lb.cls}">${esc(lb.text)}</span>`; }).join('')}
+                        ${hist.slice(0, isExpanded ? hist.length : 5).reverse().map(h => { const lb = attemptLabel(h); return `<span class="px-2 py-0.5 rounded-md border text-xs ${lb.cls}">${esc(lb.text)}</span>`; }).join('')}
                       </div>
                       <button type="button" data-toggle-hist="${esc(w.id)}" class="text-xs font-medium hover:underline" style="color: var(--primary);">${isExpanded ? 'Hide log' : `Full log (${hist.length})`}</button>
                     </div>
