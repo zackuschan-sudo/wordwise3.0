@@ -3805,10 +3805,11 @@
 
     /* ================================================================
        DAILY ACTIVITY, INFINITE STREAKS & STREAK RESTORERS
-       (+1 restorer every 50 streak · 1 starter restorer for all users)
+       (+1 every 50 Answer Streak · +1 every 7-day Learning Streak · 1 starter)
     ================================================================ */
     const MAX_STREAK_LIMIT = Infinity;
     const STREAK_RESTORER_MILESTONE = 50;
+    const LEARNING_STREAK_RESTORER_DAYS = 7;
 
     function getStreakRestorerCount() {
       const n = Number(state.streakRestore?.tokens);
@@ -3842,7 +3843,7 @@
           state.streakRestore.lastBrokenStreak = 0;
           state.streakRestore.lastBrokenDate = null;
         }
-        if (state.stats.dayStreak > 0 && state.stats.dayStreak % STREAK_RESTORER_MILESTONE === 0) {
+        if (state.stats.dayStreak > 0 && state.stats.dayStreak % LEARNING_STREAK_RESTORER_DAYS === 0) {
           grantStreakRestorer(1, `${state.stats.dayStreak}-day Learning Streak`);
         }
       } else {
@@ -5577,6 +5578,9 @@
       const curAnsStreak = state.stats.streak || 0;
       const nextMilestone = (Math.floor(curAnsStreak / STREAK_RESTORER_MILESTONE) + 1) * STREAK_RESTORER_MILESTONE;
       const toNext = nextMilestone - curAnsStreak;
+      const curDayStreak = state.stats.dayStreak || 0;
+      const nextDayMilestone = (Math.floor(curDayStreak / LEARNING_STREAK_RESTORER_DAYS) + 1) * LEARNING_STREAK_RESTORER_DAYS;
+      const toNextDay = nextDayMilestone - curDayStreak;
       const rank = getRankTier();
 
       const last7 = Array.from({ length: 7 }, (_, i) => {
@@ -5705,12 +5709,12 @@
             <div class="text-xs font-semibold text-[var(--foreground)]">Streak Restorer</div>
             <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border tabular-nums ${tokens > 0 ? 'tone-primary-soft' : 'tone-muted-badge border-[var(--border)]'}" style="${tokens > 0 ? 'color: var(--primary);' : ''}">${tokens} available</span>
           </div>
-          <div class="text-xs text-[var(--muted-foreground)] tabular-nums">Earn +1 every 50 Answer Streak (next at ${nextMilestone} · ${toNext} to go) · Max streak: ∞</div>
+          <div class="text-xs text-[var(--muted-foreground)] tabular-nums">Earn +1 every 50 Answer Streak (next at ${nextMilestone} · ${toNext} to go) &amp; every 7-day Learning Streak (next at ${nextDayMilestone}d · ${toNextDay}d to go) · Max streak: ∞</div>
           <div class="flex flex-wrap items-center gap-2 pt-0.5">
             ${canAnsRestore ? `<button id="restoreAnswerStreakBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold hover:opacity-95" style="background: var(--primary); color: var(--primary-foreground);">Restore Answer Streak (${brokenAns})</button>` : ''}
             ${canDayRestore ? `<button id="restoreLearningStreakBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold hover:opacity-95" style="background: var(--primary); color: var(--primary-foreground);">Restore Learning Streak (${brokenDay + 1}d)</button>` : ''}
             ${(!canAnsRestore && !canDayRestore)
-              ? `<span class="text-xs ${tokens > 0 ? 'tone-success-text font-medium' : 'text-[var(--muted-foreground)]'}">${tokens > 0 ? 'All streaks intact · ready when needed' : 'Earn +1 at your next 50 streak'}</span>`
+              ? `<span class="text-xs ${tokens > 0 ? 'tone-success-text font-medium' : 'text-[var(--muted-foreground)]'}">${tokens > 0 ? 'All streaks intact · ready when needed' : 'Earn +1 at your next 50 Answer Streak or 7-day Learning Streak'}</span>`
               : ''}
           </div>
         </div>
