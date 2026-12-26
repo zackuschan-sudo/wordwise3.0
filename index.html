@@ -3239,7 +3239,7 @@
           if (Array.isArray(data.customAntonyms) && data.customAntonyms.length && !(existing.customAntonyms || []).length) {
             existing.customAntonyms = data.customAntonyms;
           }
-          if (data.richDict) existing.richDict = data.richDict;
+          if (data.richDict && !(data.richDict.source === 'live_api' && existing.richDict && existing.richDict.source !== 'live_api')) existing.richDict = data.richDict;
           existing.globalPool = true;
           existing.updatedAt = Date.now();
           if (state.deletedIds?.words) delete state.deletedIds.words[existing.id];
@@ -3588,6 +3588,7 @@
     const normalizeGuess = (s) => String(s || '').toLowerCase().trim().replace(/^(to|a|an|the)\s+/, '').replace(/[.,!?;:"'’“”]/g, '').replace(/\s+/g, ' ');
     const US_UK_SPELLING_MAP = {
       sceptical: 'skeptical', sceptically: 'skeptically', scepticism: 'skepticism', sceptic: 'skeptic',
+      scrutinise: 'scrutinize',
       grey: 'gray', cheque: 'check', tyre: 'tire', plough: 'plow', kerb: 'curb', gaol: 'jail',
       pyjamas: 'pajamas', jewellery: 'jewelry', aluminium: 'aluminum', aeroplane: 'airplane',
       programme: 'program', draught: 'draft', judgement: 'judgment', acknowledgement: 'acknowledgment',
@@ -3629,7 +3630,20 @@
       'devise','disguise','excise','exercise','franchise','improvise','incise','merchandise',
       'premise','promise','revise','rise','supervise','surprise','televise','treatise','wise','noise','poise'
     ]);
+    const US_TO_UK_SPELLING_MAP = Object.fromEntries(Object.entries(US_UK_SPELLING_MAP).map(([uk, us]) => [us, uk]));
     const US_UK_OUR_ROOTS = /^(col|fav|hon|hum|lab|neighb|behavi|flav|rum|sav|vig|endeav|harb|od|parl|splend|val|arm|clam|ferv|glam|ranc|rig|succ|tum)our(s|ed|ing|able|ful|less|ite|ites|hood|ist|ists)?$/;
+    const US_UK_OR_ROOTS = /^(col|fav|hon|hum|lab|neighb|behavi|flav|rum|sav|vig|endeav|harb|od|parl|splend|val|arm|clam|ferv|glam|ranc|rig|succ|tum)or(s|ed|ing|able|ful|less|ite|ites|hood|ist|ists)?$/;
+    function getUsUkSpellingPair(word) {
+      const tok = String(word || '').toLowerCase().trim();
+      if (!tok || /\s/.test(tok)) return null;
+      if (US_UK_SPELLING_MAP[tok]) return { uk: tok, us: US_UK_SPELLING_MAP[tok], isUk: true };
+      if (US_TO_UK_SPELLING_MAP[tok]) return { uk: US_TO_UK_SPELLING_MAP[tok], us: tok, isUk: false };
+      const ourM = tok.match(US_UK_OUR_ROOTS);
+      if (ourM) return { uk: tok, us: ourM[1] + 'or' + (ourM[2] || ''), isUk: true };
+      const orM = tok.match(US_UK_OR_ROOTS);
+      if (orM) return { uk: orM[1] + 'our' + (orM[2] || ''), us: tok, isUk: false };
+      return null;
+    }
     function normalizeUsUkWord(tok) {
       if (!tok) return tok;
       if (US_UK_SPELLING_MAP[tok]) return US_UK_SPELLING_MAP[tok];
@@ -3840,7 +3854,36 @@
     const DICT_CACHE_KEY = 'wordwise_dict_cache_v2';
     const DICT_CACHE_VERSION = 2;
     const DICT_CACHE_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
-    const DICT_CACHE_MAX = 200;
+    const DICT_CACHE_MAX = 120;
+
+    function compactApiMeanings(rawMeanings) {
+      if (!Array.isArray(rawMeanings)) return [];
+      const out = [];
+      let totalDefs = 0;
+      for (const m of rawMeanings) {
+        if (out.length >= 4 || totalDefs >= 10) break;
+        if (!m || typeof m !== 'object') continue;
+        const pos = String(m.pos || '').trim();
+        const seenDefs = new Set();
+        const defs = [];
+        const rawDefs = Array.isArray(m.defs) ? m.defs : [];
+        for (const df of rawDefs) {
+          if (defs.length >= 4 || totalDefs >= 10) break;
+          const defText = String((df && df.def) || '').trim();
+          if (!defText) continue;
+          const norm = defText.toLowerCase();
+          if (seenDefs.has(norm)) continue;
+          seenDefs.add(norm);
+          defs.push({ def: defText, ex: String((df && df.ex) || '').trim() });
+          totalDefs += 1;
+        }
+        if (!defs.length) continue;
+        const synonyms = Array.isArray(m.synonyms) ? [...new Set(m.synonyms.map(s => String(s || '').trim()).filter(Boolean))].slice(0, 6) : [];
+        const antonyms = Array.isArray(m.antonyms) ? [...new Set(m.antonyms.map(a => String(a || '').trim()).filter(Boolean))].slice(0, 5) : [];
+        out.push({ pos, defs, synonyms, antonyms });
+      }
+      return out;
+    }
 
     function isPlaceholderZh(val) {
       const s = String(val || '').trim();
@@ -3888,7 +3931,15 @@
       dictPersistStore = Object.fromEntries(validEntries);
       try {
         localStorage.setItem(DICT_CACHE_KEY, JSON.stringify({ v: DICT_CACHE_VERSION, updatedAt: now, entries: dictPersistStore }));
-      } catch {}
+      } catch {
+        const halfCap = Math.max(10, Math.floor(validEntries.length / 2));
+        if (validEntries.length > halfCap) {
+          dictPersistStore = Object.fromEntries(validEntries.slice(0, halfCap));
+          try {
+            localStorage.setItem(DICT_CACHE_KEY, JSON.stringify({ v: DICT_CACHE_VERSION, updatedAt: now, entries: dictPersistStore }));
+          } catch {}
+        }
+      }
     }
 
     function getCachedDictEntry(word, accent) {
@@ -3918,13 +3969,14 @@
         pos: payload.pos || '',
         ipa: payload.ipa || '',
         audio: payload.audio || '',
+        origin: String(payload.origin || '').trim().slice(0, 300),
         zhTW: payload.zhTW || '',
         def: payload.def || '',
         ex: payload.ex || '',
         exZhTW: payload.exZhTW || '',
-        synonyms: Array.isArray(payload.synonyms) ? payload.synonyms.slice(0, 10) : [],
-        antonyms: Array.isArray(payload.antonyms) ? payload.antonyms.slice(0, 8) : [],
-        meanings: Array.isArray(payload.meanings) ? payload.meanings : [],
+        synonyms: Array.isArray(payload.synonyms) ? payload.synonyms.slice(0, 8) : [],
+        antonyms: Array.isArray(payload.antonyms) ? payload.antonyms.slice(0, 6) : [],
+        meanings: compactApiMeanings(payload.meanings),
         needsTranslation: !payload.zhTW || isPlaceholderZh(payload.zhTW),
         source: payload.source || 'api',
         cachedAt: now,
@@ -3991,28 +4043,57 @@
       const wantUk = (accent || 'en-GB') === 'en-GB';
       try {
         const arr = await fetchJsonWithMeta('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(clean), timeoutMs);
-        const e = Array.isArray(arr) ? arr[0] : null;
+        const entries = Array.isArray(arr) ? arr.slice(0, 3).filter(Boolean) : [];
+        const e = entries[0] || null;
         if (!e) return { ok: false, reason: 'not_found' };
-        const phons = e.phonetics || [];
-        const accentPhon = phons.find(p => p.text && p.audio && (wantUk ? /[-_]uk\.|uk/i.test(p.audio) : /[-_]us\.|us/i.test(p.audio)));
-        const ipa = accentPhon?.text || phons.find(p => p.text)?.text || e.phonetic || '';
-        const audio = (phons.find(p => p.audio && (wantUk ? /[-_]uk\.|uk/i.test(p.audio) : /[-_]us\.|us/i.test(p.audio)))?.audio)
-          || phons.find(p => p.audio)?.audio || '';
-        const rawMeanings = e.meanings || [];
+        const phons = entries.flatMap(x => Array.isArray(x.phonetics) ? x.phonetics : []);
+        const accentRe = wantUk ? /[-_]uk\.|uk/i : /[-_]us\.|us/i;
+        const accentPhon = phons.find(p => p && p.text && p.audio && accentRe.test(p.audio));
+        const ipa = accentPhon?.text || phons.find(p => p && p.text)?.text || e.phonetic || '';
+        const audio = (phons.find(p => p && p.audio && accentRe.test(p.audio))?.audio)
+          || phons.find(p => p && p.audio)?.audio || '';
+        const origin = String(entries.find(x => typeof x.origin === 'string' && x.origin.trim())?.origin || '').trim().slice(0, 300);
+
         const synSet = new Set();
         const antSet = new Set();
-        const meanings = rawMeanings.map(m => {
-          const mSyns = [...new Set([...(m.synonyms || []), ...(m.definitions || []).flatMap(d => d.synonyms || [])])].filter(s => s && s.toLowerCase() !== clean).slice(0, 8);
-          const mAnts = [...new Set([...(m.antonyms || []), ...(m.definitions || []).flatMap(d => d.antonyms || [])])].filter(a => a && a.toLowerCase() !== clean).slice(0, 6);
-          mSyns.forEach(s => synSet.add(s));
-          mAnts.forEach(a => antSet.add(a));
-          return {
-            pos: m.partOfSpeech || '',
-            defs: (m.definitions || []).slice(0, 4).map(d => ({ def: d.definition || '', ex: d.example || '' })).filter(d => d.def),
-            synonyms: mSyns,
-            antonyms: mAnts
-          };
-        }).filter(m => m.defs.length);
+        const posBuckets = new Map();
+        entries.forEach(ent => {
+          (ent.meanings || []).forEach(m => {
+            if (!m || typeof m !== 'object') return;
+            const rawPos = String(m.partOfSpeech || '').trim();
+            const posKey = rawPos.toLowerCase() || 'general';
+            if (!posBuckets.has(posKey)) {
+              posBuckets.set(posKey, { pos: rawPos, defs: [], seenDefs: new Set(), syns: new Set(), ants: new Set() });
+            }
+            const bucket = posBuckets.get(posKey);
+            if (!bucket.pos && rawPos) bucket.pos = rawPos;
+            const rawDefs = Array.isArray(m.definitions) ? m.definitions : [];
+            [...(m.synonyms || []), ...rawDefs.flatMap(d => (d && d.synonyms) || [])]
+              .map(s => String(s || '').trim())
+              .filter(s => s && s.toLowerCase() !== clean)
+              .forEach(s => { bucket.syns.add(s); synSet.add(s); });
+            [...(m.antonyms || []), ...rawDefs.flatMap(d => (d && d.antonyms) || [])]
+              .map(a => String(a || '').trim())
+              .filter(a => a && a.toLowerCase() !== clean)
+              .forEach(a => { bucket.ants.add(a); antSet.add(a); });
+            rawDefs.forEach(d => {
+              const defText = String((d && d.definition) || '').trim();
+              if (!defText) return;
+              const dk = defText.toLowerCase();
+              if (bucket.seenDefs.has(dk)) return;
+              bucket.seenDefs.add(dk);
+              bucket.defs.push({ def: defText, ex: String((d && d.example) || '').trim() });
+            });
+          });
+        });
+
+        const mergedRaw = [...posBuckets.values()].map(b => ({
+          pos: b.pos,
+          defs: b.defs,
+          synonyms: [...b.syns].slice(0, 6),
+          antonyms: [...b.ants].slice(0, 5)
+        })).filter(m => m.defs.length);
+        const meanings = compactApiMeanings(mergedRaw);
 
         let def = '', ex = '';
         for (const m of meanings) {
@@ -4027,6 +4108,7 @@
           pos: mapDictPosToSelect(meanings.map(m => m.pos), clean),
           ipa,
           audio,
+          origin,
           def,
           ex,
           synonyms: [...synSet].slice(0, 8),
@@ -4128,6 +4210,7 @@
           pos: dictRes.pos,
           ipa: dictRes.ipa || (local ? local.ipa : ''),
           audio: dictRes.audio || '',
+          origin: dictRes.origin || '',
           zhTW,
           def: dictRes.def,
           ex: dictRes.ex || (local ? local.ex : ''),
@@ -4229,7 +4312,7 @@
       const cacheSlot = dictCacheKey(clean, accent);
       const local = findWordByEn(clean);
 
-      if (local && FULL_DICTIONARY[local.id] && !opts.forceRefresh) {
+      if (local && (FULL_DICTIONARY[local.id] || (local.richDict && local.richDict.source !== 'live_api')) && !opts.forceRefresh) {
         activeLiveWord = null;
         dictWordId = local.id;
         render();
@@ -6756,19 +6839,393 @@
       return { ok: true, imported, updated, allSaved, duplicates, errors, firstWord, salvaged, format };
     }
 
+    function formatPosTitle(rawPos) {
+      const s = String(rawPos || '').trim();
+      if (!s) return '';
+      const map = {
+        'n.': 'Noun', 'n': 'Noun', 'noun': 'Noun',
+        'v.': 'Verb', 'v': 'Verb', 'verb': 'Verb',
+        'adj.': 'Adjective', 'adj': 'Adjective', 'adjective': 'Adjective',
+        'adv.': 'Adverb', 'adv': 'Adverb', 'adverb': 'Adverb',
+        'prep.': 'Preposition', 'prep': 'Preposition', 'preposition': 'Preposition',
+        'conj.': 'Conjunction', 'conj': 'Conjunction', 'conjunction': 'Conjunction',
+        'pron.': 'Pronoun', 'pron': 'Pronoun', 'pronoun': 'Pronoun',
+        'int.': 'Interjection', 'interj.': 'Interjection', 'interjection': 'Interjection',
+        'phrase': 'Phrase', 'idiom': 'Idiom', 'det.': 'Determiner', 'determiner': 'Determiner',
+        'article': 'Article', 'numeral': 'Numeral', 'abbreviation': 'Abbreviation'
+      };
+      return s.split(/\s*\/\s*/).map(part => {
+        const clean = part.trim();
+        const low = clean.toLowerCase();
+        if (map[low]) return map[low];
+        return clean.replace(/\b[a-z]/g, ch => ch.toUpperCase());
+      }).filter(Boolean).join(' / ');
+    }
+
+    function formatSampleGroupTitle(posTitle, singlePosZh = '') {
+      const p = String(posTitle || '').trim();
+      const map = {
+        Verb: 'As a Verb',
+        Noun: 'As a Noun',
+        Adjective: 'As an Adjective',
+        Adverb: 'As an Adverb',
+        Interjection: 'As an Interjection',
+        Preposition: 'As a Preposition',
+        Conjunction: 'As a Conjunction',
+        Pronoun: 'As a Pronoun',
+        Phrase: 'As a Phrase',
+        Idiom: 'As an Idiom',
+        Determiner: 'As a Determiner'
+      };
+      const base = map[p] || (p ? `As ${p}` : 'Usage Examples');
+      return singlePosZh ? `${base} (${singlePosZh})` : base;
+    }
+
+    function deterministicPairOrder(items, seedStr) {
+      if (!Array.isArray(items) || items.length < 2) return Array.isArray(items) ? [...items] : [];
+      let h = 2166136261;
+      const s = String(seedStr || '');
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h & 1) === 1 ? [items[1], items[0], ...items.slice(2)] : [...items];
+    }
+
+    function buildPracticeFromExamples(wordStr, examples, synWords, antWords, firstDef, shortPos, maxItems = 3) {
+      const baseWord = String(wordStr || '').trim();
+      if (!baseWord || !Array.isArray(examples) || !examples.length) return [];
+      const escRe = (s) => s.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+      const isSingleAlpha = /^[A-Za-z]{3,}$/.test(baseWord);
+      const formSet = new Set([baseWord]);
+      const pair = isSingleAlpha ? getUsUkSpellingPair(baseWord) : null;
+      const bases = pair ? [pair.uk, pair.us] : [baseWord];
+      if (isSingleAlpha) {
+        bases.forEach(bw => {
+          const low = bw.toLowerCase();
+          formSet.add(low);
+          formSet.add(low + 's');
+          formSet.add(low + 'es');
+          formSet.add(low + 'ed');
+          formSet.add(low + 'd');
+          formSet.add(low + 'ing');
+          if (low.endsWith('e') && low.length >= 4) {
+            const stem = low.slice(0, -1);
+            formSet.add(stem + 'ing');
+            formSet.add(stem + 'ed');
+            formSet.add(stem + 'es');
+          }
+          if (/[^aeiou]y$/i.test(low) && low.length >= 3) {
+            const stem = low.slice(0, -1);
+            formSet.add(stem + 'ies');
+            formSet.add(stem + 'ied');
+          }
+        });
+      }
+      const variants = [...formSet].sort((a, b) => b.length - a.length).map(escRe);
+      const blankRe = new RegExp(`\\b(${variants.join('|')})\\b`, 'i');
+
+      const seenEx = new Set();
+      const usedDistractors = new Set();
+      const items = [];
+      const cleanPool = (arr) => (Array.isArray(arr) ? arr : [])
+        .map(x => String(typeof x === 'object' && x ? (x.word || x.en || '') : (x || '')).trim())
+        .filter(Boolean);
+      const basePosNorm = String(shortPos || '').toLowerCase();
+      const samePosBase = BASE_VOCAB.filter(bw => basePosNorm && String(bw.pos || '').toLowerCase() === basePosNorm).map(bw => bw.en);
+      const anyBase = BASE_VOCAB.map(bw => bw.en);
+      const rawCandidates = [...cleanPool(antWords), ...cleanPool(synWords), ...samePosBase, ...anyBase];
+
+      for (const rawEx of examples) {
+        if (items.length >= maxItems) break;
+        const ex = String(rawEx || '').trim();
+        if (!ex) continue;
+        const exKey = ex.toLowerCase();
+        if (seenEx.has(exKey)) continue;
+        const m = blankRe.exec(ex);
+        if (!m) continue;
+        seenEx.add(exKey);
+        const answer = m[0];
+        const before = ex.slice(0, m.index);
+        const after = ex.slice(m.index + answer.length);
+        const ansIsPhrase = /\s/.test(answer);
+        const validCands = [...new Set(rawCandidates)].filter(c => {
+          if (/\s/.test(c) !== ansIsPhrase) return false;
+          if (isSpellingMatch(c, answer) || isSpellingMatch(c, baseWord)) return false;
+          return true;
+        });
+        let distractor = validCands.find(c => !usedDistractors.has(c.toLowerCase())) || validCands[0] || 'other';
+        usedDistractors.add(distractor.toLowerCase());
+        const startsSentence = before.trim() === '' || /[.!?]\s*$/.test(before);
+        if (startsSentence && /^[A-Z]/.test(answer) && /^[a-z]/.test(distractor)) {
+          distractor = distractor[0].toUpperCase() + distractor.slice(1);
+        }
+        items.push({
+          before,
+          after,
+          options: deterministicPairOrder([answer, distractor], `${baseWord}:${items.length}:${ex.slice(0, 16)}`),
+          answer,
+          explain: firstDef ? `"${answer}" fits this context: ${firstDef}` : `"${answer}" fits this sentence context.`
+        });
+      }
+      return items;
+    }
+
+    function buildSingleWordGeminiPrompt(word) {
+      const target = String(word || '').trim();
+      const idx = GEMINI_SCAN_PROMPT.indexOf('Template for EACH word:');
+      const template = idx >= 0 ? GEMINI_SCAN_PROMPT.slice(idx) : GEMINI_SCAN_PROMPT;
+      return `Provide the complete vocabulary study guide for the English word/phrase "${target}" in this exact readable Markdown format (NO JSON, NO code fences, NO intro/outro commentary). Use Traditional Chinese written form (書面語) only and include the CEFR English Level (A1–C2).\n\n${template}`;
+    }
+
+    function buildLiveRichDictEntry(entry, existingLocal = null, opts = {}) {
+      const wordStr = String(entry?.word || existingLocal?.en || '').trim();
+      const rawMeanings = Array.isArray(entry?.meanings) ? entry.meanings : [];
+      const posList = [];
+      rawMeanings.forEach(m => {
+        const pt = formatPosTitle(m?.pos || '');
+        if (pt && !posList.includes(pt)) posList.push(pt);
+      });
+      if (!posList.length && entry?.pos) {
+        const pt = formatPosTitle(entry.pos);
+        if (pt) posList.push(pt);
+      }
+      const posLabel = posList.join(' / ');
+      const singlePosZh = (posList.length === 1 && entry?.zhTW && !isPlaceholderZh(entry.zhTW)) ? entry.zhTW : '';
+
+      const rawCefr = existingLocal?.richDict?.englishLevel
+        || (existingLocal?.level && /^(?:A1|A2|B1|B2|C1|C2)/i.test(existingLocal.level) ? existingLocal.level : '');
+      const formality = existingLocal?.richDict?.formality || existingLocal?.formality || '';
+
+      const meanings = [];
+      const seenDefs = new Set();
+      rawMeanings.forEach(m => {
+        const pt = formatPosTitle(m?.pos || entry?.pos || 'General') || 'General';
+        (Array.isArray(m?.defs) ? m.defs : []).forEach(df => {
+          if (meanings.length >= 10) return;
+          const defText = String(df?.def || '').trim();
+          if (!defText) return;
+          const dk = defText.toLowerCase();
+          if (seenDefs.has(dk)) return;
+          seenDefs.add(dk);
+          meanings.push({ pos: pt, def: defText, zhTW: '' });
+        });
+      });
+      if (!meanings.length && entry?.def) {
+        meanings.push({ pos: formatPosTitle(entry.pos || 'General') || 'General', def: String(entry.def).trim(), zhTW: '' });
+      }
+
+      const sampleGroups = [];
+      const seenEx = new Set();
+      let totalSamples = 0;
+      const entryEx = String(entry?.ex || '').trim();
+      const entryExZh = String(entry?.exZhTW || '').trim();
+      rawMeanings.forEach(m => {
+        if (totalSamples >= 8) return;
+        const pt = formatPosTitle(m?.pos || entry?.pos || '') || '';
+        const items = [];
+        (Array.isArray(m?.defs) ? m.defs : []).forEach(df => {
+          if (items.length >= 4 || totalSamples >= 8) return;
+          const ex = String(df?.ex || '').trim();
+          if (!ex) return;
+          const ek = ex.toLowerCase();
+          if (seenEx.has(ek)) return;
+          seenEx.add(ek);
+          items.push({ en: ex, zhTW: (entryEx && ex === entryEx) ? entryExZh : '' });
+          totalSamples += 1;
+        });
+        if (items.length) {
+          sampleGroups.push({ titleTW: formatSampleGroupTitle(pt, singlePosZh), items });
+        }
+      });
+      if (entryEx && !seenEx.has(entryEx.toLowerCase()) && totalSamples < 8) {
+        seenEx.add(entryEx.toLowerCase());
+        const fallbackItem = { en: entryEx, zhTW: entryExZh };
+        if (sampleGroups.length) sampleGroups[0].items.push(fallbackItem);
+        else sampleGroups.push({ titleTW: formatSampleGroupTitle(posList[0] || '', singlePosZh), items: [fallbackItem] });
+      }
+
+      const localZhFor = (term) => {
+        const lw = findWordByEn(term);
+        return (lw && !isPlaceholderZh(lw.zhTW)) ? lw.zhTW : '';
+      };
+
+      const synonyms = [];
+      const allSynWords = [];
+      rawMeanings.forEach(m => {
+        const rawList = Array.isArray(m?.synonyms) ? m.synonyms : [];
+        if (!rawList.length) return;
+        const seenS = new Set();
+        const list = [];
+        rawList.forEach(s => {
+          const sw = String(s || '').trim();
+          if (!sw || sw.toLowerCase() === wordStr.toLowerCase()) return;
+          const sk = sw.toLowerCase();
+          if (seenS.has(sk)) return;
+          seenS.add(sk);
+          allSynWords.push(sw);
+          list.push({ word: sw, zhTW: localZhFor(sw) });
+        });
+        if (list.length) {
+          const pt = formatPosTitle(m?.pos || '');
+          synonyms.push({ group: pt ? `For ${pt.toLowerCase()}` : '', list });
+        }
+      });
+      if (!synonyms.length && Array.isArray(entry?.synonyms) && entry.synonyms.length) {
+        const list = [...new Set(entry.synonyms.map(s => String(s || '').trim()).filter(s => s && s.toLowerCase() !== wordStr.toLowerCase()))]
+          .slice(0, 8)
+          .map(sw => { allSynWords.push(sw); return { word: sw, zhTW: localZhFor(sw) }; });
+        if (list.length) synonyms.push({ group: posList.length === 1 ? `For ${posList[0].toLowerCase()}` : '', list });
+      }
+
+      const antSeen = new Set();
+      const antonyms = [];
+      const rawAnts = [
+        ...(Array.isArray(entry?.antonyms) ? entry.antonyms : []),
+        ...rawMeanings.flatMap(m => Array.isArray(m?.antonyms) ? m.antonyms : [])
+      ];
+      rawAnts.forEach(a => {
+        if (antonyms.length >= 6) return;
+        const aw = String(a || '').trim();
+        if (!aw || aw.toLowerCase() === wordStr.toLowerCase()) return;
+        const ak = aw.toLowerCase();
+        if (antSeen.has(ak)) return;
+        antSeen.add(ak);
+        antonyms.push({ word: aw, zhTW: localZhFor(aw) });
+      });
+
+      const pair = getUsUkSpellingPair(wordStr);
+      const usageNotesTW = pair
+        ? [`UK spelling: "${pair.uk}" (en-GB) · US spelling: "${pair.us}" (en-US). Both spellings are equivalent in meaning and accepted in Quiz and Active Recall — keep one convention consistent in writing.`]
+        : [];
+
+      const originStr = String(entry?.origin || '').trim();
+      const etymology = originStr ? { parts: [], summary: originStr, cognates: [] } : null;
+
+      const allExamples = sampleGroups.flatMap(g => g.items.map(it => it.en));
+      const practice = opts.forStorage
+        ? []
+        : buildPracticeFromExamples(wordStr, allExamples, allSynWords, antonyms.map(a => a.word), entry?.def || meanings[0]?.def || '', entry?.pos || '', 3);
+
+      return {
+        source: 'live_api',
+        posLabel,
+        englishLevel: rawCefr || '',
+        formality,
+        meanings,
+        sampleGroups,
+        synonyms,
+        antonyms,
+        wordForms: [],
+        tenses: [],
+        grammarRules: [],
+        collocations: [],
+        comparisonTitle: '',
+        comparison: [],
+        comparisonExamples: [],
+        mistakes: [],
+        usageNotesTW,
+        etymology,
+        practice
+      };
+    }
+
+    function buildCompactLiveRichDictForSave(entry) {
+      const full = buildLiveRichDictEntry(entry, null, { forStorage: true });
+      const compact = { source: 'live_api', posLabel: full.posLabel || '' };
+      if (full.meanings.length) compact.meanings = full.meanings;
+      if (full.sampleGroups.length) compact.sampleGroups = full.sampleGroups;
+      if (full.synonyms.length) compact.synonyms = full.synonyms;
+      if (full.antonyms.length) compact.antonyms = full.antonyms;
+      if (full.usageNotesTW.length) compact.usageNotesTW = full.usageNotesTW;
+      if (full.etymology) compact.etymology = full.etymology;
+      return compact;
+    }
+
+    function normalizeDictRenderData(rawD, wFallback = null) {
+      const r = rawD && typeof rawD === 'object' ? rawD : {};
+      const wfLevel = wFallback && wFallback.level && /^(?:A1|A2|B1|B2|C1|C2)/i.test(wFallback.level) ? wFallback.level : '';
+      return {
+        posLabel: r.posLabel || (wFallback && wFallback.pos) || '',
+        englishLevel: r.englishLevel || wfLevel,
+        formality: r.formality || '',
+        meanings: Array.isArray(r.meanings) ? r.meanings : [],
+        sampleGroups: Array.isArray(r.sampleGroups) ? r.sampleGroups.filter(g => g && Array.isArray(g.items) && g.items.length) : [],
+        synonyms: Array.isArray(r.synonyms) ? r.synonyms.filter(sg => sg && Array.isArray(sg.list) && sg.list.length) : [],
+        antonyms: Array.isArray(r.antonyms) ? r.antonyms.filter(Boolean) : [],
+        wordForms: Array.isArray(r.wordForms) ? r.wordForms : [],
+        tenses: Array.isArray(r.tenses) ? r.tenses : [],
+        grammarRules: Array.isArray(r.grammarRules) ? r.grammarRules : [],
+        collocations: Array.isArray(r.collocations) ? r.collocations : [],
+        comparisonTitle: r.comparisonTitle || '',
+        comparison: Array.isArray(r.comparison) ? r.comparison : [],
+        comparisonExamples: Array.isArray(r.comparisonExamples) ? r.comparisonExamples : [],
+        mistakes: Array.isArray(r.mistakes) ? r.mistakes : [],
+        usageNotesTW: Array.isArray(r.usageNotesTW) ? r.usageNotesTW : [],
+        usageNotesCN: Array.isArray(r.usageNotesCN) ? r.usageNotesCN : [],
+        etymology: r.etymology && (r.etymology.parts?.length || r.etymology.summary || r.etymology.cognates?.length) ? r.etymology : null,
+        practice: Array.isArray(r.practice) ? r.practice : []
+      };
+    }
+
+    function renderDictMetaGridHtml(d) {
+      const metaCells = [
+        d.posLabel ? `<div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"><strong class="text-[var(--muted-foreground)]">Part of Speech:</strong> ${esc(d.posLabel)}</div>` : '',
+        d.englishLevel ? `<div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"><strong class="text-[var(--muted-foreground)]">English Level:</strong> ${esc(d.englishLevel)}</div>` : '',
+        d.formality ? `<div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"><strong class="text-[var(--muted-foreground)]">Formality Level:</strong> ${esc(d.formality)}</div>` : ''
+      ].filter(Boolean);
+      if (!metaCells.length) return '';
+      return `<div class="grid grid-cols-1 ${metaCells.length >= 3 ? 'sm:grid-cols-3' : (metaCells.length === 2 ? 'sm:grid-cols-2' : '')} gap-2 text-xs sm:text-sm pt-1">${metaCells.join('')}</div>`;
+    }
+
+    function renderDictBodyHtml(displayWord, practiceKeyPrefix, d, currentWordId = null) {
+      const usageNotes = d.usageNotesTW.length ? d.usageNotesTW : d.usageNotesCN;
+      let sampleSeq = 0;
+      return `
+          ${d.meanings.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Meaning</h3>
+            <ol class="list-decimal list-inside space-y-1.5 text-sm leading-relaxed">${d.meanings.map(m => `<li><strong>(${esc(m.pos)}):</strong> ${esc(m.def)}${(m.zhTW || m.zhCN) ? ` <span class="text-[var(--muted-foreground)]">(${esc(m.zhTW || m.zhCN)})</span>` : ''}</li>`).join('')}</ol>
+          </div>` : ''}
+          ${d.sampleGroups.length ? `<div class="dict-section space-y-3"><h3 class="text-sm font-semibold">Sample Sentences</h3>
+            ${d.sampleGroups.map(g => `<div class="space-y-2">${(g.titleTW || g.titleCN) ? `<div class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">${esc(g.titleTW || g.titleCN)}</div>` : ''}
+              <ol class="space-y-2">${g.items.map(item => { sampleSeq += 1; return `<li class="flex items-start justify-between gap-2 rounded-lg bg-[var(--background)] border border-[var(--border)] px-3 py-2 text-sm">
+                <div class="min-w-0"><div><span class="text-[var(--muted-foreground)] mr-1.5 tabular-nums">${sampleSeq}.</span>${esc(item.en)}</div>${(item.zhTW || item.zhCN) ? `<div class="text-xs text-[var(--muted-foreground)] mt-0.5 pl-4">(${esc(item.zhTW || item.zhCN)})</div>` : ''}</div>
+                ${speakBtnHtml(item.en, 'Hear')}
+              </li>`; }).join('')}</ol></div>`).join('')}</div>` : ''}
+          ${(d.synonyms.length || d.antonyms.length) ? `<div class="dict-section grid grid-cols-1 ${(d.synonyms.length && d.antonyms.length) ? 'sm:grid-cols-2' : ''} gap-4">
+            ${d.synonyms.length ? `<div class="space-y-2"><h3 class="text-sm font-semibold">Synonyms (同義詞)</h3>
+              ${d.synonyms.map(sg => `<div>${sg.group ? `<div class="text-xs font-medium text-[var(--muted-foreground)] mb-1">${esc(sg.group)}:</div>` : ''}<ul class="space-y-1">
+                ${sg.list.map(s => { const linked = findWordByEn(s.word); const z = s.zhTW || s.zhCN; return `<li class="text-xs sm:text-sm">· ${linked ? `<button type="button" data-open-dict="${esc(linked.id)}" class="font-medium underline" style="color: var(--primary);">${esc(s.word)}</button>` : `<button type="button" data-lookup-word="${esc(s.word)}" class="font-semibold underline hover:text-[var(--foreground)]">${esc(s.word)}</button>`}${z ? ` <span class="text-[var(--muted-foreground)]">(${esc(z)})</span>` : ''}${s.diff ? `<div class="text-xs text-[var(--muted-foreground)] pl-3 mt-0.5">${esc(s.diff)}</div>` : ''}</li>`; }).join('')}
+              </ul></div>`).join('')}</div>` : ''}
+            ${d.antonyms.length ? `<div class="space-y-2"><h3 class="text-sm font-semibold">Antonyms (反義詞)</h3>
+              <ul class="space-y-1 text-xs sm:text-sm">${d.antonyms.map(a => { const linked = findWordByEn(a.word); const z = a.zhTW || a.zhCN; return `<li>· ${linked ? `<button type="button" data-open-dict="${esc(linked.id)}" class="font-medium underline" style="color: var(--primary);">${esc(a.word)}</button>` : `<button type="button" data-lookup-word="${esc(a.word)}" class="font-semibold underline hover:text-[var(--foreground)]">${esc(a.word)}</button>`}${z ? ` <span class="text-[var(--muted-foreground)]">(${esc(z)})</span>` : ''}</li>`; }).join('')}</ul></div>` : ''}
+          </div>` : ''}
+          ${d.wordForms.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Related Word Forms</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Word</th><th>Part of Speech</th><th>Formality</th><th>Meaning</th><th>Chinese</th></tr></thead><tbody>${d.wordForms.map(f => `<tr><td class="font-semibold">${esc(f.word)}</td><td>${esc(f.pos)}</td><td>${esc(f.formality)}</td><td>${esc(f.meaning)}</td><td>${esc(f.zhTW || f.zhCN)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+          ${d.tenses.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Different Tenses of “${esc(displayWord)}” (動詞時態)</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Tense</th><th>Form</th><th>Example Sentence</th></tr></thead><tbody>${d.tenses.map(t => `<tr><td class="font-medium whitespace-nowrap">${esc(t.tense)}</td><td class="font-mono text-xs whitespace-nowrap">${esc(t.form)}</td><td>${esc(t.ex)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+          ${d.grammarRules.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Key Grammar Rules (重要文法規則)</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Rule</th><th>Example</th></tr></thead><tbody>${d.grammarRules.map(g => `<tr><td class="font-medium">${esc(g.rule)}</td><td>${esc(g.ex)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+          ${d.collocations.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Common Collocations (常用搭配)</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Collocation</th><th>Chinese</th><th>Example</th></tr></thead><tbody>${d.collocations.map(c => `<tr><td class="font-semibold whitespace-nowrap">${esc(c.phrase)}</td><td class="whitespace-nowrap">${esc(c.zhTW || c.zhCN)}</td><td>${esc(c.ex)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+          ${d.comparison.length ? `<div class="dict-section space-y-2.5"><h3 class="text-sm font-semibold">Comparison: ${esc(d.comparisonTitle)}</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Word</th><th>Chinese</th><th>Nuance</th></tr></thead><tbody>${d.comparison.map(c => { const linked = findWordByEn(c.word); return `<tr><td class="font-semibold whitespace-nowrap">${linked && linked.id !== currentWordId ? `<button type="button" data-open-dict="${esc(linked.id)}" class="font-semibold underline" style="color: var(--primary);">${esc(c.word)}</button>` : esc(c.word)}</td><td class="whitespace-nowrap">${esc(c.zhTW || c.zhCN)}</td><td>${esc(c.nuance)}</td></tr>`; }).join('')}</tbody></table></div>${d.comparisonExamples.length ? `<div class="space-y-1"><div class="text-xs font-semibold text-[var(--muted-foreground)]">Example:</div><ul class="space-y-1 text-xs sm:text-sm">${d.comparisonExamples.map(ce => `<li>· ${esc(ce.en)}${ce.note ? ` <span class="text-[var(--muted-foreground)]">(${esc(ce.note)})</span>` : ''}</li>`).join('')}</ul></div>` : ''}</div>` : ''}
+          ${d.mistakes.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Common Mistakes (常見錯誤)</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>❌ Incorrect</th><th>✓ Correct</th><th>Reason</th></tr></thead><tbody>${d.mistakes.map(m => `<tr><td class="tone-error-text">${esc(m.wrong)}</td><td class="tone-success-text font-medium">${esc(m.right)}</td><td>${esc(m.reason)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+          ${usageNotes.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Cultural &amp; Usage Note (文化與用法提示)</h3><ul class="space-y-1.5 text-sm leading-relaxed">${usageNotes.map(n => `<li>· ${esc(n)}</li>`).join('')}</ul></div>` : ''}
+          ${d.etymology ? `<div class="dict-section space-y-2.5"><h3 class="text-sm font-semibold">Etymology (詞源)</h3>${d.etymology.parts?.length ? `<div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Component</th><th>Origin</th><th>Meaning</th></tr></thead><tbody>${d.etymology.parts.map(p => `<tr><td class="font-semibold font-mono text-xs">${esc(p.comp)}</td><td>${esc(p.origin)}</td><td>${esc(p.meaning)}</td></tr>`).join('')}</tbody></table></div>` : ''}${d.etymology.summary ? `<p class="text-sm leading-relaxed rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2">${esc(d.etymology.summary)}</p>` : ''}${d.etymology.cognates?.length ? `<ul class="space-y-0.5 text-xs sm:text-sm">${d.etymology.cognates.map(c => { const z = c.zhTW || c.zhCN; return `<li>· <strong>${esc(c.word)}</strong>${z ? ` <span class="text-[var(--muted-foreground)]">(${esc(z)})</span>` : ''}</li>`; }).join('')}</ul>` : ''}</div>` : ''}
+          ${d.practice.length ? `<div class="dict-section space-y-3"><h3 class="text-sm font-semibold">Practice Exercise (練習)</h3><p class="text-xs text-[var(--muted-foreground)]">Fill in the blanks with the correct form:</p><ol class="space-y-2.5">${d.practice.map((p, idx) => { const pKey = `${practiceKeyPrefix}_${idx}`, chosen = dictPracticeState[pKey], isOk = chosen && chosen === p.answer; return `<li class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 text-sm space-y-2"><div><span class="text-[var(--muted-foreground)] mr-1">${idx+1}.</span>${esc(p.before)}<span class="inline-block px-2 py-0.5 mx-0.5 rounded border border-dashed font-semibold text-xs ${chosen ? (isOk ? 'tone-success tone-success-text' : 'tone-error tone-error-text') : 'border-[var(--border)] text-[var(--muted-foreground)]'}">${chosen ? esc(chosen) : '______'}</span>${esc(p.after)}</div><div class="flex flex-wrap items-center gap-2">${p.options.map(opt => `<button type="button" data-dict-prac="${esc(pKey)}" data-prac-val="${esc(opt)}" class="px-2.5 py-1 rounded-lg border text-xs" style="${chosen === opt ? (opt === p.answer ? 'border-color: var(--success); background: color-mix(in srgb, var(--success) 14%, var(--card)); color: var(--success); font-weight: 600;' : 'border-color: var(--error); background: color-mix(in srgb, var(--error) 12%, var(--card)); color: var(--error); font-weight: 600;') : 'border-color: var(--border); background: var(--card);'}">${esc(opt)}</button>`).join('')}${chosen ? `<span class="text-xs ${isOk ? 'tone-success-text' : 'tone-error-text'}">${isOk ? '✓ Correct' : `✗ ${esc(p.answer)}`}${p.explain ? ` — <span class="text-[var(--muted-foreground)]">${esc(p.explain)}</span>` : ''}</span>` : ''}</div></li>`; }).join('')}</ol></div>` : ''}`;
+    }
+
     function buildDynamicDictEntry(w) {
       const syns = getSynonymsForWord(w);
       const confusables = (w.confusables || []).map(id => getWordById(id)).filter(Boolean).slice(0, 3);
-      const blankRe = new RegExp(`\\b(${w.en.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')})\\b`, 'i');
-      const practiceItems = [];
-      if (w.ex && blankRe.test(w.ex)) {
-        const parts = w.ex.split(blankRe);
-        const distractor = confusables[0]?.en || syns[0]?.word || 'other';
-        practiceItems.push({ before: parts[0], after: parts.slice(2).join(''), options: shuffle([w.en, distractor]), answer: w.en, explain: `"${w.en}" fits this context: ${w.def}` });
-      }
+      const customAnts = (w.customAntonyms || []).map(a => typeof a === 'string' ? a : a.word).filter(Boolean);
+      const practiceItems = buildPracticeFromExamples(
+        w.en,
+        w.ex ? [w.ex] : [],
+        syns.map(s => s.word),
+        [...confusables.map(c => c.en), ...customAnts],
+        w.def,
+        w.pos,
+        1
+      );
       return {
-        posLabel: w.pos, formality: w.formality || 'Neutral (everyday & professional contexts)',
-        meanings: [{ pos: w.pos, def: w.def, zhTW: w.zhTW, zhCN: w.zhCN }],
+        posLabel: formatPosTitle(w.pos) || w.pos, formality: w.formality || 'Neutral (everyday & professional contexts)',
+        meanings: [{ pos: formatPosTitle(w.pos) || w.pos, def: w.def, zhTW: w.zhTW, zhCN: w.zhCN }],
         sampleGroups: w.ex ? [{ titleTW: `Usage Example (${w.zhTW})`, titleCN: `Usage Example (${w.zhCN})`, items: [{ en: w.ex, zhTW: w.exZhTW || '', zhCN: w.exZhCN || '' }] }] : [],
         synonyms: syns.length ? [{ group: `Synonyms for ${w.en}`, list: syns.map(s => ({ word: s.word, zhTW: s.zhTW, zhCN: s.zhCN, diff: s.diff })) }] : [],
         antonyms: (w.customAntonyms || []).map(a => typeof a === 'string' ? { word: a, zhTW: '', zhCN: '' } : a), wordForms: [], tenses: [], grammarRules: w.note ? [{ rule: 'Key Usage Pattern', ex: w.note }] : [],
@@ -6821,45 +7278,55 @@
         </div>`;
       }
       const existingLocal = entry.localId ? getWordById(entry.localId) : findWordByEn(entry.word || word);
+      const displayWord = entry.word || word;
+      const d = normalizeDictRenderData(buildLiveRichDictEntry(entry, existingLocal));
+      const shortLevel = extractShortCefrLevel(d.englishLevel || '');
+      const isCefrTag = /^(?:A1|A2|B1|B2|C1|C2)(?:–(?:A1|A2|B1|B2|C1|C2))?$/i.test(shortLevel);
+      const pracPrefix = 'live_' + normalizeDictWord(displayWord);
       return `<article class="card-surface rounded-2xl p-4 sm:p-6 space-y-4 anim-enter">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="flex flex-wrap items-baseline gap-2">
-              <h2 class="text-2xl font-semibold">${esc(entry.word)}</h2>
-              ${entry.zhTW
-                ? `<span class="text-base font-medium" style="color: var(--primary);">(${esc(entry.zhTW)})</span>`
-                : `<span class="text-xs px-2 py-0.5 rounded-full border tone-warning">Translation pending</span>`}
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight">${esc(displayWord)} ${entry.zhTW
+                ? `<span class="font-medium text-lg sm:text-xl" style="color: var(--primary);">(${esc(entry.zhTW)})</span>`
+                : `<span class="text-xs align-middle font-medium px-2 py-0.5 rounded-full border tone-warning">Translation pending</span>`}</h2>
+              <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-[var(--muted-foreground)]">
+                ${entry.ipa ? `<span class="font-mono text-sm">${esc(entry.ipa)}</span>` : ''}
+                ${isCefrTag ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold tone-muted-badge border border-[var(--border)]">${esc(displayWord)} : ${esc(shortLevel)}</span>` : ''}
+                <span class="px-2 py-0.5 rounded-full tone-primary-soft border" style="color: var(--primary);">${entry.fromCache ? 'Cached' : 'Live API'} · ${esc(entry.accent || accent)}</span>
+                <button type="button" data-refresh-lookup="${esc(displayWord)}" class="underline text-xs hover:text-[var(--foreground)]">Refresh</button>
+                ${entry.needsTranslation ? `<button type="button" data-retry-zh-live="${esc(displayWord)}" class="underline text-xs font-medium" style="color: var(--primary);">Retry Traditional Chinese</button>` : ''}
+                ${existingLocal ? `<button type="button" data-dict-pick="${esc(existingLocal.id)}" class="underline text-xs" style="color: var(--primary);">View saved entry</button>` : ''}
+              </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-[var(--muted-foreground)]">
-              ${entry.ipa ? `<span class="font-mono text-sm">${esc(entry.ipa)}</span>` : ''}
-              <span class="px-2 py-0.5 rounded-full tone-primary-soft border" style="color: var(--primary);">${entry.fromCache ? 'Cached' : 'Live API'} · ${esc(entry.accent || accent)}</span>
-              <button type="button" data-refresh-lookup="${esc(entry.word || word)}" class="underline text-xs hover:text-[var(--foreground)]">Refresh</button>
-              ${entry.needsTranslation ? `<button type="button" data-retry-zh-live="${esc(entry.word || word)}" class="underline text-xs font-medium" style="color: var(--primary);">Retry Traditional Chinese</button>` : ''}
-              ${existingLocal ? `<button type="button" data-dict-pick="${esc(existingLocal.id)}" class="underline text-xs" style="color: var(--primary);">View saved entry</button>` : ''}
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${speakBtnHtml(displayWord, 'Pronounce')}
+              ${entry.audio ? `<button type="button" data-play-url="${esc(entry.audio)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Native Audio</button>` : ''}
+              ${existingLocal
+                ? `${folderBtnHtml(existingLocal.id)}<button type="button" data-quiz-word="${esc(existingLocal.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Quiz</button>`
+                : `<button type="button" data-save-live-word="${esc(displayWord)}" class="px-3 py-1 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Save Word</button>
+                   <button type="button" data-prefill-new="${esc(displayWord)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Edit</button>`}
+              ${geminiBtnHtml(displayWord, 'Ask Gemini')}
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            ${speakBtnHtml(entry.word, 'Listen')}
-            ${entry.audio ? `<button type="button" data-play-url="${esc(entry.audio)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Native Audio</button>` : ''}
-            ${geminiBtnHtml(entry.word, 'Ask Gemini')}
-            ${existingLocal
-              ? folderBtnHtml(existingLocal.id)
-              : `<button type="button" data-save-live-word="${esc(entry.word || word)}" class="px-3 py-1 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Save Word</button>
-                 <button type="button" data-prefill-new="${esc(entry.word || word)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Edit</button>`}
-          </div>
+          ${renderDictMetaGridHtml(d)}
         </div>
         ${entry.needsTranslation ? `<div class="rounded-lg border tone-warning px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
           <span>English definition loaded — Traditional Chinese translation timed out or was unavailable.</span>
-          <button type="button" data-retry-zh-live="${esc(entry.word || word)}" class="underline font-semibold">Retry translation</button>
+          <button type="button" data-retry-zh-live="${esc(displayWord)}" class="underline font-semibold">Retry translation</button>
         </div>` : ''}
-        ${(entry.meanings || []).map(m => `<div class="dict-section space-y-2">
-          <div class="text-xs font-semibold uppercase tracking-wide" style="color: var(--primary);">${esc(m.pos)}</div>
-          <ol class="list-decimal list-inside space-y-2 text-sm">
-            ${(m.defs || []).map(df => `<li>${esc(df.def)}${df.ex ? `<div class="text-xs text-[var(--muted-foreground)] italic mt-0.5 pl-4">“${esc(df.ex)}”</div>` : ''}</li>`).join('')}
-          </ol>
-          ${(m.synonyms || []).length ? `<div class="text-xs text-[var(--muted-foreground)] flex flex-wrap items-center gap-1.5"><strong>Synonyms:</strong> ${m.synonyms.map(s => `<button type="button" data-lookup-word="${esc(s)}" class="underline hover:text-[var(--foreground)]">${esc(s)}</button>`).join(', ')}</div>` : ''}
-          ${(m.antonyms || []).length ? `<div class="text-xs text-[var(--muted-foreground)] flex flex-wrap items-center gap-1.5"><strong>Antonyms:</strong> ${m.antonyms.map(s => `<button type="button" data-lookup-word="${esc(s)}" class="underline hover:text-[var(--foreground)]">${esc(s)}</button>`).join(', ')}</div>` : ''}
-        </div>`).join('')}
+        ${renderDictBodyHtml(displayWord, pracPrefix, d, existingLocal ? existingLocal.id : null)}
+        <div class="dict-section flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+          <span>Free Live API includes definitions, IPA, examples, synonyms/antonyms, etymology &amp; practice. Empty AI sections stay hidden.</span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" data-gemini-prompt="${esc(buildSingleWordGeminiPrompt(displayWord))}"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium text-[var(--foreground)] hover:border-[var(--primary)] transition-colors">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="color: var(--primary);"><path d="M12 2C12 7.5 16.5 12 22 12C16.5 12 12 16.5 12 22C12 16.5 7.5 12 2 12C7.5 12 12 7.5 12 2Z"/></svg>
+              <span>Full 14-Section Guide in Gemini</span>
+            </a>
+            <button type="button" data-open-bulk-import="1" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium text-[var(--foreground)] hover:border-[var(--primary)]">Paste into Import</button>
+          </div>
+        </div>
       </article>`;
     }
 
@@ -6868,7 +7335,7 @@
       const q = dictSearch.trim().toLowerCase();
       const matches = q ? all.filter(x => `${x.en} ${x.zhTW} ${x.zhCN} ${x.def}`.toLowerCase().includes(q)).slice(0, 8) : [];
       const importedRichIds = (state.customWords || [])
-        .filter(cw => cw && cw.richDict)
+        .filter(cw => cw && cw.richDict && cw.richDict.source !== 'live_api')
         .sort((a, b) => (Number(b.updatedAt || b.createdAt || 0)) - (Number(a.updatedAt || a.createdAt || 0)))
         .map(cw => cw.id);
       const featuredIds = [...new Set([...importedRichIds, 'reply', 'resilient', 'alleviate', 'ambiguous'])].slice(0, 30);
@@ -6902,7 +7369,8 @@
       const w = getWordById(dictWordId) || getWordById('reply') || all[0];
       const hasBuiltInFull = !!FULL_DICTIONARY[w.id];
       const hasRichCustom = !!(w.richDict && typeof w.richDict === 'object');
-      const isFull = hasBuiltInFull || hasRichCustom;
+      const isLiveApiRich = !!(hasRichCustom && w.richDict.source === 'live_api');
+      const isFull = hasBuiltInFull || (hasRichCustom && !isLiveApiRich);
       const rawD = hasRichCustom ? w.richDict : (hasBuiltInFull ? FULL_DICTIONARY[w.id] : buildDynamicDictEntry(w));
 
       const validBatch = lastImportedBatchIds.filter(id => !!getWordById(id));
@@ -6930,37 +7398,21 @@
           </div>
         </div>`;
       })() : '';
-      const d = {
-        posLabel: rawD.posLabel || w.pos || '',
-        englishLevel: rawD.englishLevel || (w.level && /^(?:A1|A2|B1|B2|C1|C2)/i.test(w.level) ? w.level : ''),
-        formality: rawD.formality || '',
-        meanings: Array.isArray(rawD.meanings) ? rawD.meanings : [],
-        sampleGroups: Array.isArray(rawD.sampleGroups) ? rawD.sampleGroups.filter(g => g && Array.isArray(g.items) && g.items.length) : [],
-        synonyms: Array.isArray(rawD.synonyms) ? rawD.synonyms.filter(sg => sg && Array.isArray(sg.list) && sg.list.length) : [],
-        antonyms: Array.isArray(rawD.antonyms) ? rawD.antonyms.filter(Boolean) : [],
-        wordForms: Array.isArray(rawD.wordForms) ? rawD.wordForms : [],
-        tenses: Array.isArray(rawD.tenses) ? rawD.tenses : [],
-        grammarRules: Array.isArray(rawD.grammarRules) ? rawD.grammarRules : [],
-        collocations: Array.isArray(rawD.collocations) ? rawD.collocations : [],
-        comparisonTitle: rawD.comparisonTitle || '',
-        comparison: Array.isArray(rawD.comparison) ? rawD.comparison : [],
-        comparisonExamples: Array.isArray(rawD.comparisonExamples) ? rawD.comparisonExamples : [],
-        mistakes: Array.isArray(rawD.mistakes) ? rawD.mistakes : [],
-        usageNotesTW: Array.isArray(rawD.usageNotesTW) ? rawD.usageNotesTW : [],
-        usageNotesCN: Array.isArray(rawD.usageNotesCN) ? rawD.usageNotesCN : [],
-        etymology: rawD.etymology && (rawD.etymology.parts?.length || rawD.etymology.summary || rawD.etymology.cognates?.length) ? rawD.etymology : null,
-        practice: Array.isArray(rawD.practice) ? rawD.practice : []
-      };
+      const d = normalizeDictRenderData(rawD, w);
+      if (isLiveApiRich) {
+        if (!d.usageNotesTW.length) {
+          const pair = getUsUkSpellingPair(w.en);
+          if (pair) d.usageNotesTW = [`UK spelling: "${pair.uk}" (en-GB) · US spelling: "${pair.us}" (en-US). Both spellings are equivalent in meaning and accepted in Quiz and Active Recall — keep one convention consistent in writing.`];
+        }
+        if (!d.practice.length) {
+          const exList = [...d.sampleGroups.flatMap(g => g.items.map(it => it.en)), ...(w.ex ? [w.ex] : [])];
+          const synList = [...d.synonyms.flatMap(sg => sg.list.map(s => s.word)), ...(w.customSynonyms || []).map(s => typeof s === 'string' ? s : s.word)];
+          const antList = [...d.antonyms.map(a => a.word), ...(w.customAntonyms || []).map(a => typeof a === 'string' ? a : a.word)];
+          d.practice = buildPracticeFromExamples(w.en, exList, synList, antList, w.def || d.meanings[0]?.def || '', w.pos || '', 3);
+        }
+      }
       const shortLevel = extractShortCefrLevel(d.englishLevel || (w.level && /^(?:A1|A2|B1|B2|C1|C2)/i.test(w.level) ? w.level : ''));
       const isCefrTag = /^(?:A1|A2|B1|B2|C1|C2)(?:–(?:A1|A2|B1|B2|C1|C2))?$/i.test(shortLevel);
-      const metaCells = [
-        d.posLabel ? `<div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"><strong class="text-[var(--muted-foreground)]">Part of Speech:</strong> ${esc(d.posLabel)}</div>` : '',
-        d.englishLevel ? `<div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"><strong class="text-[var(--muted-foreground)]">English Level:</strong> ${esc(d.englishLevel)}</div>` : '',
-        d.formality ? `<div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"><strong class="text-[var(--muted-foreground)]">Formality Level:</strong> ${esc(d.formality)}</div>` : ''
-      ].filter(Boolean);
-      const isCN = false;
-      const usageNotes = d.usageNotesTW.length ? d.usageNotesTW : d.usageNotesCN;
-      let sampleSeq = 0;
 
       return searchHeader + batchBar + `
         <article class="card-surface rounded-2xl p-4 sm:p-6 space-y-4 anim-enter">
@@ -6972,6 +7424,7 @@
                   ${w.ipa ? `<span class="font-mono text-sm">${esc(w.ipa)}</span>` : ''}
                   ${isCefrTag ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold tone-muted-badge border border-[var(--border)]">${esc(w.en)} : ${esc(shortLevel)}</span>` : ''}
                   ${isFull ? '<span class="px-2 py-0.5 rounded-full text-xs font-medium tone-primary-soft border" style="color: var(--primary);">Complete Guide</span>' : ''}
+                  ${isLiveApiRich ? '<span class="px-2 py-0.5 rounded-full text-xs font-medium tone-primary-soft border" style="color: var(--primary);">Live API · Saved</span>' : ''}
                   ${(w.needsTranslation || isPlaceholderZh(w.zhTW)) ? `<button type="button" data-retry-zh-word="${esc(w.id)}" class="px-2 py-0.5 rounded-full text-xs font-medium border tone-warning">Needs Chinese · Retry</button>` : ''}
                 </div>
               </div>
@@ -6982,34 +7435,9 @@
                 ${geminiBtnHtml(w.en, 'Ask Gemini')}
               </div>
             </div>
-            ${metaCells.length ? `<div class="grid grid-cols-1 ${metaCells.length >= 3 ? 'sm:grid-cols-3' : (metaCells.length === 2 ? 'sm:grid-cols-2' : '')} gap-2 text-xs sm:text-sm pt-1">${metaCells.join('')}</div>` : ''}
+            ${renderDictMetaGridHtml(d)}
           </div>
-          ${d.meanings.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Meaning</h3>
-            <ol class="list-decimal list-inside space-y-1.5 text-sm leading-relaxed">${d.meanings.map(m => `<li><strong>(${esc(m.pos)}):</strong> ${esc(m.def)}${(m.zhTW || m.zhCN) ? ` <span class="text-[var(--muted-foreground)]">(${esc(m.zhTW || m.zhCN)})</span>` : ''}</li>`).join('')}</ol>
-          </div>` : ''}
-          ${d.sampleGroups.length ? `<div class="dict-section space-y-3"><h3 class="text-sm font-semibold">Sample Sentences</h3>
-            ${d.sampleGroups.map(g => `<div class="space-y-2">${(g.titleTW || g.titleCN) ? `<div class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">${esc(g.titleTW || g.titleCN)}</div>` : ''}
-              <ol class="space-y-2">${g.items.map(item => { sampleSeq += 1; return `<li class="flex items-start justify-between gap-2 rounded-lg bg-[var(--background)] border border-[var(--border)] px-3 py-2 text-sm">
-                <div class="min-w-0"><div><span class="text-[var(--muted-foreground)] mr-1.5 tabular-nums">${sampleSeq}.</span>${esc(item.en)}</div>${(item.zhTW || item.zhCN) ? `<div class="text-xs text-[var(--muted-foreground)] mt-0.5 pl-4">(${esc(item.zhTW || item.zhCN)})</div>` : ''}</div>
-                ${speakBtnHtml(item.en, 'Hear')}
-              </li>`; }).join('')}</ol></div>`).join('')}</div>` : ''}
-          ${(d.synonyms.length || d.antonyms.length) ? `<div class="dict-section grid grid-cols-1 ${(d.synonyms.length && d.antonyms.length) ? 'sm:grid-cols-2' : ''} gap-4">
-            ${d.synonyms.length ? `<div class="space-y-2"><h3 class="text-sm font-semibold">Synonyms (同義詞)</h3>
-              ${d.synonyms.map(sg => `<div>${sg.group ? `<div class="text-xs font-medium text-[var(--muted-foreground)] mb-1">${esc(sg.group)}:</div>` : ''}<ul class="space-y-1">
-                ${sg.list.map(s => { const linked = findWordByEn(s.word); const z = s.zhTW || s.zhCN; return `<li class="text-xs sm:text-sm">· ${linked ? `<button type="button" data-open-dict="${esc(linked.id)}" class="font-medium underline" style="color: var(--primary);">${esc(s.word)}</button>` : `<button type="button" data-lookup-word="${esc(s.word)}" class="font-semibold underline hover:text-[var(--foreground)]">${esc(s.word)}</button>`}${z ? ` <span class="text-[var(--muted-foreground)]">(${esc(z)})</span>` : ''}${s.diff ? `<div class="text-xs text-[var(--muted-foreground)] pl-3 mt-0.5">${esc(s.diff)}</div>` : ''}</li>`; }).join('')}
-              </ul></div>`).join('')}</div>` : ''}
-            ${d.antonyms.length ? `<div class="space-y-2"><h3 class="text-sm font-semibold">Antonyms (反義詞)</h3>
-              <ul class="space-y-1 text-xs sm:text-sm">${d.antonyms.map(a => { const z = a.zhTW || a.zhCN; return `<li>· <button type="button" data-lookup-word="${esc(a.word)}" class="font-semibold underline hover:text-[var(--foreground)]">${esc(a.word)}</button>${z ? ` <span class="text-[var(--muted-foreground)]">(${esc(z)})</span>` : ''}</li>`; }).join('')}</ul></div>` : ''}
-          </div>` : ''}
-          ${d.wordForms.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Related Word Forms</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Word</th><th>Part of Speech</th><th>Formality</th><th>Meaning</th><th>Chinese</th></tr></thead><tbody>${d.wordForms.map(f => `<tr><td class="font-semibold">${esc(f.word)}</td><td>${esc(f.pos)}</td><td>${esc(f.formality)}</td><td>${esc(f.meaning)}</td><td>${esc(f.zhTW || f.zhCN)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
-          ${d.tenses.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Different Tenses of “${esc(w.en)}” (動詞時態)</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Tense</th><th>Form</th><th>Example Sentence</th></tr></thead><tbody>${d.tenses.map(t => `<tr><td class="font-medium whitespace-nowrap">${esc(t.tense)}</td><td class="font-mono text-xs whitespace-nowrap">${esc(t.form)}</td><td>${esc(t.ex)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
-          ${d.grammarRules.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Key Grammar Rules (重要文法規則)</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Rule</th><th>Example</th></tr></thead><tbody>${d.grammarRules.map(g => `<tr><td class="font-medium">${esc(g.rule)}</td><td>${esc(g.ex)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
-          ${d.collocations.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Common Collocations (常用搭配)</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Collocation</th><th>Chinese</th><th>Example</th></tr></thead><tbody>${d.collocations.map(c => `<tr><td class="font-semibold whitespace-nowrap">${esc(c.phrase)}</td><td class="whitespace-nowrap">${esc(c.zhTW || c.zhCN)}</td><td>${esc(c.ex)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
-          ${d.comparison.length ? `<div class="dict-section space-y-2.5"><h3 class="text-sm font-semibold">Comparison: ${esc(d.comparisonTitle)}</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Word</th><th>Chinese</th><th>Nuance</th></tr></thead><tbody>${d.comparison.map(c => { const linked = findWordByEn(c.word); return `<tr><td class="font-semibold whitespace-nowrap">${linked && linked.id !== w.id ? `<button type="button" data-open-dict="${esc(linked.id)}" class="font-semibold underline" style="color: var(--primary);">${esc(c.word)}</button>` : esc(c.word)}</td><td class="whitespace-nowrap">${esc(c.zhTW || c.zhCN)}</td><td>${esc(c.nuance)}</td></tr>`; }).join('')}</tbody></table></div>${d.comparisonExamples.length ? `<div class="space-y-1"><div class="text-xs font-semibold text-[var(--muted-foreground)]">Example:</div><ul class="space-y-1 text-xs sm:text-sm">${d.comparisonExamples.map(ce => `<li>· ${esc(ce.en)}${ce.note ? ` <span class="text-[var(--muted-foreground)]">(${esc(ce.note)})</span>` : ''}</li>`).join('')}</ul></div>` : ''}</div>` : ''}
-          ${d.mistakes.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Common Mistakes (常見錯誤)</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>❌ Incorrect</th><th>✓ Correct</th><th>Reason</th></tr></thead><tbody>${d.mistakes.map(m => `<tr><td class="tone-error-text">${esc(m.wrong)}</td><td class="tone-success-text font-medium">${esc(m.right)}</td><td>${esc(m.reason)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
-          ${usageNotes.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Cultural &amp; Usage Note (文化與用法提示)</h3><ul class="space-y-1.5 text-sm leading-relaxed">${usageNotes.map(n => `<li>· ${esc(n)}</li>`).join('')}</ul></div>` : ''}
-          ${d.etymology ? `<div class="dict-section space-y-2.5"><h3 class="text-sm font-semibold">Etymology (詞源)</h3>${d.etymology.parts?.length ? `<div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Component</th><th>Origin</th><th>Meaning</th></tr></thead><tbody>${d.etymology.parts.map(p => `<tr><td class="font-semibold font-mono text-xs">${esc(p.comp)}</td><td>${esc(p.origin)}</td><td>${esc(p.meaning)}</td></tr>`).join('')}</tbody></table></div>` : ''}${d.etymology.summary ? `<p class="text-sm leading-relaxed rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2">${esc(d.etymology.summary)}</p>` : ''}${d.etymology.cognates?.length ? `<ul class="space-y-0.5 text-xs sm:text-sm">${d.etymology.cognates.map(c => { const z = c.zhTW || c.zhCN; return `<li>· <strong>${esc(c.word)}</strong>${z ? ` <span class="text-[var(--muted-foreground)]">(${esc(z)})</span>` : ''}</li>`; }).join('')}</ul>` : ''}</div>` : ''}
-          ${d.practice.length ? `<div class="dict-section space-y-3"><h3 class="text-sm font-semibold">Practice Exercise (練習)</h3><p class="text-xs text-[var(--muted-foreground)]">Fill in the blanks with the correct form:</p><ol class="space-y-2.5">${d.practice.map((p, idx) => { const pKey = `${w.id}_${idx}`, chosen = dictPracticeState[pKey], isOk = chosen && chosen === p.answer; return `<li class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 text-sm space-y-2"><div><span class="text-[var(--muted-foreground)] mr-1">${idx+1}.</span>${esc(p.before)}<span class="inline-block px-2 py-0.5 mx-0.5 rounded border border-dashed font-semibold text-xs ${chosen ? (isOk ? 'tone-success tone-success-text' : 'tone-error tone-error-text') : 'border-[var(--border)] text-[var(--muted-foreground)]'}">${chosen ? esc(chosen) : '______'}</span>${esc(p.after)}</div><div class="flex flex-wrap items-center gap-2">${p.options.map(opt => `<button type="button" data-dict-prac="${esc(pKey)}" data-prac-val="${esc(opt)}" class="px-2.5 py-1 rounded-lg border text-xs" style="${chosen === opt ? (opt === p.answer ? 'border-color: var(--success); background: color-mix(in srgb, var(--success) 14%, var(--card)); color: var(--success); font-weight: 600;' : 'border-color: var(--error); background: color-mix(in srgb, var(--error) 12%, var(--card)); color: var(--error); font-weight: 600;') : 'border-color: var(--border); background: var(--card);'}">${esc(opt)}</button>`).join('')}${chosen ? `<span class="text-xs ${isOk ? 'tone-success-text' : 'tone-error-text'}">${isOk ? '✓ Correct' : `✗ ${esc(p.answer)}`}${p.explain ? ` — <span class="text-[var(--muted-foreground)]">${esc(p.explain)}</span>` : ''}</span>` : ''}</div></li>`; }).join('')}</ol></div>` : ''}
+          ${renderDictBodyHtml(w.en, w.id, d, w.id)}
         </article>`;
     }
 
@@ -7733,10 +8161,12 @@
         b.textContent = 'Retrying…'; b.disabled = true;
         retryPendingTranslations(b.dataset.retryZhWord);
       });
+      document.querySelectorAll('[data-open-bulk-import]').forEach(b => b.onclick = () => openWordModalWithPrefill('', 'json'));
       document.querySelectorAll('[data-save-live-word]').forEach(b => b.onclick = () => {
         const wStr = b.dataset.saveLiveWord;
         const accent = state.accent || 'en-GB';
-        const entry = liveDictCache[dictCacheKey(wStr, accent)] || getCachedDictEntry(wStr, accent);
+        const slot = dictCacheKey(wStr, accent);
+        const entry = liveDictCache[slot] || getCachedDictEntry(wStr, accent);
         if (!entry) return openWordModalWithPrefill(wStr);
         const zhVal = entry.zhTW || '';
         const reg = registerVocabularyWord({
@@ -7749,9 +8179,11 @@
           def: entry.def || entry.meanings?.[0]?.defs?.[0]?.def || '',
           ex: entry.ex || entry.meanings?.[0]?.defs?.find(d => d.ex)?.ex || '',
           customSynonyms: (entry.synonyms || []).map(sw => ({ word: sw, zhTW: zhVal || '（待補譯）', zhCN: zhVal || '（待補譯）', diff: `Synonym for "${entry.word || wStr}" — check tone and context.` })),
-          customAntonyms: (entry.antonyms || []).map(aw => ({ word: aw, zhTW: '', zhCN: '' }))
+          customAntonyms: (entry.antonyms || []).map(aw => ({ word: aw, zhTW: '', zhCN: '' })),
+          richDict: buildCompactLiveRichDictForSave(entry)
         }, { level: 'Custom', addToRecall: false });
         if (reg && reg.word) {
+          if (liveDictCache[slot]) liveDictCache[slot].localId = reg.word.id;
           saveState();
           showToast(reg.word.needsTranslation
             ? `Saved "${reg.word.en}" (Chinese translation queued for retry)`
