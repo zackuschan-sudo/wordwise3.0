@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#141311" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -44,6 +44,10 @@
     *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
       background: var(--background);
       color: var(--foreground);
       font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
@@ -351,6 +355,13 @@
               </span>
               <span class="text-xs text-[var(--muted-foreground)]">OCR</span>
             </button>
+            <button id="fullscreenToggleBtn" type="button" title="Hide Android status &amp; navigation bars" class="settings-item">
+              <span class="inline-flex items-center gap-2">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+                <span>Fullscreen</span>
+              </span>
+              <span id="fullscreenToggleValue" class="px-2 py-0.5 rounded-md border text-xs font-medium text-[var(--muted-foreground)]">Off</span>
+            </button>
           </div>
         </div>
         <button id="authBtn" type="button" title="Not synced — click to enter Gmail" aria-label="Account and Gmail Sync"
@@ -465,24 +476,30 @@
       </div>
       <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl border border-[var(--border)] bg-[var(--background)] mb-4">
         <button id="cwModeSingleBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold transition-colors" style="background: var(--card); color: var(--primary); border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));">Single Word</button>
-        <button id="cwModeJsonBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold transition-colors" style="background: transparent; color: var(--muted-foreground); border: 1px solid transparent;">Paste JSON from Gemini</button>
+        <button id="cwModeJsonBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold transition-colors" style="background: transparent; color: var(--muted-foreground); border: 1px solid transparent;">Bulk Import (Gemini)</button>
       </div>
       <div id="geminiJsonImportPanel" class="hidden space-y-3 text-sm">
         <div class="rounded-xl border tone-primary-soft p-3.5 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="text-xs font-semibold text-[var(--foreground)]">Step 1 · Scan an image with Gemini</div>
+            <div class="text-xs font-semibold text-[var(--foreground)]">Step 1 · Scan an image with Gemini (Compact Format)</div>
             <button id="copyGeminiPromptBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C12 7.5 16.5 12 22 12C16.5 12 12 16.5 12 22C12 16.5 7.5 12 2 12C7.5 12 12 7.5 12 2Z"/></svg>
               <span>Copy Gemini Scan Prompt</span>
             </button>
           </div>
-          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">Copy the prompt, attach your vocab screenshot/photo in Gemini, and paste the JSON array Gemini returns below (markdown <code class="font-mono">```json</code> fences are stripped automatically).</p>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">Copy the compact prompt, send it with your vocab photo to Gemini, and paste the short 1-line-per-word list below — no long JSON required. (Legacy JSON arrays &amp; plain lists also work.)</p>
         </div>
 
         <div>
-          <label for="geminiJsonInput" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Step 2 · Paste JSON array from Gemini *</label>
-          <textarea id="geminiJsonInput" rows="7" spellcheck="false"
-            placeholder='[{"word": "Reply", "chinese_summary": "回覆 / 回答 / 回應", "part_of_speech": "Noun / Verb", "meanings": [{"pos": "Verb", "en": "To answer or respond...", "zh": "回覆 / 回答"}]}]'
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <label for="geminiJsonInput" class="block text-xs font-medium text-[var(--muted-foreground)]">Step 2 · Paste word list from Gemini *</label>
+            <div class="flex items-center gap-1.5">
+              <button id="geminiPasteClipboardBtn" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Paste</button>
+              <button id="geminiClearInputBtn" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Clear</button>
+            </div>
+          </div>
+          <textarea id="geminiJsonInput" rows="6" spellcheck="false"
+            placeholder="resilient | adj. | 堅韌的；有復原力的 | able to recover quickly from difficulties | Local teams stayed resilient.&#10;ubiquitous | adj. | 無處不在的 | present or found everywhere | Smartphones are ubiquitous today."
             class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs font-mono leading-relaxed"></textarea>
         </div>
 
@@ -509,7 +526,7 @@
 
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
           <button id="cancelWordModalJson" type="button" class="px-3.5 py-2 rounded-lg border border-[var(--border)] text-xs font-medium">Cancel</button>
-          <button id="geminiJsonImportBtn" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Import JSON Words</button>
+          <button id="geminiJsonImportBtn" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Import Words</button>
         </div>
       </div>
       <form id="customWordForm" novalidate class="space-y-3 text-sm">
@@ -622,7 +639,7 @@
       <div class="flex items-center justify-between gap-2">
         <div>
           <h2 id="scanModalTitle" class="text-base font-semibold">Scan Image to Add Words (OCR)</h2>
-          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Upload a photo for browser OCR, or <button id="scanOpenGeminiJsonBtn" type="button" class="underline font-semibold" style="color: var(--primary);">Paste JSON from Gemini →</button></p>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Upload a photo for browser OCR, or <button id="scanOpenGeminiJsonBtn" type="button" class="underline font-semibold" style="color: var(--primary);">Bulk Import from Gemini →</button></p>
         </div>
         <button id="closeScanModal" type="button" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-label="Close">✕</button>
       </div>
@@ -5163,19 +5180,23 @@
     /* ================================================================
        VIEW 5: DICTIONARY (Free lookup for ANY word, saved or not!)
     ================================================================ */
-    const GEMINI_SCAN_PROMPT = 'Extract all English vocabulary words from this image and return ONLY a raw JSON array matching this exact structure for each word: word, chinese_summary (Traditional Chinese), part_of_speech, formality_level, meanings ([{pos, en, zh}]), sample_sentences ([{group, en, zh}]), synonyms, antonyms, word_forms ([{word, pos, formality, meaning, zh}]), tenses ([{tense, form, example}]), grammar_rules ([{rule, example}]), collocations ([{phrase, zh, example}]), comparison ({title, items: [{word, zh, nuance}], examples: []}), common_mistakes ([{incorrect, correct, reason}]), usage_notes (string[]), etymology ({roots: [{part, origin, meaning}], note, cognates: []}), and practice_exercises ([{question, options, answer}]). Use Traditional Chinese written form (書面語) only.';
+    const GEMINI_SCAN_PROMPT =
+      'Extract all English vocabulary words from this image. Return ONLY plain text, ONE word per line, using this exact pipe format (no JSON, no markdown fences, no numbering, no extra commentary):\n' +
+      'word | pos | Traditional Chinese (書面語) | short English definition | short example sentence\n' +
+      'Example:\n' +
+      'resilient | adj. | 堅韌的；有復原力的 | able to recover quickly from difficulties | Local teams stayed resilient after setbacks.';
 
     function stripJsonCodeFences(raw) {
       let s = String(raw || '').trim();
       // Remove UTF-8 BOM if present
       if (s.charCodeAt(0) === 0xfeff) s = s.slice(1).trim();
       // If wrapped in or containing a fenced code block like ```json ... ```, extract its body
-      const fenceMatch = s.match(/```(?:json|JSON)?\s*([\s\S]*?)```/);
+      const fenceMatch = s.match(/```(?:json|text|txt|csv|tsv|plaintext|markdown|md)?\s*([\s\S]*?)```/i);
       if (fenceMatch && fenceMatch[1]) {
         return fenceMatch[1].trim();
       }
       // Also strip unmatched leading/trailing fences
-      s = s.replace(/^```(?:json|JSON)?\s*/i, '').replace(/\s*```$/i, '').trim();
+      s = s.replace(/^```(?:json|text|txt|csv|tsv|plaintext|markdown|md)?\s*/i, '').replace(/\s*```$/i, '').trim();
       return s;
     }
 
@@ -5467,29 +5488,137 @@
       };
     }
 
+    function salvagePartialJsonObjects(raw) {
+      const objects = [];
+      let i = 0;
+      const n = raw.length;
+      while (i < n) {
+        const start = raw.indexOf('{', i);
+        if (start === -1) break;
+        let depth = 0;
+        let inStr = false;
+        let escaped = false;
+        let end = -1;
+        for (let k = start; k < n; k++) {
+          const ch = raw[k];
+          if (escaped) { escaped = false; continue; }
+          if (ch === '\\' && inStr) { escaped = true; continue; }
+          if (ch === '"') { inStr = !inStr; continue; }
+          if (inStr) continue;
+          if (ch === '{') depth++;
+          else if (ch === '}') {
+            depth--;
+            if (depth === 0) { end = k; break; }
+          }
+        }
+        if (end === -1) break;
+        const candidate = raw.slice(start, end + 1);
+        try {
+          const obj = JSON.parse(candidate);
+          if (obj && typeof obj === 'object' && !Array.isArray(obj) && obj.word) objects.push(obj);
+        } catch {}
+        i = end + 1;
+      }
+      return objects;
+    }
+
+    function parseCompactGeminiLines(cleaned) {
+      const lines = String(cleaned || '').replace(/\r\n?/g, '\n').split('\n');
+      const items = [];
+      const errors = [];
+      const hasCjk = (str) => /[\u4e00-\u9fff]/.test(String(str || ''));
+      const posRe = /^\(?((?:n|v|adj|adv|prep|conj|pron|interj)\.?|noun|verb|adjective|adverb|phrase|idiom|n\.\s*\/\s*v\.|v\.\s*\/\s*n\.|noun\s*\/\s*verb|verb\s*\/\s*noun)\)?$/i;
+
+      lines.forEach((rawLine, idx) => {
+        let line = rawLine.trim();
+        if (!line) return;
+        if (line.startsWith('#') || line.startsWith('//') || /^[-=*_]{3,}$/.test(line)) return;
+        if (/^\|?[\s:-]+(\|[\s:-]+)+\|?$/.test(line)) return;
+        // Strip leading bullets / numbering
+        line = line.replace(/^[-*•·]+\s+/, '').replace(/^\d+[.)]\s+/, '').trim();
+        if (!line) return;
+
+        if (line.includes('|')) {
+          const cols = line.replace(/^\||\|$/g, '').split('|').map(c => c.replace(/\*\*/g, '').trim());
+          // Skip markdown header line like "word | pos | Traditional Chinese | ..."
+          const headLow = (cols[0] || '').toLowerCase();
+          if (['word', 'english', 'term', 'vocab', 'vocabulary'].includes(headLow) && /pos|part of speech|chinese|meaning|definition/i.test(cols.slice(1).join(' '))) {
+            return;
+          }
+          let en = (cols[0] || '').replace(/^["'`]+|["'`]+$/g, '').trim();
+          let ipa = '';
+          let pos = '';
+          const ipaM = en.match(/(\/[^\/]+\/)/);
+          if (ipaM) { ipa = ipaM[1]; en = en.replace(ipaM[1], '').trim(); }
+          const headPosM = en.match(/^(.+?)\s*\(([^()]+)\)$/);
+          if (headPosM && posRe.test(headPosM[2].trim())) { en = headPosM[1].trim(); pos = headPosM[2].trim(); }
+
+          if (!en || !/[A-Za-z]/.test(en) || en.length > 80) {
+            errors.push(`Line ${idx + 1}: missing valid English word.`);
+            return;
+          }
+
+          let c1 = cols[1] || '';
+          let zhTW = '';
+          let def = '';
+          let ex = '';
+          let synRaw = '';
+
+          // Smart shift: if column 2 has Chinese text instead of POS, treat it as zhTW
+          if (c1 && hasCjk(c1) && !posRe.test(c1)) {
+            zhTW = c1;
+            def = cols[2] || '';
+            ex = cols[3] || '';
+            synRaw = cols[4] || '';
+          } else {
+            pos = c1 || pos;
+            zhTW = cols[2] || '';
+            def = cols[3] || '';
+            ex = cols[4] || '';
+            synRaw = cols[5] || '';
+          }
+
+          // Clean occasional label prefixes ("ex:", "def:")
+          def = def.replace(/^(?:def(?:inition)?|meaning)\s*[:：]\s*/i, '').trim();
+          ex = ex.replace(/^(?:ex(?:ample)?|sentence)\s*[:：]\s*/i, '').trim();
+
+          const customSynonyms = synRaw
+            ? synRaw.split(/[,，;；]/).map(s => s.trim()).filter(Boolean).map(sw => ({
+                word: sw,
+                zhTW: zhTW || '（待補譯）',
+                zhCN: zhTW || '（待補譯）',
+                diff: `Synonym for "${en}" — check tone and context.`
+              }))
+            : [];
+
+          items.push({
+            en,
+            pos: pos ? mapDictPosToSelect(pos.split(/[\/,]+/), en) : (/\s/.test(en) ? 'phrase' : 'n.'),
+            ipa,
+            zhTW,
+            def,
+            ex,
+            customSynonyms
+          });
+          return;
+        }
+
+        // Non-pipe line fallback (e.g., "word - 中文 - definition", CSV, or bare word)
+        const parsedLine = typeof parseNonJsonVocabText === 'function' ? parseNonJsonVocabText(line) : [];
+        if (parsedLine.length) {
+          parsedLine.forEach(p => items.push({ ...p, customSynonyms: [] }));
+        } else {
+          errors.push(`Line ${idx + 1}: could not parse "${line.slice(0, 32)}".`);
+        }
+      });
+
+      return { items, errors };
+    }
+
     function parseAndImportGeminiJson(rawText, opts = {}) {
       const cleaned = stripJsonCodeFences(rawText);
       if (!cleaned) {
-        return { ok: false, error: 'Please paste a JSON array from Gemini first.' };
-      }
-      let parsed;
-      try {
-        parsed = JSON.parse(cleaned);
-      } catch (err) {
-        return { ok: false, error: 'Invalid JSON syntax: ' + (err?.message || 'Unable to parse JSON. Make sure you copied the full JSON array.') };
-      }
-
-      let arr = null;
-      if (Array.isArray(parsed)) {
-        arr = parsed;
-      } else if (parsed && typeof parsed === 'object' && typeof parsed.word === 'string' && Array.isArray(parsed.meanings)) {
-        arr = [parsed];
-      } else {
-        return { ok: false, error: 'Expected a JSON array of word objects (e.g. [{"word": "Reply", "meanings": [...]}]).' };
-      }
-
-      if (!arr.length) {
-        return { ok: false, error: 'The JSON array is empty — paste at least one word object.' };
+        return { ok: false, error: 'Please paste a word list from Gemini first (format: word | pos | 中文 | definition | example).' };
       }
 
       const dupMode = opts.dupMode || 'skip';
@@ -5501,33 +5630,115 @@
       const duplicates = [];
       const errors = [];
       const batchSeen = new Set();
+      let needsZhQueued = false;
+      let salvaged = false;
+
+      const looksLikeJson = cleaned.startsWith('[') || cleaned.startsWith('{');
+
+      // Route A: Compact pipe / plain-text format (primary — short, fast, no prolonged JSON)
+      if (!looksLikeJson) {
+        const res = parseCompactGeminiLines(cleaned);
+        errors.push(...res.errors);
+        if (!res.items.length) {
+          return {
+            ok: false,
+            error: 'No valid words found. Use one word per line like: resilient | adj. | 堅韌的 | able to recover quickly | She stayed resilient.',
+            errors,
+            duplicates
+          };
+        }
+
+        res.items.forEach((it) => {
+          const wordStr = String(it.en || '').trim();
+          const key = wordStr.toLowerCase();
+          if (batchSeen.has(key)) { duplicates.push(wordStr + ' (duplicate in paste)'); return; }
+          batchSeen.add(key);
+
+          const zhVal = (it.zhTW || '').trim();
+          const missingZh = !zhVal || isPlaceholderZh(zhVal);
+          const existing = findWordByEn(wordStr);
+          if (existing) {
+            if (dupMode === 'update' && (existing.deck === 'custom' || existing.globalPool)) {
+              if (it.pos) existing.pos = it.pos;
+              if (!missingZh) { existing.zhTW = zhVal; existing.zhCN = zhVal; existing.needsTranslation = false; }
+              if (it.ipa) existing.ipa = it.ipa;
+              if (it.def) existing.def = it.def;
+              if (it.ex) existing.ex = it.ex;
+              if (Array.isArray(it.customSynonyms) && it.customSynonyms.length) existing.customSynonyms = it.customSynonyms;
+              existing.updatedAt = Date.now();
+              if (state.deletedIds?.words) delete state.deletedIds.words[existing.id];
+              if (folderId) addWordToFolder(existing.id, folderId, true);
+              if (addToRecall) enqueueForRecall(existing.id, false);
+              updated.push(existing);
+            } else {
+              duplicates.push(wordStr);
+            }
+            return;
+          }
+
+          const reg = registerVocabularyWord({
+            en: wordStr,
+            pos: it.pos || (/\s/.test(wordStr) ? 'phrase' : 'n.'),
+            ipa: it.ipa || '',
+            zhTW: zhVal,
+            needsTranslation: missingZh,
+            def: it.def || '',
+            ex: it.ex || '',
+            customSynonyms: it.customSynonyms || []
+          }, { level: 'Imported', folderId, addToRecall });
+          if (reg && reg.word) {
+            imported.push(reg.word);
+            if (missingZh) needsZhQueued = true;
+          }
+        });
+
+        if (!imported.length && !updated.length) {
+          if (duplicates.length) {
+            return { ok: false, error: 'No new words imported — skipped ' + duplicates.length + ' duplicate(s): ' + duplicates.join(', '), duplicates, errors };
+          }
+          return { ok: false, error: errors.length ? errors.slice(0, 3).join(' ') : 'No valid word entries found.', duplicates, errors };
+        }
+
+        saveState({ immediate: true, force: true });
+        if (needsZhQueued) setTimeout(() => retryPendingTranslations(), 1000);
+        const firstWord = imported[0] || updated[0];
+        if (firstWord) { activeLiveWord = null; dictWordId = firstWord.id; }
+        render();
+        return { ok: true, imported, updated, duplicates, errors, firstWord, salvaged: false };
+      }
+
+      // Route B: Backward-compatible legacy JSON array / object (with truncated-output salvage)
+      let arr = null;
+      try {
+        const parsed = JSON.parse(cleaned);
+        if (Array.isArray(parsed)) arr = parsed;
+        else if (parsed && typeof parsed === 'object' && typeof parsed.word === 'string' && Array.isArray(parsed.meanings)) arr = [parsed];
+        else return { ok: false, error: 'Expected a compact word list (word | pos | 中文 | definition) or a JSON array of word objects.' };
+      } catch (err) {
+        const recovered = salvagePartialJsonObjects(cleaned);
+        if (recovered.length) {
+          arr = recovered;
+          salvaged = true;
+        } else {
+          return { ok: false, error: 'Invalid JSON syntax (try the compact pipe prompt instead — it never truncates): ' + (err?.message || 'Unable to parse.') };
+        }
+      }
+
+      if (!arr.length) {
+        return { ok: false, error: 'No word entries found in paste.' };
+      }
 
       arr.forEach((item, idx) => {
         const label = 'Item #' + (idx + 1);
-        if (!item || typeof item !== 'object' || Array.isArray(item)) {
-          errors.push(label + ': must be a JSON object.');
-          return;
-        }
+        if (!item || typeof item !== 'object' || Array.isArray(item)) { errors.push(label + ': must be an object.'); return; }
         const wordStr = String(item.word || '').trim();
-        if (!wordStr) {
-          errors.push(label + ': missing required "word" field.');
-          return;
-        }
-        if (!Array.isArray(item.meanings) || !item.meanings.length) {
-          errors.push(label + ' ("' + wordStr + '"): missing required non-empty "meanings" array.');
-          return;
-        }
+        if (!wordStr) { errors.push(label + ': missing "word" field.'); return; }
+        if (!Array.isArray(item.meanings) || !item.meanings.length) { errors.push(label + ' ("' + wordStr + '"): missing "meanings" array.'); return; }
         const norm = normalizeRichDictSchema(item);
-        if (!norm.richDict.meanings.length) {
-          errors.push(label + ' ("' + wordStr + '"): "meanings" entries must include an English "en" definition.');
-          return;
-        }
+        if (!norm.richDict.meanings.length) { errors.push(label + ' ("' + wordStr + '"): meanings need English "en".'); return; }
 
         const key = wordStr.toLowerCase();
-        if (batchSeen.has(key)) {
-          duplicates.push(wordStr + ' (duplicate in paste)');
-          return;
-        }
+        if (batchSeen.has(key)) { duplicates.push(wordStr + ' (duplicate in paste)'); return; }
         batchSeen.add(key);
 
         const existing = findWordByEn(wordStr);
@@ -5540,11 +5751,8 @@
             if (item.ipa) existing.ipa = String(item.ipa).trim();
             existing.richDict = norm.richDict;
             if (norm.flatSynonyms.length) {
-              existing.customSynonyms = norm.flatSynonyms.map(s => ({
-                word: s.word,
-                zhTW: s.zhTW || norm.chineseSummary || '',
-                zhCN: s.zhTW || norm.chineseSummary || '',
-                diff: s.diff || `Synonym for "${wordStr}" — check tone and context.`
+              existing.customSynonyms = norm.flatSynonyms.map(syn => ({
+                word: syn.word, zhTW: syn.zhTW || norm.chineseSummary || '', zhCN: syn.zhTW || norm.chineseSummary || '', diff: syn.diff || `Synonym for "${wordStr}" — check tone and context.`
               }));
             }
             if (norm.flatAntonyms.length) existing.customAntonyms = norm.flatAntonyms;
@@ -5570,38 +5778,26 @@
           ex: norm.firstEx,
           exZhTW: norm.firstExZh,
           note: norm.richDict.usageNotesTW[0] || '',
-          customSynonyms: norm.flatSynonyms.map(s => ({
-            word: s.word,
-            zhTW: s.zhTW || zhVal || '（待補譯）',
-            zhCN: s.zhTW || zhVal || '（待補譯）',
-            diff: s.diff || `Synonym for "${wordStr}" — check tone and context.`
+          customSynonyms: norm.flatSynonyms.map(syn => ({
+            word: syn.word, zhTW: syn.zhTW || zhVal || '（待補譯）', zhCN: syn.zhTW || zhVal || '（待補譯）', diff: syn.diff || `Synonym for "${wordStr}" — check tone and context.`
           })),
           customAntonyms: norm.flatAntonyms,
           richDict: norm.richDict
         }, { level: 'Rich', folderId, addToRecall });
-
         if (reg && reg.word) imported.push(reg.word);
       });
 
       if (!imported.length && !updated.length) {
-        if (errors.length) {
-          return { ok: false, error: 'Validation failed: ' + errors.slice(0, 4).join(' '), errors, duplicates };
-        }
-        if (duplicates.length) {
-          return { ok: false, error: 'No new words imported — skipped ' + duplicates.length + ' duplicate(s): ' + duplicates.join(', '), duplicates, errors };
-        }
+        if (errors.length) return { ok: false, error: 'Validation failed: ' + errors.slice(0, 4).join(' '), errors, duplicates };
+        if (duplicates.length) return { ok: false, error: 'No new words imported — skipped ' + duplicates.length + ' duplicate(s): ' + duplicates.join(', '), duplicates, errors };
         return { ok: false, error: 'No valid word entries found.' };
       }
 
-      // Immediately persist to localStorage (and active Gmail profile)
       saveState({ immediate: true, force: true });
       const firstWord = imported[0] || updated[0];
-      if (firstWord) {
-        activeLiveWord = null;
-        dictWordId = firstWord.id;
-      }
+      if (firstWord) { activeLiveWord = null; dictWordId = firstWord.id; }
       render();
-      return { ok: true, imported, updated, duplicates, errors, firstWord };
+      return { ok: true, imported, updated, duplicates, errors, firstWord, salvaged };
     }
 
     function buildDynamicDictEntry(w) {
@@ -6092,7 +6288,7 @@
 
     function copyGeminiScanPrompt() {
       const showCopied = () => {
-        setGeminiJsonStatus('<strong class="tone-success-text">✓ Gemini Scan Prompt copied to clipboard!</strong> Paste it into Gemini along with your image, then paste the returned JSON array below.', 'success');
+        setGeminiJsonStatus('<strong class="tone-success-text">✓ Compact Gemini Prompt copied!</strong> Paste it into Gemini with your image, then paste the short 1-line-per-word list below.', 'success');
         showToast('Copied Gemini Scan Prompt ✓');
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -6134,12 +6330,13 @@
       const res = parseAndImportGeminiJson(raw, { folderId, dupMode, addToRecall });
       if (!res.ok) {
         setGeminiJsonStatus('<strong class="tone-error-text">Import Error:</strong> ' + esc(res.error), 'error');
-        showToast('JSON import failed — check message');
+        showToast('Import failed — check message');
         return;
       }
 
       if (ta) ta.value = '';
       const parts = [];
+      if (res.salvaged) parts.push(`<span class="tone-warning-text"><strong>Note:</strong> Legacy JSON looked truncated — recovered complete word entries before the cut-off point.</span>`);
       if (res.imported.length) parts.push(`<strong class="tone-success-text">✓ Imported ${res.imported.length} new word(s):</strong> ${esc(res.imported.map(w => w.en).join(', '))}`);
       if (res.updated.length) parts.push(`<strong>Updated ${res.updated.length} custom word(s):</strong> ${esc(res.updated.map(w => w.en).join(', '))}`);
       if (res.duplicates.length) parts.push(`<span class="tone-warning-text"><strong>Skipped ${res.duplicates.length} duplicate(s):</strong> ${esc(res.duplicates.join(', '))}</span>`);
@@ -6678,19 +6875,77 @@
     document.getElementById('statsModal').addEventListener('click', (e) => { if (e.target.id === 'statsModal') closeStatsModal(); });
 
     
+    function syncThemeColorMeta(theme) {
+      const m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute('content', theme === 'dark' ? '#141311' : '#f6f3ed');
+    }
     let savedTheme = 'dark';
     try { savedTheme = localStorage.getItem('wordwise_theme') || 'dark'; } catch {}
     document.documentElement.setAttribute('data-theme', savedTheme);
+    syncThemeColorMeta(savedTheme);
     const tBtn = document.getElementById('themeToggle');
     if (tBtn) {
       tBtn.textContent = savedTheme === 'dark' ? 'Dark' : 'Light';
       tBtn.addEventListener('click', () => {
         const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
         document.documentElement.setAttribute('data-theme', next);
+        syncThemeColorMeta(next);
         try { localStorage.setItem('wordwise_theme', next); } catch {}
         tBtn.textContent = next === 'dark' ? 'Dark' : 'Light';
       });
     }
+
+    function isImmersiveFullscreenActive() {
+      if (document.fullscreenElement || document.webkitFullscreenElement) return true;
+      try { return !!(window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches); } catch { return false; }
+    }
+    function updateFullscreenBadge() {
+      const badge = document.getElementById('fullscreenToggleValue');
+      if (!badge) return;
+      const active = isImmersiveFullscreenActive();
+      badge.textContent = active ? 'On' : 'Off';
+      if (active) {
+        badge.classList.add('tone-primary-soft');
+        badge.style.color = 'var(--primary)';
+      } else {
+        badge.classList.remove('tone-primary-soft');
+        badge.style.color = '';
+      }
+    }
+    async function toggleImmersiveFullscreen() {
+      const sm = document.getElementById('settingsMenu');
+      const sb = document.getElementById('settingsBtn');
+      if (sm) sm.classList.add('hidden');
+      if (sb) sb.setAttribute('aria-expanded', 'false');
+      try {
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          updateFullscreenBadge();
+          return;
+        }
+        const el = document.documentElement;
+        if (el.requestFullscreen) {
+          try { await el.requestFullscreen({ navigationUI: 'hide' }); }
+          catch { await el.requestFullscreen(); }
+        } else if (el.webkitRequestFullscreen) {
+          el.webkitRequestFullscreen();
+        } else {
+          showToast('Fullscreen is not supported in this browser — reinstall PWA for fullscreen mode');
+          return;
+        }
+        updateFullscreenBadge();
+        showToast('Fullscreen enabled — swipe edge to show bars');
+      } catch {
+        showToast('Could not enter fullscreen — try tapping again or reinstall the app');
+      }
+    }
+    const fsBtn = document.getElementById('fullscreenToggleBtn');
+    if (fsBtn) fsBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); toggleImmersiveFullscreen(); });
+    document.addEventListener('fullscreenchange', updateFullscreenBadge);
+    document.addEventListener('webkitfullscreenchange', updateFullscreenBadge);
+    try { window.matchMedia('(display-mode: fullscreen)').addEventListener('change', updateFullscreenBadge); } catch {}
+    updateFullscreenBadge();
     
 
     const wordModal = document.getElementById('wordModal');
@@ -6987,7 +7242,33 @@
       showToast(wordIds.length ? `Created folder "${name}" & added word` : `Created empty folder "${name}"`);
     }
 
-    if (wordModal) wordModal.addEventListener('click', (e) => { if (e.target === wordModal && !cwBusy) closeWordModal(); });
+    if (wordModal) wordModal.addEventListener('click', (e) => {
+      if (e.target === wordModal && !cwBusy) { closeWordModal(); return; }
+      if (e.target.closest('#geminiClearInputBtn')) {
+        e.preventDefault();
+        const ta = document.getElementById('geminiJsonInput');
+        if (ta) ta.value = '';
+        setGeminiJsonStatus('');
+        return;
+      }
+      if (e.target.closest('#geminiPasteClipboardBtn')) {
+        e.preventDefault();
+        const ta = document.getElementById('geminiJsonInput');
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          navigator.clipboard.readText().then(txt => {
+            if (!txt || !txt.trim()) { showToast('Clipboard is empty'); return; }
+            if (ta) ta.value = txt;
+            showToast('Pasted from clipboard ✓');
+          }).catch(() => {
+            if (ta) ta.focus();
+            showToast('Long-press the box and tap Paste');
+          });
+        } else {
+          if (ta) ta.focus();
+          showToast('Long-press the box and tap Paste');
+        }
+      }
+    });
     const cwInlineNameEl = document.getElementById('cwInlineFolderName');
     if (cwInlineNameEl) cwInlineNameEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); createCwInlineEmptyFolder(); }
