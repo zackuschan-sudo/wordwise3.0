@@ -481,25 +481,25 @@
       <div id="geminiJsonImportPanel" class="hidden space-y-3 text-sm">
         <div class="rounded-xl border tone-primary-soft p-3.5 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="text-xs font-semibold text-[var(--foreground)]">Step 1 · Scan an image with Gemini (Compact Format)</div>
+            <div class="text-xs font-semibold text-[var(--foreground)]">Step 1 · Scan an image with Gemini (Rich Dictionary Format)</div>
             <button id="copyGeminiPromptBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C12 7.5 16.5 12 22 12C16.5 12 12 16.5 12 22C12 16.5 7.5 12 2 12C7.5 12 12 7.5 12 2Z"/></svg>
               <span>Copy Gemini Scan Prompt</span>
             </button>
           </div>
-          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">Copy the compact prompt, send it with your vocab photo to Gemini, and paste the short 1-line-per-word list below — no long JSON required. (Legacy JSON arrays &amp; plain lists also work.)</p>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">Copy the prompt, send it with your vocab photo to Gemini, and paste the full readable entry below — no JSON required. (Compact pipe lines, plain lists &amp; legacy JSON also work.)</p>
         </div>
 
         <div>
           <div class="flex items-center justify-between gap-2 mb-1">
-            <label for="geminiJsonInput" class="block text-xs font-medium text-[var(--muted-foreground)]">Step 2 · Paste word list from Gemini *</label>
+            <label for="geminiJsonInput" class="block text-xs font-medium text-[var(--muted-foreground)]">Step 2 · Paste Gemini entry below *</label>
             <div class="flex items-center gap-1.5">
               <button id="geminiPasteClipboardBtn" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Paste</button>
               <button id="geminiClearInputBtn" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Clear</button>
             </div>
           </div>
           <textarea id="geminiJsonInput" rows="6" spellcheck="false"
-            placeholder="resilient | adj. | 堅韌的；有復原力的 | able to recover quickly from difficulties | Local teams stayed resilient.&#10;ubiquitous | adj. | 無處不在的 | present or found everywhere | Smartphones are ubiquitous today."
+            placeholder="Skeptical (懷疑的 / 持懷疑態度的)&#10;Part of Speech: Adjective&#10;Formality Level: Neutral to Formal&#10;Meaning:&#10; * (Adjective): Having doubts or reservations (懷疑的).&#10;...&#10;(Separate multiple words with ---)"
             class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs font-mono leading-relaxed"></textarea>
         </div>
 
@@ -5181,10 +5181,57 @@
        VIEW 5: DICTIONARY (Free lookup for ANY word, saved or not!)
     ================================================================ */
     const GEMINI_SCAN_PROMPT =
-      'Extract all English vocabulary words from this image. Return ONLY plain text, ONE word per line, using this exact pipe format (no JSON, no markdown fences, no numbering, no extra commentary):\n' +
-      'word | pos | Traditional Chinese (書面語) | short English definition | short example sentence\n' +
+      'Extract all English vocabulary words from this image (or text). For EACH word, return it in this exact readable Markdown format (NO JSON, NO code fences, NO extra commentary; separate multiple words with a line containing only ---). Use Traditional Chinese written form (書面語) only:\n\n' +
+      'Word (繁體中文釋義1 / 繁體中文釋義2)\n' +
+      'Part of Speech: Adjective\n' +
+      'Formality Level: Neutral to Formal (brief context note)\n' +
+      'Meaning:\n' +
+      ' * (Part of Speech): Clear English definition (繁體中文釋義).\n' +
+      ' * (Part of Speech — Sub-sense): Additional meaning if relevant (繁體中文釋義).\n' +
+      'Sample Sentences\n' +
+      'Usage Group Title (繁體中文):\n' +
+      ' * Natural English example sentence.\n' +
+      '   (繁體中文書面語翻譯。)\n' +
+      ' * Another natural English example sentence.\n' +
+      '   (繁體中文書面語翻譯。)\n' +
+      'Synonyms (同義詞):\n' +
+      ' * Word1 (繁體中文), Word2 (繁體中文), Word3 (繁體中文)\n' +
+      'Antonyms (反義詞):\n' +
+      ' * Word1 (繁體中文)\n' +
+      ' * Word2 (繁體中文)\n' +
+      'Related Word Forms\n' +
+      '| Word | Part of Speech | Formality | Meaning | Chinese |\n' +
+      '|---|---|---|---|---|\n' +
+      '| Word | Adjective | Neutral / Formal | Concise English meaning | 繁體中文 |\n' +
+      'Key Grammar Rules (重要文法規則)\n' +
+      '| Rule | Example |\n' +
+      '|---|---|\n' +
+      '| Pattern rule | Example sentence demonstrating the rule. |\n' +
+      'Common Collocations (常用搭配)\n' +
+      '| Collocation | Chinese | Example |\n' +
+      '|---|---|---|\n' +
+      '| Phrase | 繁體中文 | Example sentence. |\n' +
+      'Comparison: Word vs. Confusable1 vs. Confusable2\n' +
+      '| Word | Chinese | Nuance |\n' +
+      '|---|---|---|\n' +
+      '| Word | 繁體中文 | Key nuance explanation |\n' +
       'Example:\n' +
-      'resilient | adj. | 堅韌的；有復原力的 | able to recover quickly from difficulties | Local teams stayed resilient after setbacks.';
+      ' * Comparison example sentence 1.\n' +
+      ' * Comparison example sentence 2.\n' +
+      'Common Mistakes (常見錯誤)\n' +
+      '| ❌ Incorrect | ✓ Correct | Reason |\n' +
+      '|---|---|---|\n' +
+      '| Wrong sentence | Correct sentence | Short reason |\n' +
+      'Cultural & Usage Note (文化與用法提示)\n' +
+      ' * Practical usage, register, spelling (UK/US), or exam tip.\n' +
+      'Etymology (詞源)\n' +
+      '| Component | Origin | Meaning |\n' +
+      '|---|---|---|\n' +
+      '| Root | Latin / Greek | Literal meaning |\n' +
+      '> Short summary of the word origin.\n' +
+      'Practice Exercise (練習)\n' +
+      'Fill in the blanks with the correct word or preposition:\n' +
+      ' * Sentence with the correct answer followed immediately by choices like word (word / distractor).';
 
     function stripJsonCodeFences(raw) {
       let s = String(raw || '').trim();
@@ -5265,7 +5312,7 @@
 
       // 2. Pattern like "Please reply (reply / replied) to my email." -> remove answer + option hint and replace with blank
       if (effAnswer) {
-        const escAns = effAnswer.replace(/[.*+?^${}()|[\]\\]/g, '\\    function buildDynamicDictEntry(w) {');
+        const escAns = effAnswer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const ansWithParens = new RegExp('\\b' + escAns + '\\b\\s*\\([^)]+\\)', 'i');
         if (ansWithParens.test(q)) {
           const m = q.match(ansWithParens);
@@ -5615,10 +5662,412 @@
       return { items, errors };
     }
 
+    function looksLikeRichMarkdown(text) {
+      const s = String(text || '').trim();
+      if (!s || s.startsWith('[') || s.startsWith('{')) return false;
+      const markers = [
+        /^\s*(?:#{1,6}\s*)?\*{0,2}Part of Speech\s*[:：]/im,
+        /^\s*(?:#{1,6}\s*)?\*{0,2}Formality(?:\s+Level)?\s*[:：]/im,
+        /^\s*(?:#{1,6}\s*)?\*{0,2}Meaning\s*[:：]/im,
+        /^\s*(?:#{1,6}\s*)?\*{0,2}Sample Sentences/im,
+        /^\s*(?:#{1,6}\s*)?\*{0,2}Related Word Forms/im,
+        /^\s*(?:#{1,6}\s*)?\*{0,2}Key Grammar Rules/im,
+        /^\s*(?:#{1,6}\s*)?\*{0,2}Common Collocations/im,
+        /^\s*(?:#{1,6}\s*)?\*{0,2}Common Mistakes/im,
+        /^\s*(?:#{1,6}\s*)?\*{0,2}(?:Cultural\s*&\s*)?Usage Note/im,
+        /^\s*(?:#{1,6}\s*)?\*{0,2}Etymology/im,
+        /^\s*(?:#{1,6}\s*)?\*{0,2}Practice Exercise/im
+      ];
+      let hits = 0;
+      for (const re of markers) { if (re.test(s)) hits++; }
+      return hits >= 2;
+    }
+
+    function parseRichMarkdownToWords(rawText) {
+      const cleanInline = (s) => String(s || '')
+        .replace(/\*\*/g, '')
+        .replace(/__/g, '')
+        .replace(/`/g, '')
+        .trim();
+
+      const stripHeading = (line) => cleanInline(String(line || '').replace(/^\s*#{1,6}\s*/, ''));
+      const stripBullet = (line) => String(line || '').replace(/^\s*(?:[*•·\-]|\d+[.)])\s+/, '').trim();
+      const isBullet = (line) => /^\s*(?:[*•·\-]|\d+[.)])\s+/.test(String(line || ''));
+      const isTableRow = (line) => /^\s*\|.*\|\s*$/.test(String(line || ''));
+      const isTableSep = (line) => /^\s*\|?[\s:|-]+\|?\s*$/.test(String(line || '')) && /-/.test(String(line || ''));
+
+      const parseTableRows = (tableLines) => {
+        const rows = [];
+        let seenSep = false;
+        for (const tl of tableLines) {
+          if (isTableSep(tl)) { seenSep = true; continue; }
+          const cols = tl.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => cleanInline(c));
+          if (!cols.length || cols.every(c => !c)) continue;
+          rows.push(cols);
+        }
+        // Skip header row if there was a separator or header matches known names
+        if (rows.length > 1 && (seenSep || /^(?:word|rule|collocation|tense|component|❌\s*incorrect|incorrect)$/i.test(rows[0][0]))) {
+          return rows.slice(1);
+        }
+        return rows;
+      };
+
+      const splitCommaTerms = (str) => {
+        const parts = [];
+        let cur = '';
+        let depth = 0;
+        for (const ch of String(str || '')) {
+          if (ch === '(' || ch === '（') depth++;
+          else if ((ch === ')' || ch === '）') && depth > 0) depth--;
+          if ((ch === ',' || ch === '，') && depth === 0) {
+            const p = cleanInline(cur);
+            if (p) parts.push(p);
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        const tail = cleanInline(cur);
+        if (tail) parts.push(tail);
+        return parts;
+      };
+
+      const headerRe = /^(?:#{1,6}\s*)?\*{0,2}([A-Za-z][A-Za-z' -]{0,50}?)\*{0,2}\s*[（(]([^)）]+)[)）]\s*$/;
+      const hrRe = /^\s*[-*_]{3,}\s*$/;
+
+      const normalized = String(rawText || '').replace(/\r\n?/g, '\n');
+      const rawLines = normalized.split('\n');
+
+      // Split into per-word blocks on --- or on a new "Word (中文)" header followed by metadata
+      const blocks = [];
+      let current = [];
+      const flushCurrent = () => {
+        if (current.some(l => l.trim())) blocks.push(current);
+        current = [];
+      };
+      for (let i = 0; i < rawLines.length; i++) {
+        const line = rawLines[i];
+        if (hrRe.test(line)) {
+          flushCurrent();
+          continue;
+        }
+        if (current.some(l => l.trim()) && headerRe.test(line.trim())) {
+          // Check next 1-3 non-empty lines for "Part of Speech:" / "Formality" / "Meaning:"
+          let nextNonEmpty = 0;
+          let looksLikeNewWord = false;
+          for (let j = i + 1; j < rawLines.length && nextNonEmpty < 3; j++) {
+            const nl = rawLines[j].trim();
+            if (!nl) continue;
+            nextNonEmpty++;
+            if (/^(?:#{1,6}\s*)?\*{0,2}(?:Part of Speech|Formality(?:\s+Level)?|Meaning)\s*[:：]/i.test(nl)) {
+              looksLikeNewWord = true;
+              break;
+            }
+          }
+          if (looksLikeNewWord) {
+            flushCurrent();
+          }
+        }
+        current.push(line);
+      }
+      flushCurrent();
+
+      const detectSection = (line) => {
+        const h = stripHeading(line).replace(/[:：]\s*$/, '').trim();
+        if (!h) return null;
+        if (/^Meaning$/i.test(h)) return { key: 'meaning', title: h };
+        if (/^Sample Sentences$/i.test(h)) return { key: 'samples', title: h };
+        if (/^Synonyms(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'synonyms', title: h };
+        if (/^Antonyms(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'antonyms', title: h };
+        if (/^(?:Related\s+)?Word Forms(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'word_forms', title: h };
+        if (/^Different Tenses\b/i.test(h)) return { key: 'tenses', title: h };
+        if (/^(?:Key\s+)?Grammar Rules(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'grammar_rules', title: h };
+        if (/^(?:Common\s+)?Collocations(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'collocations', title: h };
+        if (/^Comparison\s*[:：]/i.test(h)) return { key: 'comparison', title: h };
+        if (/^Common Mistakes(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'mistakes', title: h };
+        if (/^(?:Cultural\s*&\s*)?Usage Notes?(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'usage_notes', title: h };
+        if (/^Etymology(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'etymology', title: h };
+        if (/^Practice Exercises?(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'practice', title: h };
+        return null;
+      };
+
+      const words = [];
+      for (const blockLines of blocks) {
+        const obj = {
+          word: '',
+          chinese_summary: '',
+          part_of_speech: '',
+          formality_level: '',
+          meanings: [],
+          sample_sentences: [],
+          synonyms: {},
+          antonyms: [],
+          word_forms: [],
+          tenses: [],
+          grammar_rules: [],
+          collocations: [],
+          comparison: { title: '', items: [], examples: [] },
+          common_mistakes: [],
+          usage_notes: [],
+          etymology: { roots: [], note: '', cognates: [] },
+          practice_exercises: []
+        };
+
+        let section = null;
+        let sampleGroup = '';
+        let inComparisonExamples = false;
+        let tableBuf = [];
+        const flushTable = (secKey) => {
+          if (!tableBuf.length) return;
+          const rows = parseTableRows(tableBuf);
+          tableBuf = [];
+          if (!rows.length) return;
+          if (secKey === 'word_forms') {
+            rows.forEach(cols => {
+              if (!cols[0]) return;
+              obj.word_forms.push({ word: cols[0], pos: cols[1] || '', formality: cols[2] || '', meaning: cols[3] || '', zh: cols[4] || '' });
+            });
+          } else if (secKey === 'tenses') {
+            rows.forEach(cols => {
+              if (!cols[0] && !cols[1]) return;
+              obj.tenses.push({ tense: cols[0] || '', form: cols[1] || '', example: cols[2] || '' });
+            });
+          } else if (secKey === 'grammar_rules') {
+            rows.forEach(cols => {
+              if (!cols[0] && !cols[1]) return;
+              obj.grammar_rules.push({ rule: cols[0] || '', example: cols[1] || '' });
+            });
+          } else if (secKey === 'collocations') {
+            rows.forEach(cols => {
+              if (!cols[0]) return;
+              obj.collocations.push({ phrase: cols[0], zh: cols[1] || '', example: cols[2] || '' });
+            });
+          } else if (secKey === 'comparison') {
+            rows.forEach(cols => {
+              if (!cols[0]) return;
+              obj.comparison.items.push({ word: cols[0], zh: cols[1] || '', nuance: cols[2] || '' });
+            });
+          } else if (secKey === 'mistakes') {
+            rows.forEach(cols => {
+              if (!cols[0] && !cols[1]) return;
+              obj.common_mistakes.push({ incorrect: cols[0] || '', correct: cols[1] || '', reason: cols[2] || '' });
+            });
+          } else if (secKey === 'etymology') {
+            rows.forEach(cols => {
+              if (!cols[0]) return;
+              obj.etymology.roots.push({ part: cols[0], origin: cols[1] || '', meaning: cols[2] || '' });
+            });
+          }
+        };
+
+        const flatSynList = [];
+        const etyNotes = [];
+
+        for (let i = 0; i < blockLines.length; i++) {
+          const rawLine = blockLines[i];
+          const trimmed = rawLine.trim();
+          if (!trimmed) continue;
+
+          // Flush pending table if we left table rows
+          if (tableBuf.length && !isTableRow(trimmed)) {
+            flushTable(section);
+          }
+
+          // Top header line: "Word (中文 / ...)"
+          if (!obj.word && headerRe.test(trimmed)) {
+            const hm = trimmed.match(headerRe);
+            obj.word = hm[1].trim();
+            obj.chinese_summary = hm[2].trim();
+            continue;
+          }
+
+          // Inline metadata lines before/outside sections
+          const posM = stripHeading(trimmed).match(/^Part of Speech\s*[:：]\s*(.+)$/i);
+          if (posM && (!section || !obj.part_of_speech)) {
+            obj.part_of_speech = posM[1].trim();
+            continue;
+          }
+          const formM = stripHeading(trimmed).match(/^Formality(?:\s+Level)?\s*[:：]\s*(.+)$/i);
+          if (formM && (!section || !obj.formality_level)) {
+            obj.formality_level = formM[1].trim();
+            continue;
+          }
+
+          // Section headers
+          const sec = detectSection(trimmed);
+          if (sec) {
+            flushTable(section);
+            section = sec.key;
+            inComparisonExamples = false;
+            if (sec.key === 'comparison') {
+              obj.comparison.title = sec.title.replace(/^Comparison\s*[:：]\s*/i, '').trim();
+            }
+            continue;
+          }
+
+          // Fallback word capture if block has no header with Chinese parens
+          if (!obj.word && !section && !isBullet(trimmed) && /^[A-Za-z][A-Za-z' -]{0,45}$/.test(stripHeading(trimmed))) {
+            obj.word = stripHeading(trimmed);
+            continue;
+          }
+
+          if (isTableRow(trimmed)) {
+            tableBuf.push(trimmed);
+            continue;
+          }
+
+          if (section === 'meaning') {
+            const body = cleanInline(isBullet(trimmed) ? stripBullet(trimmed) : trimmed);
+            if (!body) continue;
+            // Match "(Adjective): Definition (中文)." or "(Adjective — Philosophy): Definition (中文)."
+            let pos = obj.part_of_speech || 'General';
+            let en = body;
+            let zh = '';
+            const mp = body.match(/^\(([^)]+)\)\s*[:：]\s*(.+)$/);
+            if (mp) { pos = mp[1].trim(); en = mp[2].trim(); }
+            const zm = en.match(/^(.+?)\s*[（(]([^()（）]*[\u4e00-\u9fff][^()（）]*)[)）]\s*[.。]?$/);
+            if (zm) { en = zm[1].trim(); zh = zm[2].trim(); }
+            obj.meanings.push({ pos, en, zh });
+            continue;
+          }
+
+          if (section === 'samples') {
+            if (!isBullet(trimmed)) {
+              const clean = cleanInline(trimmed);
+              // Standalone Chinese translation line belonging to the previous sentence
+              if (/^[（(].*[\u4e00-\u9fff].*[)）]$/.test(clean) && obj.sample_sentences.length) {
+                obj.sample_sentences[obj.sample_sentences.length - 1].zh = clean.replace(/^[（(]|[)）]$/g, '').trim();
+                continue;
+              }
+              // Sub-group header like "Expressing Doubt or Disbelief (懷疑的 / 持懷疑態度的):"
+              sampleGroup = clean.replace(/[:：]\s*$/, '').trim();
+              continue;
+            }
+            const en = cleanInline(stripBullet(trimmed));
+            if (!en) continue;
+            let zh = '';
+            // Look ahead to next non-empty line for parenthesized Chinese translation
+            let k = i + 1;
+            while (k < blockLines.length && !blockLines[k].trim()) k++;
+            if (k < blockLines.length) {
+              const nextClean = cleanInline(blockLines[k].trim());
+              if (/^[（(].*[\u4e00-\u9fff].*[)）]$/.test(nextClean)) {
+                zh = nextClean.replace(/^[（(]|[)）]$/g, '').trim();
+                i = k;
+              }
+            }
+            obj.sample_sentences.push({ group: sampleGroup, en, zh });
+            continue;
+          }
+
+          if (section === 'synonyms') {
+            const body = cleanInline(isBullet(trimmed) ? stripBullet(trimmed) : trimmed);
+            if (!body) continue;
+            const grpM = body.match(/^For\s+([A-Za-z ]+)\s*[:：]\s*(.+)$/i);
+            if (grpM) {
+              const gk = grpM[1].trim();
+              obj.synonyms[gk] = (obj.synonyms[gk] || []).concat(splitCommaTerms(grpM[2]));
+            } else {
+              flatSynList.push(...splitCommaTerms(body));
+            }
+            continue;
+          }
+
+          if (section === 'antonyms') {
+            const body = cleanInline(isBullet(trimmed) ? stripBullet(trimmed) : trimmed);
+            if (!body) continue;
+            obj.antonyms.push(...splitCommaTerms(body));
+            continue;
+          }
+
+          if (section === 'comparison') {
+            if (/^Examples?\s*[:：]?$/i.test(cleanInline(trimmed))) {
+              inComparisonExamples = true;
+              continue;
+            }
+            if (inComparisonExamples || isBullet(trimmed)) {
+              const ex = cleanInline(stripBullet(trimmed));
+              if (ex) obj.comparison.examples.push(ex);
+            }
+            continue;
+          }
+
+          if (section === 'usage_notes') {
+            const note = cleanInline(isBullet(trimmed) ? stripBullet(trimmed) : trimmed);
+            if (note) obj.usage_notes.push(note);
+            continue;
+          }
+
+          if (section === 'etymology') {
+            if (/^>\s*/.test(trimmed)) {
+              const q = cleanInline(trimmed.replace(/^>\s*/, ''));
+              if (q) etyNotes.push(q);
+            } else if (isBullet(trimmed)) {
+              const b = cleanInline(stripBullet(trimmed));
+              if (b) etyNotes.push(b);
+            }
+            continue;
+          }
+
+          if (section === 'practice') {
+            if (!isBullet(trimmed) && /^fill in the blanks/i.test(cleanInline(trimmed))) continue;
+            const rawItem = cleanInline(isBullet(trimmed) ? stripBullet(trimmed) : trimmed);
+            if (!rawItem) continue;
+            // Match "word (opt1 / opt2)" where word matches one of the options
+            const choiceRe = /\b([A-Za-z][A-Za-z'-]*)\s*\(([^()\/]+(?:\s*\/\s*[^()\/]+)+)\)/g;
+            let matched = null;
+            let m;
+            while ((m = choiceRe.exec(rawItem)) !== null) {
+              const cand = m[1].trim();
+              const opts = m[2].split('/').map(o => o.trim()).filter(Boolean);
+              if (opts.length >= 2 && opts.some(o => o.toLowerCase() === cand.toLowerCase())) {
+                matched = { index: m.index, len: m[0].length, answer: cand, options: opts };
+                break;
+              }
+            }
+            if (matched) {
+              obj.practice_exercises.push({
+                before: rawItem.slice(0, matched.index),
+                after: rawItem.slice(matched.index + matched.len),
+                options: matched.options,
+                answer: matched.answer,
+                explain: ''
+              });
+            } else if (/_{2,}/.test(rawItem)) {
+              obj.practice_exercises.push({
+                question: rawItem,
+                options: [obj.word].filter(Boolean),
+                answer: obj.word
+              });
+            }
+            continue;
+          }
+        }
+
+        // Flush any trailing table at end of block
+        flushTable(section);
+
+        if (flatSynList.length && !Object.keys(obj.synonyms).length) {
+          obj.synonyms = flatSynList;
+        } else if (flatSynList.length) {
+          obj.synonyms['general'] = (obj.synonyms['general'] || []).concat(flatSynList);
+        }
+        if (etyNotes.length) {
+          obj.etymology.note = etyNotes.join(' ');
+        }
+
+        if (obj.word) {
+          words.push(obj);
+        }
+      }
+
+      return words;
+    }
+
     function parseAndImportGeminiJson(rawText, opts = {}) {
       const cleaned = stripJsonCodeFences(rawText);
       if (!cleaned) {
-        return { ok: false, error: 'Please paste a word list from Gemini first (format: word | pos | 中文 | definition | example).' };
+        return { ok: false, error: 'Please paste a Gemini entry (rich Markdown format, compact pipe list, or JSON) first.' };
       }
 
       const dupMode = opts.dupMode || 'skip';
@@ -5634,9 +6083,10 @@
       let salvaged = false;
 
       const looksLikeJson = cleaned.startsWith('[') || cleaned.startsWith('{');
+      const isRichMd = !looksLikeJson && looksLikeRichMarkdown(cleaned);
 
-      // Route A: Compact pipe / plain-text format (primary — short, fast, no prolonged JSON)
-      if (!looksLikeJson) {
+      // Route A: Compact pipe / plain-text format (when NOT rich Markdown and NOT JSON)
+      if (!looksLikeJson && !isRichMd) {
         const res = parseCompactGeminiLines(cleaned);
         errors.push(...res.errors);
         if (!res.items.length) {
@@ -5707,20 +6157,27 @@
         return { ok: true, imported, updated, duplicates, errors, firstWord, salvaged: false };
       }
 
-      // Route B: Backward-compatible legacy JSON array / object (with truncated-output salvage)
+      // Route B: Rich readable Markdown format OR backward-compatible legacy JSON array / object
       let arr = null;
-      try {
-        const parsed = JSON.parse(cleaned);
-        if (Array.isArray(parsed)) arr = parsed;
-        else if (parsed && typeof parsed === 'object' && typeof parsed.word === 'string' && Array.isArray(parsed.meanings)) arr = [parsed];
-        else return { ok: false, error: 'Expected a compact word list (word | pos | 中文 | definition) or a JSON array of word objects.' };
-      } catch (err) {
-        const recovered = salvagePartialJsonObjects(cleaned);
-        if (recovered.length) {
-          arr = recovered;
-          salvaged = true;
-        } else {
-          return { ok: false, error: 'Invalid JSON syntax (try the compact pipe prompt instead — it never truncates): ' + (err?.message || 'Unable to parse.') };
+      if (isRichMd) {
+        arr = parseRichMarkdownToWords(cleaned);
+        if (!arr.length) {
+          return { ok: false, error: 'Could not find a word entry in the pasted Markdown. Start with a line like "Skeptical (懷疑的 / 持懷疑態度的)" followed by "Part of Speech: ...".' };
+        }
+      } else {
+        try {
+          const parsed = JSON.parse(cleaned);
+          if (Array.isArray(parsed)) arr = parsed;
+          else if (parsed && typeof parsed === 'object' && typeof parsed.word === 'string' && Array.isArray(parsed.meanings)) arr = [parsed];
+          else return { ok: false, error: 'Expected a rich Markdown entry, a compact word list (word | pos | 中文 | definition), or a JSON array of word objects.' };
+        } catch (err) {
+          const recovered = salvagePartialJsonObjects(cleaned);
+          if (recovered.length) {
+            arr = recovered;
+            salvaged = true;
+          } else {
+            return { ok: false, error: 'Invalid JSON syntax (use the Gemini Rich Dictionary prompt instead — no JSON needed): ' + (err?.message || 'Unable to parse.') };
+          }
         }
       }
 
@@ -6288,7 +6745,7 @@
 
     function copyGeminiScanPrompt() {
       const showCopied = () => {
-        setGeminiJsonStatus('<strong class="tone-success-text">✓ Compact Gemini Prompt copied!</strong> Paste it into Gemini with your image, then paste the short 1-line-per-word list below.', 'success');
+        setGeminiJsonStatus('<strong class="tone-success-text">✓ Gemini Rich Dictionary Prompt copied!</strong> Paste it into Gemini with your image, then paste the formatted entry below.', 'success');
         showToast('Copied Gemini Scan Prompt ✓');
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
