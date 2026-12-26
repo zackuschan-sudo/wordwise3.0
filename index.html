@@ -5227,7 +5227,7 @@
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                     ${folderBtnHtml(w.id)}
-                    <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Dict</button>
+                    <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Dictionary →</button>
                     <button type="button" data-quiz-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Quiz</button>
                     <button type="button" data-rm-from-folder="${esc(w.id)}" class="px-2 py-1 rounded-lg border border-[var(--border)] text-xs text-[var(--muted-foreground)] hover:text-[var(--error)]" title="Remove">✕</button>
                   </div>
@@ -6607,7 +6607,7 @@
               </div>
               <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                 ${folderBtnHtml(w.id)}
-                <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Dict</button>
+                <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Dictionary →</button>
                 <button type="button" data-quiz-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Quiz</button>
                 ${w.deck === 'custom' ? `<button type="button" data-delete-custom="${esc(w.id)}" class="px-2 py-1 rounded-lg border border-[var(--border)] text-xs text-[var(--muted-foreground)] hover:text-[var(--error)]">✕</button>` : ''}
               </div>
