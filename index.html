@@ -3434,7 +3434,7 @@
       }
       quiz.recentIds = [...quiz.recentIds.slice(-10), word.id];
       const distractors = [], used = new Set([word.id]);
-      const add = (w) => { if (w && !used.has(w.id) && distractors.length < 3) { used.add(w.id); distractors.push(w); } };
+      const add = (w) => { if (w && !used.has(w.id) && distractors.length < 3 && !isSpellingMatch(w.en, word.en)) { used.add(w.id); distractors.push(w); } };
       if (Array.isArray(word.confusables)) shuffle(word.confusables).forEach(cid => add(getWordById(cid)));
       shuffle(all.filter(w => w.pos === word.pos)).forEach(add);
       shuffle(all.filter(w => w.deck === word.deck)).forEach(add);
@@ -3447,7 +3447,9 @@
       if (!quiz.word || quiz.solved || quiz.choicesHidden || quiz.wrongSelected.includes(optionId)) return;
       const meta = ensureMeta(quiz.word.id);
       recordStudyActivityToday();
-      if (optionId === quiz.word.id) {
+      const chosenOpt = quiz.options.find(o => o.id === optionId);
+      const isRightOpt = optionId === quiz.word.id || (chosenOpt && isSpellingMatch(chosenOpt.en, quiz.word.en));
+      if (isRightOpt) {
         quiz.solved = true;
         state.stats.answered += 1;
         state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
@@ -3523,6 +3525,72 @@
        ACTIVE RECALL + SYNONYM CHECK + FOLDER SCOPING + HISTORY LOG
     ================================================================ */
     const normalizeGuess = (s) => String(s || '').toLowerCase().trim().replace(/^(to|a|an|the)\s+/, '').replace(/[.,!?;:"'’“”]/g, '').replace(/\s+/g, ' ');
+    const US_UK_SPELLING_MAP = {
+      sceptical: 'skeptical', sceptically: 'skeptically', scepticism: 'skepticism', sceptic: 'skeptic',
+      grey: 'gray', cheque: 'check', tyre: 'tire', plough: 'plow', kerb: 'curb', gaol: 'jail',
+      pyjamas: 'pajamas', jewellery: 'jewelry', aluminium: 'aluminum', aeroplane: 'airplane',
+      programme: 'program', draught: 'draft', judgement: 'judgment', acknowledgement: 'acknowledgment',
+      ageing: 'aging', likeable: 'likable', liveable: 'livable', moustache: 'mustache', cosy: 'cozy',
+      enquiry: 'inquiry', enquire: 'inquire', practise: 'practice', licence: 'license',
+      offence: 'offense', defence: 'defense', pretence: 'pretense',
+      fulfil: 'fulfill', fulfilment: 'fulfillment', enrol: 'enroll', enrolment: 'enrollment',
+      skilful: 'skillful', wilful: 'willful', instal: 'install', instalment: 'installment',
+      manoeuvre: 'maneuver', omelette: 'omelet', paediatric: 'pediatric',
+      anaemia: 'anemia', anaesthetic: 'anesthetic', archaeology: 'archeology',
+      diarrhoea: 'diarrhea', encyclopaedia: 'encyclopedia', haemorrhage: 'hemorrhage',
+      leukaemia: 'leukemia', oestrogen: 'estrogen', oesophagus: 'esophagus',
+      orthopaedic: 'orthopedic', foetus: 'fetus',
+      dialogue: 'dialog', catalogue: 'catalog', monologue: 'monolog', analogue: 'analog',
+      epilogue: 'epilog', prologue: 'prolog',
+      travelled: 'traveled', travelling: 'traveling', traveller: 'traveler',
+      cancelled: 'canceled', cancelling: 'canceling', cancellation: 'cancelation',
+      labelled: 'labeled', labelling: 'labeling', modelled: 'modeled', modelling: 'modeling',
+      counselled: 'counseled', counselling: 'counseling', counsellor: 'counselor',
+      quarrelled: 'quarreled', quarrelling: 'quarreling', fuelled: 'fueled', fuelling: 'fueling',
+      signalled: 'signaled', signalling: 'signaling', levelled: 'leveled', levelling: 'leveling',
+      marvelled: 'marveled', marvelling: 'marveling', marvellous: 'marvelous',
+      worshipped: 'worshiped', worshipping: 'worshiping',
+      benefitted: 'benefited', benefitting: 'benefiting',
+      focussed: 'focused', focussing: 'focusing',
+      learnt: 'learned', burnt: 'burned', dreamt: 'dreamed', leapt: 'leaped',
+      spelt: 'spelled', spilt: 'spilled', spoilt: 'spoiled', smelt: 'smelled',
+      whilst: 'while', amongst: 'among', amidst: 'amid',
+      towards: 'toward', forwards: 'forward', backwards: 'backward',
+      afterwards: 'afterward', upwards: 'upward', downwards: 'downward',
+      centre: 'center', centres: 'centers', theatre: 'theater', theatres: 'theaters',
+      fibre: 'fiber', fibres: 'fibers', litre: 'liter', litres: 'liters',
+      metre: 'meter', metres: 'meters', sombre: 'somber', meagre: 'meager',
+      calibre: 'caliber', lustre: 'luster', spectre: 'specter', mitre: 'miter',
+      sabre: 'saber', ochre: 'ocher', goitre: 'goiter'
+    };
+    const FIXED_ISE_WORDS = new Set([
+      'advise','arise','chastise','circumcise','comprise','compromise','demise','despise',
+      'devise','disguise','excise','exercise','franchise','improvise','incise','merchandise',
+      'premise','promise','revise','rise','supervise','surprise','televise','treatise','wise','noise','poise'
+    ]);
+    const US_UK_OUR_ROOTS = /^(col|fav|hon|hum|lab|neighb|behavi|flav|rum|sav|vig|endeav|harb|od|parl|splend|val|arm|clam|ferv|glam|ranc|rig|succ|tum)our(s|ed|ing|able|ful|less|ite|ites|hood|ist|ists)?$/;
+    function normalizeUsUkWord(tok) {
+      if (!tok) return tok;
+      if (US_UK_SPELLING_MAP[tok]) return US_UK_SPELLING_MAP[tok];
+      // -our -> -or on known stems (colour/color, favourite/favorite, behaviour/behavior...)
+      const ourM = tok.match(US_UK_OUR_ROOTS);
+      if (ourM) return ourM[1] + 'or' + (ourM[2] || '');
+      // -yse/-ysed/-yses/-ysing -> -yze... (analyse/analyze, paralyse/paralyze...)
+      if (tok.length >= 6 && /ys(e|ed|es|ing)$/.test(tok)) return tok.replace(/ys(e|ed|es|ing)$/, 'yz$1');
+      // -ise/-ised/-ises/-ising/-isation/-iser -> -ize... (scrutinise/scrutinize, prioritise/prioritize...)
+      if (tok.length >= 6 && !FIXED_ISE_WORDS.has(tok)) {
+        if (/is(e|ed|es|ing|ation|ations|er|ers)$/.test(tok)) {
+          return tok.replace(/is(e|ed|es|ing|ation|ations|er|ers)$/, 'iz$1');
+        }
+      }
+      return tok;
+    }
+    const normalizeUsUkSpelling = (s) => normalizeGuess(s).split(/\s+/).map(normalizeUsUkWord).join(' ');
+    const isSpellingMatch = (a, b) => {
+      const na = normalizeGuess(a), nb = normalizeGuess(b);
+      if (!na || !nb) return false;
+      return na === nb || normalizeUsUkSpelling(na) === normalizeUsUkSpelling(nb);
+    };
     function levenshtein(a, b) {
       const dp = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
       for (let i = 0; i <= a.length; i++) dp[i][0] = i;
@@ -3538,18 +3606,21 @@
       const w = getWordById(recall.currentId); if (!w) return;
       recordStudyActivityToday();
       const target = normalizeGuess(w.en), guess = normalizeGuess(inputVal);
-      recall.typed = inputVal; recall.revealed = true; recall.matchedSyn = null;
+      const targetCanon = normalizeUsUkSpelling(target), guessCanon = normalizeUsUkSpelling(guess);
+      recall.typed = inputVal; recall.revealed = true; recall.matchedSyn = null; recall.altSpelling = false;
       if (!guess) recall.checkResult = 'miss';
-      else if (guess === target) recall.checkResult = 'exact';
-      else {
+      else if (guess === target || guessCanon === targetCanon) {
+        recall.checkResult = 'exact';
+        recall.altSpelling = (guess !== target);
+      } else {
         const syns = getSynonymsForWord(w);
-        let foundSyn = syns.find(s => normalizeGuess(s.word) === guess);
-        if (!foundSyn) foundSyn = syns.find(s => { const sn = normalizeGuess(s.word); return sn.length >= 5 && levenshtein(guess, sn) <= 1; });
+        let foundSyn = syns.find(s => isSpellingMatch(s.word, guess));
+        if (!foundSyn) foundSyn = syns.find(s => { const sn = normalizeUsUkSpelling(s.word); return sn.length >= 5 && levenshtein(guessCanon, sn) <= 1; });
         if (foundSyn) { recall.checkResult = 'synonym'; recall.matchedSyn = foundSyn; state.stats.synonymHits = (state.stats.synonymHits || 0) + 1; }
-        else if (levenshtein(guess, target) <= Math.max(1, Math.floor(target.length * 0.28))) recall.checkResult = 'close';
+        else if (levenshtein(guessCanon, targetCanon) <= Math.max(1, Math.floor(targetCanon.length * 0.28))) recall.checkResult = 'close';
         else recall.checkResult = 'miss';
       }
-      recall.pendingAttempt = { ts: Date.now(), mode: 'type', result: recall.checkResult, typed: inputVal.trim(), synWord: recall.matchedSyn ? recall.matchedSyn.word : null };
+      recall.pendingAttempt = { ts: Date.now(), mode: 'type', result: recall.checkResult, typed: inputVal.trim(), synWord: recall.matchedSyn ? recall.matchedSyn.word : null, altSpelling: recall.altSpelling };
       saveState(); render();
     }
 
@@ -4889,7 +4960,7 @@
       if (recall.revealed) {
         let fb = '';
         if (state.recallStyle === 'type' && recall.checkResult) {
-          if (recall.checkResult === 'exact') fb = `<div class="rounded-xl border tone-success px-3.5 py-2.5 text-sm font-semibold tone-success-text">✓ Exact match: “${esc(w.en)}”</div>`;
+          if (recall.checkResult === 'exact') fb = `<div class="rounded-xl border tone-success px-3.5 py-2.5 text-sm font-semibold tone-success-text">${recall.altSpelling ? `✓ Exact match (US/UK spelling accepted): “${esc(recall.typed.trim())}” = “${esc(w.en)}”` : `✓ Exact match: “${esc(w.en)}”`}</div>`;
           else if (recall.checkResult === 'synonym' && recall.matchedSyn) {
             const ms = recall.matchedSyn;
             fb = `<div class="rounded-xl border tone-synonym px-4 py-3 space-y-1.5 anim-pop">
