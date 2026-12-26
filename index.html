@@ -479,7 +479,7 @@
       <div id="geminiJsonImportPanel" class="hidden space-y-3 text-sm">
         <div class="rounded-xl border tone-primary-soft p-3.5 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="text-xs font-semibold text-[var(--foreground)]">Step 1 · Scan an image with Gemini (Rich Dictionary Format)</div>
+            <div class="text-xs font-semibold text-[var(--foreground)]">Step 1 · Scan 1 or many words with Gemini (Rich Dictionary)</div>
             <div class="flex flex-wrap items-center gap-1.5">
               <button id="copyGeminiPromptBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C12 7.5 16.5 12 22 12C16.5 12 12 16.5 12 22C12 16.5 7.5 12 2 12C7.5 12 12 7.5 12 2Z"/></svg>
@@ -492,32 +492,42 @@
               </a>
             </div>
           </div>
-          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">Copy the prompt, send it with your vocab photo to Gemini, and paste the full readable entry below — no JSON required. (Compact pipe lines, plain lists &amp; legacy JSON also work.)</p>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">Copy the prompt, send it with your vocab photo or word list to Gemini, and paste 1 or many full entries below (separated by <code class="font-mono">=== NEXT WORD ===</code>). Use <strong>+ Append</strong> if Gemini splits long replies across messages. (Compact pipe lines, plain lists &amp; legacy JSON also work.)</p>
         </div>
 
-        <div>
-          <div class="flex items-center justify-between gap-2 mb-1">
-            <label for="geminiJsonInput" class="block text-xs font-medium text-[var(--muted-foreground)]">Step 2 · Paste Gemini entry below *</label>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="geminiJsonInput" class="block text-xs font-medium text-[var(--muted-foreground)]">Step 2 · Paste 1 or many Gemini entries *</label>
             <div class="flex items-center gap-1.5">
               <button id="geminiPasteClipboardBtn" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Paste</button>
+              <button id="geminiAppendClipboardBtn" type="button" title="Append clipboard as additional word(s)" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">+ Append</button>
               <button id="geminiClearInputBtn" type="button" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Clear</button>
             </div>
           </div>
           <textarea id="geminiJsonInput" rows="6" spellcheck="false"
-            placeholder="Skeptical (懷疑的 / 持懷疑態度的)&#10;Part of Speech: Adjective&#10;Formality Level: Neutral to Formal&#10;Meaning:&#10; * (Adjective): Having doubts or reservations (懷疑的).&#10;...&#10;(Separate multiple words with ---)"
+            placeholder="Word1 (繁體中文釋義)&#10;Part of Speech: Adjective&#10;Meaning:&#10; * (Adjective): English definition (中文).&#10;...&#10;=== NEXT WORD ===&#10;Word2 (繁體中文釋義)&#10;Part of Speech: Verb&#10;..."
             class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs font-mono leading-relaxed"></textarea>
+          <div id="geminiBatchPreview" class="hidden rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-xs space-y-1.5"></div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div>
-            <label for="geminiJsonFolderSelect" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Save into folder (optional)</label>
+          <div class="space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <label for="geminiJsonFolderSelect" class="block text-xs font-medium text-[var(--muted-foreground)]">Save into folder (optional)</label>
+              <button id="geminiInlineFolderToggle" type="button" class="text-xs font-medium underline" style="color: var(--primary);">+ New folder</button>
+            </div>
             <select id="geminiJsonFolderSelect" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs sm:text-sm"></select>
+            <div id="geminiInlineFolderRow" class="hidden flex items-center gap-1.5 pt-1">
+              <input id="geminiInlineFolderName" type="text" placeholder="New folder name..." class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs" />
+              <button id="geminiInlineFolderCreateBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0" style="background: var(--primary); color: var(--primary-foreground);">Create</button>
+            </div>
+            <div id="geminiInlineFolderHint" class="hidden text-xs tone-success-text font-medium"></div>
           </div>
-          <div>
-            <label for="geminiJsonDupMode" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Duplicate words</label>
+          <div class="space-y-1">
+            <label for="geminiJsonDupMode" class="block text-xs font-medium text-[var(--muted-foreground)]">Duplicate words</label>
             <select id="geminiJsonDupMode" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs sm:text-sm">
               <option value="skip">Skip &amp; flag duplicates</option>
-              <option value="update">Update existing custom words</option>
+              <option value="update">Update existing words (attach rich guide)</option>
             </select>
           </div>
         </div>
@@ -3049,6 +3059,7 @@
     let bankFilter = 'all';
     let bankSearch = '';
     let dictWordId = 'reply';
+    let lastImportedBatchIds = [];
     let dictSearch = '';
     let dictPracticeState = {};
     let liveDictCache = {}; // word -> { loading, error, offlinePreview, word, ipa, audio, meanings }
@@ -3163,7 +3174,17 @@
        HELPERS
     ================================================================ */
     const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-    const getAllWords = () => [...BASE_VOCAB, ...state.customWords];
+    const getAllWords = () => {
+      const customMap = new Map();
+      (state.customWords || []).forEach(w => { if (w && w.id) customMap.set(w.id, w); });
+      const baseIds = new Set();
+      const base = BASE_VOCAB.map(bw => {
+        baseIds.add(bw.id);
+        return customMap.has(bw.id) ? { ...bw, ...customMap.get(bw.id) } : bw;
+      });
+      const extras = (state.customWords || []).filter(w => w && w.id && !baseIds.has(w.id));
+      return [...base, ...extras];
+    };
     const getWordById = (id) => getAllWords().find(w => w.id === id) || null;
     const findWordByEn = (en) => { const t = String(en || '').toLowerCase().trim(); return getAllWords().find(w => w.en.toLowerCase() === t) || null; };
     const zh = (w) => w.zhTW || w.zhCN || '';
@@ -3639,7 +3660,13 @@
         }
         if (state.recallRandomize) queue = shuffle(queue);
       }
-      recall = { queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0, checkResult: null, matchedSyn: null, reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: folderId, pendingAttempt: null };
+      recall = { queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0, checkResult: null, matchedSyn: null, reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: folderId, customBatchIds: null, customBatchLabel: '', pendingAttempt: null };
+    }
+
+    function initRecallSessionForIds(ids, label = 'Imported batch') {
+      const validIds = [...new Set((Array.isArray(ids) ? ids : []).filter(id => id && getWordById(id)))];
+      const queue = state.recallRandomize ? shuffle(validIds) : [...validIds];
+      recall = { queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0, checkResult: null, matchedSyn: null, reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: null, customBatchIds: [...validIds], customBatchLabel: label, pendingAttempt: null };
     }
 
     function shuffleActiveRecallQueue() {
@@ -4636,11 +4663,12 @@
       if (!quiz.word || !getWordById(quiz.word.id)) buildQuestion();
       const w = quiz.word, dir = quiz.direction;
       const dirLabel = dir === 'en-zh' ? 'English → Chinese' : (dir === 'zh-en' ? 'Chinese → English' : 'English → Definition');
-      const hasCustom = state.customWords.length > 0;
+      const customOnlyCount = (state.customWords || []).filter(cw => cw && !cw.builtInOverride).length;
+      const hasCustom = customOnlyCount > 0;
       const decks = [
         { id: 'all', label: 'All Decks' }, { id: 'academic', label: 'Academic' },
         { id: 'business', label: 'Business' }, { id: 'nuance', label: 'Nuance & Idioms' },
-        ...(hasCustom ? [{ id: 'custom', label: `Custom (${state.customWords.length})` }] : [])
+        ...(hasCustom ? [{ id: 'custom', label: `Custom (${customOnlyCount})` }] : [])
       ];
       const modes = [
         { id: 'mixed', label: 'Mixed' }, { id: 'en-zh', label: 'EN → 中文' },
@@ -4871,10 +4899,14 @@
       if (!recall.currentId && !recall.sessionDone) initRecallSession(recall.folderFilterId);
       const dueCount = getDueIds().length;
       const w = recall.currentId ? getWordById(recall.currentId) : null;
-      const folderChip = recall.folderFilterId ? `
+      const activeBatchLabel = recall.folderFilterId
+        ? getFolderName(recall.folderFilterId)
+        : (recall.customBatchIds?.length ? (recall.customBatchLabel || 'Imported batch') : '');
+      const isBatchMode = !!activeBatchLabel;
+      const folderChip = isBatchMode ? `
         <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl border tone-primary-soft text-xs">
-          <span>Practicing folder: <strong>${esc(getFolderName(recall.folderFilterId))}</strong> (${recall.queue.length} remaining)</span>
-          <button id="exitFolderRecallBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium">Exit folder mode</button>
+          <span>${recall.folderFilterId ? 'Practicing folder' : 'Practicing batch'}: <strong>${esc(activeBatchLabel)}</strong> (${recall.queue.length} remaining)</span>
+          <button id="exitFolderRecallBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium">${recall.folderFilterId ? 'Exit folder mode' : 'Exit batch mode'}</button>
         </div>` : '';
 
       const totalInSession = recall.reviewedCount + recall.queue.length;
@@ -4910,7 +4942,7 @@
             <div class="w-11 h-11 rounded-full mx-auto flex items-center justify-center tone-success border">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>
             </div>
-            <h2 class="text-lg font-semibold">${recall.folderFilterId ? `Finished recalling "${esc(getFolderName(recall.folderFilterId))}"` : 'Recall session complete'}</h2>
+            <h2 class="text-lg font-semibold">${isBatchMode ? `Finished recalling "${esc(activeBatchLabel)}"` : 'Recall session complete'}</h2>
             <p class="text-sm text-[var(--muted-foreground)] max-w-md mx-auto">Reviewed ${recall.reviewedCount} card${recall.reviewedCount === 1 ? '' : 's'}. Every attempt is logged inside Saved Words.</p>
             <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
               <button id="startNewRecallBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Practice again</button>
@@ -5257,7 +5289,15 @@
        VIEW 5: DICTIONARY (Free lookup for ANY word, saved or not!)
     ================================================================ */
     const GEMINI_SCAN_PROMPT =
-      'Extract all English vocabulary words from this image (or text). For EACH word, return it in this exact readable Markdown format (NO JSON, NO code fences, NO extra commentary; separate multiple words with a line containing only ---). Use Traditional Chinese written form (書面語) only:\n\n' +
+      'Extract ALL English vocabulary words and phrases from this image (or list). Output EVERY word in full — do NOT skip words, summarize, or write "etc.".\n' +
+      'Format rules:\n' +
+      '- Use this exact readable Markdown format for each word (NO JSON, NO code fences, NO numbering like "1." or "Word 1:", NO intro/outro commentary).\n' +
+      '- Between different words, put a single line containing ONLY:\n' +
+      '=== NEXT WORD ===\n' +
+      '- Do NOT use --- anywhere inside or between entries.\n' +
+      '- Use Traditional Chinese written form (書面語) only.\n' +
+      '- When extracting 3+ words, keep each entry crisp: 3–4 sample sentences, 4–5 synonyms/antonyms, 3–4 table rows, 3–4 practice items. If approaching output limits, finish the current word completely and stop after a complete word rather than cutting off mid-entry.\n\n' +
+      'Template for EACH word:\n\n' +
       'Word (繁體中文釋義1 / 繁體中文釋義2)\n' +
       'Part of Speech: Adjective\n' +
       'Formality Level: Neutral to Formal (brief context note)\n' +
@@ -5313,10 +5353,19 @@
       let s = String(raw || '').trim();
       // Remove UTF-8 BOM if present
       if (s.charCodeAt(0) === 0xfeff) s = s.slice(1).trim();
-      // If wrapped in or containing a fenced code block like ```json ... ```, extract its body
-      const fenceMatch = s.match(/```(?:json|text|txt|csv|tsv|plaintext|markdown|md)?\s*([\s\S]*?)```/i);
-      if (fenceMatch && fenceMatch[1]) {
-        return fenceMatch[1].trim();
+      const fenceRe = /```(?:json|text|txt|csv|tsv|plaintext|markdown|md)?\s*([\s\S]*?)```/gi;
+      const matches = [...s.matchAll(fenceRe)];
+      if (matches.length > 1) {
+        // Unwrap every fenced block in place so multi-word pastes keep all entries
+        return s.replace(fenceRe, (_, body) => '\n' + String(body || '').trim() + '\n').trim();
+      }
+      if (matches.length === 1) {
+        const outside = s.replace(fenceRe, '').trim();
+        if (outside) {
+          // Mixed fenced + unfenced content: unwrap in place to avoid dropping surrounding words
+          return s.replace(fenceRe, (_, body) => '\n' + String(body || '').trim() + '\n').trim();
+        }
+        if (matches[0][1]) return matches[0][1].trim();
       }
       // Also strip unmatched leading/trailing fences
       s = s.replace(/^```(?:json|text|txt|csv|tsv|plaintext|markdown|md)?\s*/i, '').replace(/\s*```$/i, '').trim();
@@ -5771,6 +5820,84 @@
       const isBullet = (line) => /^\s*(?:[*•·\-]|\d+[.)])\s+/.test(String(line || ''));
       const isTableRow = (line) => /^\s*\|.*\|\s*$/.test(String(line || ''));
       const isTableSep = (line) => /^\s*\|?[\s:|-]+\|?\s*$/.test(String(line || '')) && /-/.test(String(line || ''));
+      const isMetaLine = (line) => /^(?:#{1,6}\s*)?\*{0,2}(?:Part of Speech|Formality(?:\s+Level)?|Meaning|Pronunciation|IPA)\s*[:：]/i.test(String(line || '').trim());
+      const hasCjk = (s) => /[\u4e00-\u9fff]/.test(String(s || ''));
+
+      const detectSection = (line) => {
+        const h = stripHeading(line).replace(/[:：]\s*$/, '').trim();
+        if (!h) return null;
+        if (/^Meaning$/i.test(h)) return { key: 'meaning', title: h };
+        if (/^Sample Sentences$/i.test(h)) return { key: 'samples', title: h };
+        if (/^Synonyms(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'synonyms', title: h };
+        if (/^Antonyms(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'antonyms', title: h };
+        if (/^(?:Related\s+)?Word Forms(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'word_forms', title: h };
+        if (/^Different Tenses\b/i.test(h)) return { key: 'tenses', title: h };
+        if (/^(?:Key\s+)?Grammar Rules(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'grammar_rules', title: h };
+        if (/^(?:Common\s+)?Collocations(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'collocations', title: h };
+        if (/^Comparison\s*[:：]/i.test(h)) return { key: 'comparison', title: h };
+        if (/^Common Mistakes(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'mistakes', title: h };
+        if (/^(?:Cultural\s*&\s*)?Usage Notes?(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'usage_notes', title: h };
+        if (/^Etymology(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'etymology', title: h };
+        if (/^Practice Exercises?(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'practice', title: h };
+        return null;
+      };
+
+      const parseWordHeaderLine = (rawLine, allowBare = false) => {
+        const t = String(rawLine || '').trim();
+        if (!t || isTableRow(t) || /^>\s*/.test(t) || isBullet(t.replace(/^\d+[.)]\s+/, ''))) return null;
+        if (detectSection(t)) return null;
+        let s = stripHeading(t);
+        if (!s) return null;
+        // Strip optional numbering / "Word 1:" / "Entry 2 —" prefixes
+        s = s.replace(/^(?:(?:Word|Entry|Item|Vocab(?:ulary)?)\s*#?\d+\s*[:：.\-–—]\s*|#\d+\s*[:：.\-–—]?\s*|\d+[.)]\s+)/i, '').trim();
+        if (!s) return null;
+        if (/^(?:Part of Speech|Formality(?:\s+Level)?|Pronunciation|IPA|Examples?|Fill in the blanks)\b/i.test(s) && /[:：]/.test(s)) return null;
+        if (/^(?:Examples?|Fill in the blanks)\b/i.test(s)) return null;
+        if (detectSection(s)) return null;
+
+        // Extract optional inline IPA /.../
+        let ipa = '';
+        const ipaM = s.match(/\s*(\/[^\/\n]{1,40}\/)\s*/);
+        if (ipaM) {
+          ipa = ipaM[1].trim();
+          s = (s.slice(0, ipaM.index) + ' ' + s.slice(ipaM.index + ipaM[0].length)).replace(/\s+/g, ' ').trim();
+        }
+        // Clean trailing colon after stripping IPA
+        const parenM = s.match(/^([A-Za-z][A-Za-z0-9' -]{0,59}?)\s*[（(]([^)）]+)[)）]\s*$/);
+        if (parenM) {
+          const w = parenM[1].trim();
+          const zhSum = parenM[2].trim();
+          if (w && (allowBare || hasCjk(zhSum))) {
+            return { word: w, chinese_summary: zhSum, ipa };
+          }
+        }
+        // Handle "Word (US) (中文...)" where trailing (...) holds Chinese summary
+        const trailParenM = s.match(/^([A-Za-z][A-Za-z0-9'() -]{0,59}?)\s*[（(]([^)）]*[\u4e00-\u9fff][^)）]*)[)）]\s*$/);
+        if (trailParenM) {
+          const w = trailParenM[1].trim();
+          if (w) return { word: w, chinese_summary: trailParenM[2].trim(), ipa };
+        }
+        // Handle "Word — 中文..." / "Word – 中文..." / "Word - 中文..."
+        const dashM = s.match(/^([A-Za-z][A-Za-z0-9' -]{0,59}?)\s*[—–-]\s+(.+)$/);
+        if (dashM && hasCjk(dashM[2])) {
+          return { word: dashM[1].trim(), chinese_summary: dashM[2].trim(), ipa };
+        }
+        if (allowBare && /^[A-Za-z][A-Za-z0-9' -]{0,55}$/.test(s)) {
+          return { word: s, chinese_summary: '', ipa };
+        }
+        return null;
+      };
+
+      const hasWordMetadataAhead = (lines, idx) => {
+        let nonEmpty = 0;
+        for (let j = idx + 1; j < lines.length && nonEmpty < 4; j++) {
+          const nl = String(lines[j] || '').trim();
+          if (!nl || /^\s*[-*_]{3,}\s*$/.test(nl)) continue;
+          nonEmpty++;
+          if (isMetaLine(nl)) return true;
+        }
+        return false;
+      };
 
       const parseTableRows = (tableLines) => {
         const rows = [];
@@ -5808,63 +5935,68 @@
         return parts;
       };
 
-      const headerRe = /^(?:#{1,6}\s*)?\*{0,2}([A-Za-z][A-Za-z' -]{0,50}?)\*{0,2}\s*[（(]([^)）]+)[)）]\s*$/;
+      const nextWordSepRe = /^\s*={3,}(?:\s*(?:NEXT\s+WORD|WORD\s*#?\d*|ENTRY\s*#?\d*)\s*={0,})?\s*$/i;
       const hrRe = /^\s*[-*_]{3,}\s*$/;
 
       const normalized = String(rawText || '').replace(/\r\n?/g, '\n');
       const rawLines = normalized.split('\n');
 
-      // Split into per-word blocks on --- or on a new "Word (中文)" header followed by metadata
+      // Split into per-word blocks safely (never breaking intra-word sections on ---)
       const blocks = [];
       let current = [];
+      let currentHasHeader = false;
       const flushCurrent = () => {
         if (current.some(l => l.trim())) blocks.push(current);
         current = [];
+        currentHasHeader = false;
       };
+
       for (let i = 0; i < rawLines.length; i++) {
         const line = rawLines[i];
-        if (hrRe.test(line)) {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          current.push(line);
+          continue;
+        }
+        if (nextWordSepRe.test(trimmed)) {
           flushCurrent();
           continue;
         }
-        if (current.some(l => l.trim()) && headerRe.test(line.trim())) {
-          // Check next 1-3 non-empty lines for "Part of Speech:" / "Formality" / "Meaning:"
-          let nextNonEmpty = 0;
-          let looksLikeNewWord = false;
-          for (let j = i + 1; j < rawLines.length && nextNonEmpty < 3; j++) {
-            const nl = rawLines[j].trim();
-            if (!nl) continue;
-            nextNonEmpty++;
-            if (/^(?:#{1,6}\s*)?\*{0,2}(?:Part of Speech|Formality(?:\s+Level)?|Meaning)\s*[:：]/i.test(nl)) {
-              looksLikeNewWord = true;
-              break;
+        if (hrRe.test(trimmed)) {
+          // Only split on --- if current block has a header AND the next non-empty line starts a new word
+          let nextIdx = i + 1;
+          while (nextIdx < rawLines.length && !rawLines[nextIdx].trim()) nextIdx++;
+          if (currentHasHeader && nextIdx < rawLines.length) {
+            const nextLine = rawLines[nextIdx].trim();
+            if (!detectSection(nextLine) && parseWordHeaderLine(nextLine, hasWordMetadataAhead(rawLines, nextIdx))) {
+              flushCurrent();
+              continue;
             }
           }
-          if (looksLikeNewWord) {
-            flushCurrent();
-          }
+          // Otherwise ignore intra-word horizontal rules
+          continue;
+        }
+        if (currentHasHeader && hasWordMetadataAhead(rawLines, i) && parseWordHeaderLine(trimmed, true)) {
+          flushCurrent();
+        }
+        if (!currentHasHeader && parseWordHeaderLine(trimmed, hasWordMetadataAhead(rawLines, i))) {
+          currentHasHeader = true;
         }
         current.push(line);
       }
       flushCurrent();
 
-      const detectSection = (line) => {
-        const h = stripHeading(line).replace(/[:：]\s*$/, '').trim();
-        if (!h) return null;
-        if (/^Meaning$/i.test(h)) return { key: 'meaning', title: h };
-        if (/^Sample Sentences$/i.test(h)) return { key: 'samples', title: h };
-        if (/^Synonyms(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'synonyms', title: h };
-        if (/^Antonyms(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'antonyms', title: h };
-        if (/^(?:Related\s+)?Word Forms(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'word_forms', title: h };
-        if (/^Different Tenses\b/i.test(h)) return { key: 'tenses', title: h };
-        if (/^(?:Key\s+)?Grammar Rules(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'grammar_rules', title: h };
-        if (/^(?:Common\s+)?Collocations(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'collocations', title: h };
-        if (/^Comparison\s*[:：]/i.test(h)) return { key: 'comparison', title: h };
-        if (/^Common Mistakes(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'mistakes', title: h };
-        if (/^(?:Cultural\s*&\s*)?Usage Notes?(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'usage_notes', title: h };
-        if (/^Etymology(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'etymology', title: h };
-        if (/^Practice Exercises?(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'practice', title: h };
-        return null;
+      const parseMeaningEntry = (bodyText, defaultPos) => {
+        const body = cleanInline(isBullet(bodyText) ? stripBullet(bodyText) : bodyText);
+        if (!body) return null;
+        let pos = defaultPos || 'General';
+        let en = body;
+        let zh = '';
+        const mp = body.match(/^\(([^)]+)\)\s*[:：]\s*(.+)$/);
+        if (mp) { pos = mp[1].trim(); en = mp[2].trim(); }
+        const zm = en.match(/^(.+?)\s*[（(]([^()（）]*[\u4e00-\u9fff][^()（）]*)[)）]\s*[.。]?$/);
+        if (zm) { en = zm[1].trim(); zh = zm[2].trim(); }
+        return en ? { pos, en, zh } : null;
       };
 
       const words = [];
@@ -5872,6 +6004,7 @@
         const obj = {
           word: '',
           chinese_summary: '',
+          ipa: '',
           part_of_speech: '',
           formality_level: '',
           meanings: [],
@@ -5949,23 +6082,46 @@
             flushTable(section);
           }
 
-          // Top header line: "Word (中文 / ...)"
-          if (!obj.word && headerRe.test(trimmed)) {
-            const hm = trimmed.match(headerRe);
-            obj.word = hm[1].trim();
-            obj.chinese_summary = hm[2].trim();
-            continue;
+          // Top header line (skips conversational preamble automatically)
+          if (!obj.word) {
+            const hm = parseWordHeaderLine(trimmed, hasWordMetadataAhead(blockLines, i));
+            if (hm) {
+              obj.word = hm.word;
+              obj.chinese_summary = hm.chinese_summary || '';
+              if (hm.ipa) obj.ipa = hm.ipa;
+              continue;
+            }
+            // Ignore Gemini preamble lines until a real word header is found
+            if (!isMetaLine(trimmed) && !detectSection(trimmed)) continue;
           }
 
           // Inline metadata lines before/outside sections
-          const posM = stripHeading(trimmed).match(/^Part of Speech\s*[:：]\s*(.+)$/i);
+          const cleanHead = stripHeading(trimmed);
+          const ipaLineM = cleanHead.match(/^(?:Pronunciation|IPA)\s*[:：]\s*(.+)$/i);
+          if (ipaLineM && (!section || !obj.ipa)) {
+            const im = ipaLineM[1].match(/\/[^\/\n]{1,40}\//);
+            obj.ipa = (im ? im[0] : ipaLineM[1]).trim();
+            continue;
+          }
+          const posM = cleanHead.match(/^Part of Speech\s*[:：]\s*(.+)$/i);
           if (posM && (!section || !obj.part_of_speech)) {
             obj.part_of_speech = posM[1].trim();
             continue;
           }
-          const formM = stripHeading(trimmed).match(/^Formality(?:\s+Level)?\s*[:：]\s*(.+)$/i);
+          const formM = cleanHead.match(/^Formality(?:\s+Level)?\s*[:：]\s*(.+)$/i);
           if (formM && (!section || !obj.formality_level)) {
             obj.formality_level = formM[1].trim();
+            continue;
+          }
+
+          // Inline "Meaning: (Pos): def (中文)" on the same line
+          const inlineMeanM = cleanHead.match(/^Meaning\s*[:：]\s*(.+)$/i);
+          if (inlineMeanM) {
+            flushTable(section);
+            section = 'meaning';
+            inComparisonExamples = false;
+            const parsedM = parseMeaningEntry(inlineMeanM[1], obj.part_of_speech);
+            if (parsedM) obj.meanings.push(parsedM);
             continue;
           }
 
@@ -5981,29 +6137,14 @@
             continue;
           }
 
-          // Fallback word capture if block has no header with Chinese parens
-          if (!obj.word && !section && !isBullet(trimmed) && /^[A-Za-z][A-Za-z' -]{0,45}$/.test(stripHeading(trimmed))) {
-            obj.word = stripHeading(trimmed);
-            continue;
-          }
-
           if (isTableRow(trimmed)) {
             tableBuf.push(trimmed);
             continue;
           }
 
           if (section === 'meaning') {
-            const body = cleanInline(isBullet(trimmed) ? stripBullet(trimmed) : trimmed);
-            if (!body) continue;
-            // Match "(Adjective): Definition (中文)." or "(Adjective — Philosophy): Definition (中文)."
-            let pos = obj.part_of_speech || 'General';
-            let en = body;
-            let zh = '';
-            const mp = body.match(/^\(([^)]+)\)\s*[:：]\s*(.+)$/);
-            if (mp) { pos = mp[1].trim(); en = mp[2].trim(); }
-            const zm = en.match(/^(.+?)\s*[（(]([^()（）]*[\u4e00-\u9fff][^()（）]*)[)）]\s*[.。]?$/);
-            if (zm) { en = zm[1].trim(); zh = zm[2].trim(); }
-            obj.meanings.push({ pos, en, zh });
+            const parsedM = parseMeaningEntry(trimmed, obj.part_of_speech);
+            if (parsedM) obj.meanings.push(parsedM);
             continue;
           }
 
@@ -6075,12 +6216,19 @@
           }
 
           if (section === 'etymology') {
-            if (/^>\s*/.test(trimmed)) {
-              const q = cleanInline(trimmed.replace(/^>\s*/, ''));
+            const isQuote = /^>\s*/.test(trimmed);
+            const inner = isQuote ? trimmed.replace(/^>\s*/, '').trim() : trimmed;
+            if (isBullet(inner)) {
+              const b = cleanInline(stripBullet(inner));
+              const cogM = b.match(/^([A-Za-z][A-Za-z' -]{0,40})\s*[（(]([^)）]*[\u4e00-\u9fff][^()（）]*)[)）]$/);
+              if (cogM) {
+                obj.etymology.cognates.push(b);
+              } else if (b) {
+                etyNotes.push(b);
+              }
+            } else if (isQuote) {
+              const q = cleanInline(inner);
               if (q) etyNotes.push(q);
-            } else if (isBullet(trimmed)) {
-              const b = cleanInline(stripBullet(trimmed));
-              if (b) etyNotes.push(b);
             }
             continue;
           }
@@ -6140,6 +6288,102 @@
       return words;
     }
 
+    function upsertExistingWordOverride(existing, updates, folderId, addToRecall) {
+      if (!existing) return null;
+      const now = Date.now();
+      let target = (state.customWords || []).find(w => w && w.id === existing.id);
+      if (target) {
+        Object.assign(target, updates);
+        target.globalPool = true;
+        target.updatedAt = now;
+      } else {
+        target = {
+          ...existing,
+          ...updates,
+          id: existing.id,
+          deck: existing.deck,
+          builtInOverride: true,
+          globalPool: true,
+          updatedAt: now
+        };
+        if (!Array.isArray(state.customWords)) state.customWords = [];
+        state.customWords.push(target);
+      }
+      if (state.deletedIds?.words) delete state.deletedIds.words[target.id];
+      if (folderId) addWordToFolder(target.id, folderId, true);
+      if (addToRecall) enqueueForRecall(target.id, false);
+      return target;
+    }
+
+    function previewGeminiBatchInput(rawText, dupMode = 'skip') {
+      const cleaned = stripJsonCodeFences(rawText);
+      if (!cleaned) return null;
+      const looksLikeJson = cleaned.startsWith('[') || cleaned.startsWith('{');
+      const isRichMd = !looksLikeJson && looksLikeRichMarkdown(cleaned);
+      const format = isRichMd ? 'rich_md' : (looksLikeJson ? 'json' : 'compact');
+      const formatLabel = isRichMd ? 'Rich Dictionary' : (looksLikeJson ? 'Legacy JSON' : 'Compact list');
+      const entries = [];
+      const seen = new Set();
+
+      const classifyWord = (wordStr, note = '') => {
+        const key = String(wordStr || '').trim().toLowerCase();
+        if (!key) { entries.push({ word: '?', status: 'invalid', note: note || 'Missing word' }); return; }
+        if (seen.has(key)) { entries.push({ word: wordStr, status: 'dup_in_paste', note: 'Duplicate in paste' }); return; }
+        seen.add(key);
+        const existing = findWordByEn(wordStr);
+        if (existing) {
+          if (dupMode === 'update') {
+            entries.push({ word: wordStr, status: 'update', note: existing.builtInOverride || existing.deck !== 'custom' ? 'Enrich built-in' : 'Update custom' });
+          } else {
+            entries.push({ word: wordStr, status: 'skip', note: 'Already exists' });
+          }
+          return;
+        }
+        entries.push({ word: wordStr, status: 'new', note });
+      };
+
+      if (isRichMd) {
+        const arr = parseRichMarkdownToWords(cleaned);
+        arr.forEach(item => {
+          const w = String(item?.word || '').trim();
+          const hasMeanings = Array.isArray(item?.meanings) && item.meanings.some(m => m && String(m.en || m.def || '').trim());
+          if (!w || !hasMeanings) {
+            entries.push({ word: w || '?', status: 'invalid', note: 'Incomplete (missing Meaning)' });
+            return;
+          }
+          classifyWord(w, item.chinese_summary || '');
+        });
+      } else if (looksLikeJson) {
+        let arr = null;
+        try {
+          const parsed = JSON.parse(cleaned);
+          if (Array.isArray(parsed)) arr = parsed;
+          else if (parsed && typeof parsed === 'object' && typeof parsed.word === 'string') arr = [parsed];
+        } catch {
+          arr = salvagePartialJsonObjects(cleaned);
+        }
+        (arr || []).forEach(item => {
+          const w = String(item?.word || '').trim();
+          const hasMeanings = Array.isArray(item?.meanings) && item.meanings.length > 0;
+          if (!w || !hasMeanings) {
+            entries.push({ word: w || '?', status: 'invalid', note: 'Missing word/meanings' });
+            return;
+          }
+          classifyWord(w);
+        });
+      } else {
+        const res = parseCompactGeminiLines(cleaned);
+        res.items.forEach(it => classifyWord(it.en, it.zhTW || ''));
+        res.errors.forEach(err => entries.push({ word: '?', status: 'invalid', note: err }));
+      }
+
+      const newCount = entries.filter(e => e.status === 'new').length;
+      const updateCount = entries.filter(e => e.status === 'update').length;
+      const skipCount = entries.filter(e => e.status === 'skip' || e.status === 'dup_in_paste').length;
+      const invalidCount = entries.filter(e => e.status === 'invalid').length;
+      return { format, formatLabel, total: entries.length, newCount, updateCount, skipCount, invalidCount, entries };
+    }
+
     function parseAndImportGeminiJson(rawText, opts = {}) {
       const cleaned = stripJsonCodeFences(rawText);
       if (!cleaned) {
@@ -6160,6 +6404,7 @@
 
       const looksLikeJson = cleaned.startsWith('[') || cleaned.startsWith('{');
       const isRichMd = !looksLikeJson && looksLikeRichMarkdown(cleaned);
+      const format = isRichMd ? 'rich_md' : (looksLikeJson ? 'json' : 'compact');
 
       // Route A: Compact pipe / plain-text format (when NOT rich Markdown and NOT JSON)
       if (!looksLikeJson && !isRichMd) {
@@ -6184,18 +6429,16 @@
           const missingZh = !zhVal || isPlaceholderZh(zhVal);
           const existing = findWordByEn(wordStr);
           if (existing) {
-            if (dupMode === 'update' && (existing.deck === 'custom' || existing.globalPool)) {
-              if (it.pos) existing.pos = it.pos;
-              if (!missingZh) { existing.zhTW = zhVal; existing.zhCN = zhVal; existing.needsTranslation = false; }
-              if (it.ipa) existing.ipa = it.ipa;
-              if (it.def) existing.def = it.def;
-              if (it.ex) existing.ex = it.ex;
-              if (Array.isArray(it.customSynonyms) && it.customSynonyms.length) existing.customSynonyms = it.customSynonyms;
-              existing.updatedAt = Date.now();
-              if (state.deletedIds?.words) delete state.deletedIds.words[existing.id];
-              if (folderId) addWordToFolder(existing.id, folderId, true);
-              if (addToRecall) enqueueForRecall(existing.id, false);
-              updated.push(existing);
+            if (dupMode === 'update') {
+              const updates = {};
+              if (it.pos) updates.pos = it.pos;
+              if (!missingZh) { updates.zhTW = zhVal; updates.zhCN = zhVal; updates.needsTranslation = false; }
+              if (it.ipa) updates.ipa = it.ipa;
+              if (it.def) updates.def = it.def;
+              if (it.ex) updates.ex = it.ex;
+              if (Array.isArray(it.customSynonyms) && it.customSynonyms.length) updates.customSynonyms = it.customSynonyms;
+              const saved = upsertExistingWordOverride(existing, updates, folderId, addToRecall);
+              if (saved) updated.push(saved);
             } else {
               duplicates.push(wordStr);
             }
@@ -6225,12 +6468,14 @@
           return { ok: false, error: errors.length ? errors.slice(0, 3).join(' ') : 'No valid word entries found.', duplicates, errors };
         }
 
+        const allSaved = [...imported, ...updated];
+        lastImportedBatchIds = allSaved.map(w => w.id);
         saveState({ immediate: true, force: true });
         if (needsZhQueued) setTimeout(() => retryPendingTranslations(), 1000);
-        const firstWord = imported[0] || updated[0];
+        const firstWord = allSaved[0];
         if (firstWord) { activeLiveWord = null; dictWordId = firstWord.id; }
         render();
-        return { ok: true, imported, updated, duplicates, errors, firstWord, salvaged: false };
+        return { ok: true, imported, updated, allSaved, duplicates, errors, firstWord, salvaged: false, format };
       }
 
       // Route B: Rich readable Markdown format OR backward-compatible legacy JSON array / object
@@ -6266,9 +6511,19 @@
         if (!item || typeof item !== 'object' || Array.isArray(item)) { errors.push(label + ': must be an object.'); return; }
         const wordStr = String(item.word || '').trim();
         if (!wordStr) { errors.push(label + ': missing "word" field.'); return; }
-        if (!Array.isArray(item.meanings) || !item.meanings.length) { errors.push(label + ' ("' + wordStr + '"): missing "meanings" array.'); return; }
+        if (!Array.isArray(item.meanings) || !item.meanings.length) {
+          errors.push(isRichMd
+            ? label + ' ("' + wordStr + '"): incomplete/truncated entry (missing Meaning).'
+            : label + ' ("' + wordStr + '"): missing "meanings" array.');
+          return;
+        }
         const norm = normalizeRichDictSchema(item);
-        if (!norm.richDict.meanings.length) { errors.push(label + ' ("' + wordStr + '"): meanings need English "en".'); return; }
+        if (!norm.richDict.meanings.length) {
+          errors.push(isRichMd
+            ? label + ' ("' + wordStr + '"): incomplete/truncated entry (missing Meaning).'
+            : label + ' ("' + wordStr + '"): meanings need English "en".');
+          return;
+        }
 
         const key = wordStr.toLowerCase();
         if (batchSeen.has(key)) { duplicates.push(wordStr + ' (duplicate in paste)'); return; }
@@ -6276,24 +6531,23 @@
 
         const existing = findWordByEn(wordStr);
         if (existing) {
-          if (dupMode === 'update' && (existing.deck === 'custom' || existing.globalPool)) {
-            existing.pos = norm.shortPos || existing.pos;
-            if (norm.chineseSummary) { existing.zhTW = norm.chineseSummary; existing.zhCN = norm.chineseSummary; existing.needsTranslation = false; }
-            if (norm.firstDef) existing.def = norm.firstDef;
-            if (norm.firstEx) { existing.ex = norm.firstEx; existing.exZhTW = norm.firstExZh; existing.exZhCN = norm.firstExZh; }
-            if (item.ipa) existing.ipa = String(item.ipa).trim();
-            existing.richDict = norm.richDict;
+          if (dupMode === 'update') {
+            const updates = {
+              pos: norm.shortPos || existing.pos,
+              richDict: norm.richDict
+            };
+            if (norm.chineseSummary) { updates.zhTW = norm.chineseSummary; updates.zhCN = norm.chineseSummary; updates.needsTranslation = false; }
+            if (norm.firstDef) updates.def = norm.firstDef;
+            if (norm.firstEx) { updates.ex = norm.firstEx; updates.exZhTW = norm.firstExZh; updates.exZhCN = norm.firstExZh; }
+            if (item.ipa) updates.ipa = String(item.ipa).trim();
             if (norm.flatSynonyms.length) {
-              existing.customSynonyms = norm.flatSynonyms.map(syn => ({
+              updates.customSynonyms = norm.flatSynonyms.map(syn => ({
                 word: syn.word, zhTW: syn.zhTW || norm.chineseSummary || '', zhCN: syn.zhTW || norm.chineseSummary || '', diff: syn.diff || `Synonym for "${wordStr}" — check tone and context.`
               }));
             }
-            if (norm.flatAntonyms.length) existing.customAntonyms = norm.flatAntonyms;
-            existing.updatedAt = Date.now();
-            if (state.deletedIds?.words) delete state.deletedIds.words[existing.id];
-            if (folderId) addWordToFolder(existing.id, folderId, true);
-            if (addToRecall) enqueueForRecall(existing.id, false);
-            updated.push(existing);
+            if (norm.flatAntonyms.length) updates.customAntonyms = norm.flatAntonyms;
+            const saved = upsertExistingWordOverride(existing, updates, folderId, addToRecall);
+            if (saved) updated.push(saved);
           } else {
             duplicates.push(wordStr);
           }
@@ -6326,11 +6580,13 @@
         return { ok: false, error: 'No valid word entries found.' };
       }
 
+      const allSaved = [...imported, ...updated];
+      lastImportedBatchIds = allSaved.map(w => w.id);
       saveState({ immediate: true, force: true });
-      const firstWord = imported[0] || updated[0];
+      const firstWord = allSaved[0];
       if (firstWord) { activeLiveWord = null; dictWordId = firstWord.id; }
       render();
-      return { ok: true, imported, updated, duplicates, errors, firstWord, salvaged };
+      return { ok: true, imported, updated, allSaved, duplicates, errors, firstWord, salvaged, format };
     }
 
     function buildDynamicDictEntry(w) {
@@ -6444,8 +6700,11 @@
       const all = getAllWords();
       const q = dictSearch.trim().toLowerCase();
       const matches = q ? all.filter(x => `${x.en} ${x.zhTW} ${x.zhCN} ${x.def}`.toLowerCase().includes(q)).slice(0, 8) : [];
-      const importedRichIds = (state.customWords || []).filter(cw => cw && cw.richDict).map(cw => cw.id);
-      const featuredIds = [...new Set([...importedRichIds, 'reply', 'resilient', 'alleviate', 'ambiguous'])].slice(0, 14);
+      const importedRichIds = (state.customWords || [])
+        .filter(cw => cw && cw.richDict)
+        .sort((a, b) => (Number(b.updatedAt || b.createdAt || 0)) - (Number(a.updatedAt || a.createdAt || 0)))
+        .map(cw => cw.id);
+      const featuredIds = [...new Set([...importedRichIds, 'reply', 'resilient', 'alleviate', 'ambiguous'])].slice(0, 30);
 
       const searchHeader = `
         <div class="space-y-2.5">
@@ -6477,7 +6736,33 @@
       const hasBuiltInFull = !!FULL_DICTIONARY[w.id];
       const hasRichCustom = !!(w.richDict && typeof w.richDict === 'object');
       const isFull = hasBuiltInFull || hasRichCustom;
-      const rawD = hasBuiltInFull ? FULL_DICTIONARY[w.id] : (hasRichCustom ? w.richDict : buildDynamicDictEntry(w));
+      const rawD = hasRichCustom ? w.richDict : (hasBuiltInFull ? FULL_DICTIONARY[w.id] : buildDynamicDictEntry(w));
+
+      const validBatch = lastImportedBatchIds.filter(id => !!getWordById(id));
+      const batchIdx = validBatch.indexOf(w.id);
+      const batchBar = (validBatch.length > 1 && batchIdx !== -1) ? (() => {
+        const prevId = validBatch[(batchIdx - 1 + validBatch.length) % validBatch.length];
+        const nextId = validBatch[(batchIdx + 1) % validBatch.length];
+        return `<div class="rounded-xl border tone-primary-soft px-3 py-2.5 space-y-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-semibold text-[var(--foreground)]">Imported batch (${batchIdx + 1} / ${validBatch.length})</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" data-open-dict="${esc(prevId)}" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--primary)]">← Prev</button>
+              <button type="button" data-open-dict="${esc(nextId)}" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--primary)]">Next →</button>
+              <button type="button" data-recall-imported-batch="1" class="px-2.5 py-1 rounded-lg font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Recall batch (${validBatch.length})</button>
+              <button id="dismissDictBatchBtn" type="button" class="px-1.5 py-1 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]" title="Dismiss batch bar" aria-label="Dismiss batch bar">✕</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            ${validBatch.map(id => {
+              const bw = getWordById(id); if (!bw) return '';
+              const active = id === w.id;
+              return `<button type="button" data-open-dict="${esc(id)}" class="px-2.5 py-1 rounded-lg border font-medium whitespace-nowrap"
+                style="${active ? 'background: var(--primary); border-color: var(--primary); color: var(--primary-foreground);' : 'background: var(--card); border-color: var(--border); color: var(--foreground);'}">${esc(bw.en)}</button>`;
+            }).join('')}
+          </div>
+        </div>`;
+      })() : '';
       const d = {
         posLabel: rawD.posLabel || w.pos || '',
         formality: rawD.formality || '',
@@ -6502,7 +6787,7 @@
       const usageNotes = d.usageNotesTW.length ? d.usageNotesTW : d.usageNotesCN;
       let sampleSeq = 0;
 
-      return searchHeader + `
+      return searchHeader + batchBar + `
         <article class="card-surface rounded-2xl p-4 sm:p-6 space-y-4 anim-enter">
           <div class="space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -6570,11 +6855,12 @@
         if (bankFilter === 'custom' && w.deck !== 'custom') return false;
         return !q || `${w.en} ${w.zhTW} ${w.zhCN} ${w.def}`.toLowerCase().includes(q);
       });
+      const customOnlyCount = (state.customWords || []).filter(cw => cw && !cw.builtInOverride).length;
       const filters = [
         { id: 'all', label: `All (${all.length})` }, { id: 'due', label: `Due (${dueIds.size})` },
         { id: 'missed', label: `Incorrect (${state.stats.missedIds.length})` },
         { id: 'mastered', label: `Mastered (${all.filter(w => isMastered(w.id)).length})` },
-        { id: 'custom', label: `Custom (${state.customWords.length})` }
+        { id: 'custom', label: `Custom (${customOnlyCount})` }
       ];
       return `
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -6819,9 +7105,106 @@
       }
     }
 
+    let geminiPreviewTimer = null;
+    function updateGeminiBatchPreview() {
+      const ta = document.getElementById('geminiJsonInput');
+      const box = document.getElementById('geminiBatchPreview');
+      const btn = document.getElementById('geminiJsonImportBtn');
+      const dupMode = document.getElementById('geminiJsonDupMode')?.value || 'skip';
+      const raw = ta ? ta.value : '';
+      if (!raw || !raw.trim()) {
+        if (box) { box.innerHTML = ''; box.classList.add('hidden'); }
+        if (btn) btn.textContent = 'Import Words';
+        return;
+      }
+      const p = previewGeminiBatchInput(raw, dupMode);
+      if (!p || !p.total) {
+        if (box) {
+          box.innerHTML = '<span class="text-[var(--muted-foreground)]">No complete word entries detected yet — paste a formatted entry or separate words with <code class="font-mono">=== NEXT WORD ===</code>.</span>';
+          box.classList.remove('hidden');
+        }
+        if (btn) btn.textContent = 'Import Words';
+        return;
+      }
+      const summaryBits = [`<span>Detected <strong>${p.total}</strong> word${p.total === 1 ? '' : 's'}</span>`, `<span>${esc(p.formatLabel)}</span>`];
+      if (p.newCount) summaryBits.push(`<span class="tone-success-text font-semibold">${p.newCount} new</span>`);
+      if (p.updateCount) summaryBits.push(`<span class="font-semibold" style="color: var(--primary);">${p.updateCount} update</span>`);
+      if (p.skipCount) summaryBits.push(`<span class="tone-warning-text">${p.skipCount} skip</span>`);
+      if (p.invalidCount) summaryBits.push(`<span class="tone-error-text">${p.invalidCount} incomplete</span>`);
+
+      const shown = p.entries.slice(0, 16);
+      const chips = shown.map(e => {
+        let cls = 'tone-success tone-success-text';
+        let tag = 'new';
+        if (e.status === 'update') { cls = 'tone-primary-soft'; tag = 'update'; }
+        else if (e.status === 'skip' || e.status === 'dup_in_paste') { cls = 'tone-warning tone-warning-text'; tag = 'skip'; }
+        else if (e.status === 'invalid') { cls = 'tone-error tone-error-text'; tag = 'incomplete'; }
+        const st = e.status === 'update' ? ' style="color: var(--primary);"' : '';
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium ${cls}"${st} title="${esc(e.note || tag)}">${esc(e.word)}<span class="opacity-75">· ${tag}</span></span>`;
+      }).join('');
+      const more = p.entries.length > 16 ? `<span class="text-[11px] text-[var(--muted-foreground)]">+${p.entries.length - 16} more</span>` : '';
+
+      if (box) {
+        box.innerHTML = `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">${summaryBits.join(' <span class="text-[var(--muted-foreground)]">·</span> ')}</div><div class="flex flex-wrap gap-1">${chips}${more}</div>`;
+        box.classList.remove('hidden');
+      }
+      if (btn) {
+        if (p.newCount && p.updateCount) btn.textContent = `Import ${p.newCount} New + Update ${p.updateCount}`;
+        else if (p.newCount) btn.textContent = `Import ${p.newCount} Word${p.newCount === 1 ? '' : 's'}`;
+        else if (p.updateCount) btn.textContent = `Update ${p.updateCount} Word${p.updateCount === 1 ? '' : 's'}`;
+        else btn.textContent = 'Import Words';
+      }
+    }
+
+    function toggleGeminiInlineFolder() {
+      const row = document.getElementById('geminiInlineFolderRow');
+      if (!row) return;
+      row.classList.toggle('hidden');
+      if (!row.classList.contains('hidden')) {
+        const inp = document.getElementById('geminiInlineFolderName');
+        if (inp) inp.focus();
+      }
+    }
+
+    function createGeminiInlineFolder() {
+      const inp = document.getElementById('geminiInlineFolderName');
+      const name = inp ? inp.value.trim() : '';
+      if (!name) {
+        showToast('Enter a folder name first');
+        if (inp) inp.focus();
+        return;
+      }
+      const existing = state.folders.find(f => f.name.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        const gSel = document.getElementById('geminiJsonFolderSelect');
+        if (gSel) gSel.value = existing.id;
+        showToast(`Selected existing folder "${existing.name}"`);
+        if (inp) inp.value = '';
+        const row = document.getElementById('geminiInlineFolderRow');
+        if (row) row.classList.add('hidden');
+        return;
+      }
+      const id = 'fld_' + Date.now();
+      const now = Date.now();
+      state.folders.push({ id, name, createdAt: now, updatedAt: now, wordIds: [] });
+      saveState();
+      const optsHtml = '<option value="">Don’t add to a folder</option>' + state.folders.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
+      const cwSel = document.getElementById('cwFolderSelect');
+      if (cwSel) { const prev = cwSel.value; cwSel.innerHTML = optsHtml; cwSel.value = prev; }
+      const gSel = document.getElementById('geminiJsonFolderSelect');
+      if (gSel) { gSel.innerHTML = optsHtml; gSel.value = id; }
+      if (inp) inp.value = '';
+      const row = document.getElementById('geminiInlineFolderRow');
+      if (row) row.classList.add('hidden');
+      const hint = document.getElementById('geminiInlineFolderHint');
+      if (hint) { hint.textContent = `✓ Created & selected "${name}"`; hint.classList.remove('hidden'); }
+      updateHeaderMeta();
+      showToast(`Created folder "${name}" ✓`);
+    }
+
     function copyGeminiScanPrompt() {
       const showCopied = () => {
-        setGeminiJsonStatus('<strong class="tone-success-text">✓ Gemini Rich Dictionary Prompt copied!</strong> Paste it into Gemini with your image, then paste the formatted entry below.', 'success');
+        setGeminiJsonStatus('<strong class="tone-success-text">✓ Gemini Rich Dictionary Prompt copied!</strong> Paste it into Gemini with your image or word list, then paste 1 or many formatted entries below.', 'success');
         showToast('Copied Gemini Scan Prompt ✓');
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -6868,18 +7251,39 @@
       }
 
       if (ta) ta.value = '';
+      updateGeminiBatchPreview();
+      const allSaved = Array.isArray(res.allSaved) && res.allSaved.length ? res.allSaved : [...(res.imported || []), ...(res.updated || [])];
       const parts = [];
       if (res.salvaged) parts.push(`<span class="tone-warning-text"><strong>Note:</strong> Legacy JSON looked truncated — recovered complete word entries before the cut-off point.</span>`);
       if (res.imported.length) parts.push(`<strong class="tone-success-text">✓ Imported ${res.imported.length} new word(s):</strong> ${esc(res.imported.map(w => w.en).join(', '))}`);
-      if (res.updated.length) parts.push(`<strong>Updated ${res.updated.length} custom word(s):</strong> ${esc(res.updated.map(w => w.en).join(', '))}`);
+      if (res.updated.length) parts.push(`<strong>Updated ${res.updated.length} existing word(s):</strong> ${esc(res.updated.map(w => w.en).join(', '))}`);
       if (res.duplicates.length) parts.push(`<span class="tone-warning-text"><strong>Skipped ${res.duplicates.length} duplicate(s):</strong> ${esc(res.duplicates.join(', '))}</span>`);
-      if (res.errors.length) parts.push(`<span class="tone-error-text"><strong>Skipped ${res.errors.length} invalid item(s):</strong> ${esc(res.errors.slice(0, 3).join(' '))}</span>`);
-      const viewBtn = res.firstWord
-        ? `<div class="pt-1"><button type="button" data-open-imported-dict="${esc(res.firstWord.id)}" class="px-3 py-1.5 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">View “${esc(res.firstWord.en)}” in Dictionary →</button></div>`
-        : '';
+      if (res.errors.length) parts.push(`<span class="tone-error-text"><strong>Skipped ${res.errors.length} incomplete/invalid item(s):</strong> ${esc(res.errors.slice(0, 3).join(' '))}</span>`);
+
+      const shownChips = allSaved.slice(0, 24).map(w =>
+        `<button type="button" data-open-imported-dict="${esc(w.id)}" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-[11px] font-medium">${esc(w.en)}</button>`
+      ).join('');
+      const moreChips = allSaved.length > 24 ? `<span class="text-[11px] text-[var(--muted-foreground)]">+${allSaved.length - 24} more</span>` : '';
+      const chipsRow = allSaved.length ? `<div class="flex flex-wrap items-center gap-1 pt-1">${shownChips}${moreChips}</div>` : '';
+
+      const actions = [];
+      if (res.firstWord) {
+        const dictLbl = allSaved.length > 1
+          ? `Browse in Dictionary (1/${allSaved.length}) →`
+          : `View “${esc(res.firstWord.en)}” in Dictionary →`;
+        actions.push(`<button type="button" data-open-imported-dict="${esc(res.firstWord.id)}" class="px-3 py-1.5 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">${dictLbl}</button>`);
+      }
+      if (allSaved.length >= 1) {
+        actions.push(`<button type="button" data-recall-imported-batch="1" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-semibold">Recall These ${allSaved.length} Word${allSaved.length === 1 ? '' : 's'}</button>`);
+      }
+      if (folderId) {
+        actions.push(`<button type="button" data-open-imported-folder="${esc(folderId)}" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-semibold">Open Folder</button>`);
+      }
+      const actionsRow = actions.length ? `<div class="flex flex-wrap items-center gap-1.5 pt-1">${actions.join('')}</div>` : '';
+
       const tone = (res.duplicates.length || res.errors.length) ? 'warning' : 'success';
-      setGeminiJsonStatus(parts.map(p => `<div>${p}</div>`).join('') + viewBtn, tone);
-      showToast(`Saved ${res.imported.length + res.updated.length} word(s) to vocabulary pool ✓`);
+      setGeminiJsonStatus(parts.map(p => `<div>${p}</div>`).join('') + chipsRow + actionsRow, tone);
+      showToast(`Saved ${allSaved.length} word(s) to vocabulary pool ✓`);
     }
 
     function openWordModalWithPrefill(word = '', mode = 'single') {
@@ -6889,8 +7293,9 @@
       const sel = document.getElementById('cwFolderSelect');
       if (sel) sel.innerHTML = optsHtml;
       const gSel = document.getElementById('geminiJsonFolderSelect');
-      if (gSel) gSel.innerHTML = optsHtml;
+      if (gSel) { const prevG = gSel.value; gSel.innerHTML = optsHtml; if (prevG && state.folders.some(f => f.id === prevG)) gSel.value = prevG; }
       setGeminiJsonStatus('');
+      updateGeminiBatchPreview();
       setWordModalMode(mode);
       m.classList.remove('hidden');
       m.scrollTop = 0;
@@ -6988,6 +7393,9 @@
           if (recall.folderFilterId) {
             const ordered = getFolderWords(recall.folderFilterId).filter(id => recall.queue.includes(id));
             if (ordered.length) { recall.queue = ordered; recall.currentId = ordered[0]; recall.revealed = false; recall.typed = ''; recall.hintLevel = 0; recall.checkResult = null; recall.matchedSyn = null; recall.pendingAttempt = null; }
+          } else if (recall.customBatchIds?.length) {
+            const ordered = recall.customBatchIds.filter(id => recall.queue.includes(id));
+            if (ordered.length) { recall.queue = ordered; recall.currentId = ordered[0]; recall.revealed = false; recall.typed = ''; recall.hintLevel = 0; recall.checkResult = null; recall.matchedSyn = null; recall.pendingAttempt = null; }
           } else {
             const dueOrder = getDueIds();
             const remainingSet = new Set(recall.queue);
@@ -7011,7 +7419,7 @@
       const rhb = document.getElementById('recallHintBtn'); if (rhb) rhb.onclick = () => { const i = document.getElementById('recallInput'); if (i) recall.typed = i.value; recall.hintLevel = Math.min(2, recall.hintLevel + 1); render(); };
       const rrb = document.getElementById('recallRevealBtn'); if (rrb) rrb.onclick = () => { const i = document.getElementById('recallInput'); if (i) recall.typed = i.value; recall.revealed = true; recall.pendingAttempt = { ts: Date.now(), mode: state.recallStyle, result: 'flip', typed: '' }; render(); };
       document.querySelectorAll('[data-rate-step]').forEach(b => b.onclick = () => rateRecallCard(b.dataset.rateStep));
-      const snr = document.getElementById('startNewRecallBtn'); if (snr) snr.onclick = () => { initRecallSession(recall.folderFilterId); render(); };
+      const snr = document.getElementById('startNewRecallBtn'); if (snr) snr.onclick = () => { if (recall.customBatchIds?.length) initRecallSessionForIds(recall.customBatchIds, recall.customBatchLabel); else initRecallSession(recall.folderFilterId); render(); };
       const efr = document.getElementById('exitFolderRecallBtn'); if (efr) efr.onclick = () => { initRecallSession(null); render(); };
 
       // Pronunciation
@@ -7315,11 +7723,35 @@
       if (t.closest('#scanOpenGeminiJsonBtn')) { e.preventDefault(); closeScanModal(); openWordModalWithPrefill('', 'json'); return; }
       const openImp = t.closest('[data-open-imported-dict]');
       if (openImp) { e.preventDefault(); const wid = openImp.dataset.openImportedDict; closeWordModal(); openDictionary(wid); return; }
+      if (t.closest('[data-recall-imported-batch]')) {
+        e.preventDefault();
+        const valid = lastImportedBatchIds.filter(id => !!getWordById(id));
+        if (!valid.length) { showToast('No imported batch available'); return; }
+        closeWordModal();
+        initRecallSessionForIds(valid, `Imported batch (${valid.length})`);
+        activeTab = 'recall';
+        render();
+        showToast(`Loaded ${valid.length} imported word(s) in Active Recall ✓`);
+        return;
+      }
+      const openImpFld = t.closest('[data-open-imported-folder]');
+      if (openImpFld) {
+        e.preventDefault();
+        const fid = openImpFld.dataset.openImportedFolder;
+        closeWordModal();
+        if (fid && state.folders.some(f => f.id === fid)) selectedFolderId = fid;
+        activeTab = 'saved';
+        render();
+        return;
+      }
+      if (t.closest('#dismissDictBatchBtn')) { e.preventDefault(); lastImportedBatchIds = []; render(); return; }
       if (t.closest('#closeScanModal')) { e.preventDefault(); closeScanModal(); return; }
       if (t.closest('#closeAuthModal')) { e.preventDefault(); closeAuthModal(); return; }
       if (t.closest('#closeStatsModal')) { e.preventDefault(); closeStatsModal(); return; }
       if (t.closest('#cwInlineFolderToggle')) { e.preventDefault(); toggleCwInlineFolder(); return; }
       if (t.closest('#cwInlineFolderCreateBtn')) { e.preventDefault(); createCwInlineEmptyFolder(); return; }
+      if (t.closest('#geminiInlineFolderToggle')) { e.preventDefault(); toggleGeminiInlineFolder(); return; }
+      if (t.closest('#geminiInlineFolderCreateBtn')) { e.preventDefault(); createGeminiInlineFolder(); return; }
       if (t.closest('#cwAutoFillBtn')) { e.preventDefault(); handleCwAutoFill(); return; }
       if (t.closest('#cwSubmitBtn')) { e.preventDefault(); handleCustomWordSubmit(); return; }
       if (t.closest('#quickFolderEmptyBtn')) { e.preventDefault(); createQuickFolder(false); return; }
@@ -7523,7 +7955,14 @@
       if (ifh) { ifh.textContent = ''; ifh.classList.add('hidden'); }
       const gTa = document.getElementById('geminiJsonInput');
       if (gTa) gTa.value = '';
+      const gfr = document.getElementById('geminiInlineFolderRow');
+      if (gfr) gfr.classList.add('hidden');
+      const gfn = document.getElementById('geminiInlineFolderName');
+      if (gfn) gfn.value = '';
+      const gfh = document.getElementById('geminiInlineFolderHint');
+      if (gfh) { gfh.textContent = ''; gfh.classList.add('hidden'); }
       setGeminiJsonStatus('');
+      updateGeminiBatchPreview();
       setWordModalMode('single');
       const af = document.getElementById('cwAutoFillBtn');
       if (af) { af.disabled = false; af.textContent = 'Auto-fill'; }
@@ -7789,6 +8228,29 @@
         const ta = document.getElementById('geminiJsonInput');
         if (ta) ta.value = '';
         setGeminiJsonStatus('');
+        updateGeminiBatchPreview();
+        return;
+      }
+      if (e.target.closest('#geminiAppendClipboardBtn')) {
+        e.preventDefault();
+        const ta = document.getElementById('geminiJsonInput');
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          navigator.clipboard.readText().then(txt => {
+            if (!txt || !txt.trim()) { showToast('Clipboard is empty'); return; }
+            if (ta) {
+              const cur = ta.value.trim();
+              ta.value = cur ? (cur + '\n\n=== NEXT WORD ===\n\n' + txt.trim()) : txt.trim();
+            }
+            updateGeminiBatchPreview();
+            showToast('Appended from clipboard ✓');
+          }).catch(() => {
+            if (ta) ta.focus();
+            showToast('Long-press the box and tap Paste');
+          });
+        } else {
+          if (ta) ta.focus();
+          showToast('Long-press the box and tap Paste');
+        }
         return;
       }
       if (e.target.closest('#geminiPasteClipboardBtn')) {
@@ -7798,6 +8260,7 @@
           navigator.clipboard.readText().then(txt => {
             if (!txt || !txt.trim()) { showToast('Clipboard is empty'); return; }
             if (ta) ta.value = txt;
+            updateGeminiBatchPreview();
             showToast('Pasted from clipboard ✓');
           }).catch(() => {
             if (ta) ta.focus();
@@ -7808,6 +8271,17 @@
           showToast('Long-press the box and tap Paste');
         }
       }
+    });
+    const geminiInputEl = document.getElementById('geminiJsonInput');
+    if (geminiInputEl) geminiInputEl.addEventListener('input', () => {
+      if (geminiPreviewTimer) clearTimeout(geminiPreviewTimer);
+      geminiPreviewTimer = setTimeout(updateGeminiBatchPreview, 150);
+    });
+    const geminiDupModeEl = document.getElementById('geminiJsonDupMode');
+    if (geminiDupModeEl) geminiDupModeEl.addEventListener('change', updateGeminiBatchPreview);
+    const geminiInlineNameEl = document.getElementById('geminiInlineFolderName');
+    if (geminiInlineNameEl) geminiInlineNameEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); createGeminiInlineFolder(); }
     });
     const cwInlineNameEl = document.getElementById('cwInlineFolderName');
     if (cwInlineNameEl) cwInlineNameEl.addEventListener('keydown', (e) => {
