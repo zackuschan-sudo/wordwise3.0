@@ -3729,7 +3729,9 @@
       solved: false, firstTry: true, choicesHidden: false,
       expandedOptionIds: [], exploredIds: [], recentIds: [],
       scheduledStepId: null, scheduledLabel: null, correctExpanded: false,
-      sessionCount: 0
+      sessionCount: 0,
+      folderIds: [],
+      folderPickerOpen: false
     };
 
     let distinguish = {
@@ -3956,6 +3958,48 @@
       const f = state.folders.find(x => x.id === folderId);
       return f ? f.name : 'Folder';
     }
+    function getPracticeFolderState() {
+      const rawIds = Array.isArray(practiceQuiz.folderIds) ? practiceQuiz.folderIds : [];
+      const validIds = [...new Set(rawIds)].filter(fid => fid === ALL_SAVED_ID || state.folders.some(f => f.id === fid));
+      if (validIds.length !== rawIds.length) practiceQuiz.folderIds = validIds;
+      const wordIdSet = new Set();
+      validIds.forEach(fid => getFolderWords(fid).forEach(wid => wordIdSet.add(wid)));
+      const words = [...wordIdSet].map(id => getWordById(id)).filter(Boolean);
+      return {
+        active: validIds.length > 0,
+        folderIds: validIds,
+        words,
+        labels: validIds.map(getFolderName)
+      };
+    }
+    function togglePracticeFolder(folderId) {
+      if (!folderId) return;
+      if (folderId === ALL_SAVED_ID) {
+        practiceQuiz.folderIds = (practiceQuiz.folderIds.length === 1 && practiceQuiz.folderIds[0] === ALL_SAVED_ID)
+          ? []
+          : [ALL_SAVED_ID];
+      } else {
+        const cur = (practiceQuiz.folderIds || []).filter(fid => fid !== ALL_SAVED_ID);
+        practiceQuiz.folderIds = cur.includes(folderId)
+          ? cur.filter(fid => fid !== folderId)
+          : [...cur, folderId];
+      }
+      practiceQuiz.recentIds = [];
+      buildQuestion(null, true);
+      render();
+    }
+    function startFolderPractice(folderIds = []) {
+      const cleaned = Array.isArray(folderIds)
+        ? [...new Set(folderIds)].filter(fid => fid === ALL_SAVED_ID || state.folders.some(f => f.id === fid))
+        : [];
+      practiceQuiz.folderIds = cleaned;
+      practiceQuiz.folderPickerOpen = false;
+      practiceQuiz.recentIds = [];
+      activeTab = 'practice';
+      buildQuestion(null, true);
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     function addWordToFolder(wordId, folderId, silent = false) {
       const f = state.folders.find(x => x.id === folderId);
       if (!f) return false;
@@ -4100,10 +4144,34 @@
     ================================================================ */
     function buildQuestion(forceWordId = null, isPractice = false) {
       const qObj = isPractice ? practiceQuiz : quiz;
-      const pool = getDeckWords(), all = getAllWords();
+      const pf = isPractice ? getPracticeFolderState() : null;
+      const pool = (pf && pf.active) ? pf.words : getDeckWords();
+      const all = getAllWords();
+      if (isPractice && pf.active && !forceWordId && pool.length === 0) {
+        practiceQuiz = {
+          ...qObj,
+          word: null,
+          options: [],
+          wrongSelected: [],
+          solved: false,
+          firstTry: true,
+          choicesHidden: false,
+          expandedOptionIds: [],
+          exploredIds: [],
+          scheduledStepId: null,
+          scheduledLabel: null,
+          correctExpanded: false,
+          sessionCount: qObj.sessionCount || 0,
+          folderIds: pf.folderIds,
+          folderPickerOpen: !!qObj.folderPickerOpen
+        };
+        return;
+      }
       let word = forceWordId ? getWordById(forceWordId) : null;
       if (!word) {
-        const cands = pool.filter(w => !qObj.recentIds.includes(w.id));
+        const recentCap = Math.min(10, Math.max(0, pool.length - 1));
+        const recentWindow = recentCap > 0 ? qObj.recentIds.slice(-recentCap) : [];
+        const cands = recentWindow.length ? pool.filter(w => !recentWindow.includes(w.id)) : pool;
         const pick = cands.length ? cands : pool;
         const dueSet = new Set(getDueIds());
         const weighted = [];
@@ -4119,7 +4187,7 @@
       shuffle(all).forEach(add);
       const dir = state.quizMode === 'mixed' ? ['en-zh', 'zh-en', 'en-def'][Math.floor(Math.random() * 3)] : state.quizMode;
       const nextState = { ...qObj, word, direction: dir, options: shuffle([word, ...distractors]), wrongSelected: [], solved: false, firstTry: true, choicesHidden: state.recallFirst, expandedOptionIds: [], exploredIds: [], scheduledStepId: null, scheduledLabel: null, correctExpanded: false };
-      if (isPractice) practiceQuiz = { ...nextState, sessionCount: qObj.sessionCount || 0 };
+      if (isPractice) practiceQuiz = { ...nextState, sessionCount: qObj.sessionCount || 0, folderIds: pf.folderIds, folderPickerOpen: !!qObj.folderPickerOpen };
       else quiz = nextState;
     }
 
@@ -5449,12 +5517,19 @@
     ================================================================ */
     function renderQuizView(isPractice = false) {
       let q = isPractice ? practiceQuiz : quiz;
-      if (!q.word || !getWordById(q.word.id)) {
+      const pf = isPractice ? getPracticeFolderState() : null;
+      if (isPractice && pf.active) {
+        if (pf.words.length > 0 && (!q.word || !pf.words.some(pw => pw.id === q.word.id))) {
+          buildQuestion(null, true);
+          q = practiceQuiz;
+        } else if (pf.words.length === 0 && q.word) {
+          buildQuestion(null, true);
+          q = practiceQuiz;
+        }
+      } else if (!q.word || !getWordById(q.word.id)) {
         buildQuestion(null, isPractice);
         q = isPractice ? practiceQuiz : quiz;
       }
-      const w = q.word, dir = q.direction;
-      const dirLabel = dir === 'en-zh' ? 'English → Chinese' : (dir === 'zh-en' ? 'Chinese → English' : 'English → Definition');
       const customOnlyCount = (state.customWords || []).filter(cw => cw && !cw.builtInOverride).length;
       const hasCustom = customOnlyCount > 0;
       const decks = [
@@ -5466,6 +5541,107 @@
         { id: 'mixed', label: 'Mixed' }, { id: 'en-zh', label: 'EN → 中文' },
         { id: 'zh-en', label: '中文 → EN' }, { id: 'en-def', label: 'EN → Def' }
       ];
+      const incCount = (state.folders.find(f => f.id === 'incorrect')?.wordIds || []).length;
+
+      let practiceFolderBtnHtml = '';
+      let practiceFolderPanelHtml = '';
+      let practiceFolderBannerHtml = '';
+      if (isPractice && pf) {
+        const isPickerOpen = !!practiceQuiz.folderPickerOpen;
+        const btnLabel = !pf.active
+          ? 'Folders ▾'
+          : (pf.folderIds.length === 1
+            ? `Folder: ${pf.labels[0]} (${pf.words.length}) ▾`
+            : `Folders (${pf.folderIds.length} · ${pf.words.length}) ▾`);
+        const btnActive = pf.active || isPickerOpen;
+        practiceFolderBtnHtml = `<button id="practiceFoldersBtn" type="button" aria-expanded="${isPickerOpen ? 'true' : 'false'}" aria-controls="practiceFolderPanel" class="px-2.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap transition-colors"
+          style="${btnActive ? 'border-color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, var(--card)); color: var(--primary);' : 'border-color: var(--border); background: var(--card); color: var(--foreground);'}">${esc(btnLabel)}</button>`;
+
+        if (isPickerOpen) {
+          const allSavedCount = getAllSavedWordIds().length;
+          const folderChips = [
+            { id: ALL_SAVED_ID, name: 'All Saved Words', count: allSavedCount },
+            ...state.folders.map(f => ({ id: f.id, name: f.name, count: getFolderWords(f.id).length }))
+          ];
+          const activeDeckLabel = decks.find(d => d.id === state.deck)?.label || 'All Decks';
+          const summaryHtml = pf.active
+            ? (pf.words.length > 0
+              ? `<span class="text-[var(--muted-foreground)]">Practicing across <strong>${pf.folderIds.length === 1 && pf.folderIds[0] === ALL_SAVED_ID ? 'All Saved Words' : `${pf.folderIds.length} folder${pf.folderIds.length === 1 ? '' : 's'}`}</strong> · ${pf.words.length} unique word(s)</span>`
+              : `<span class="tone-warning-text font-medium">Selected folder(s) have 0 words — pick another folder or clear to use a deck.</span>`)
+            : `<span class="text-[var(--muted-foreground)]">No folder filter active — currently using deck (<strong>${esc(activeDeckLabel)}</strong>). Tap any folders above to combine them.</span>`;
+          practiceFolderPanelHtml = `
+            <div id="practiceFolderPanel" class="card-surface rounded-2xl p-3.5 sm:p-4 space-y-3 anim-pop">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs sm:text-sm font-semibold text-[var(--foreground)]">Practice Across Folders</div>
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <button id="practiceSelectAllSavedBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--primary)]">All Saved (${allSavedCount})</button>
+                  <button id="practiceSelectAllFoldersBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--primary)]">Select All</button>
+                  <button id="practiceClearFoldersBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--primary)]">Clear · Use Deck</button>
+                  <button id="practiceCloseFolderPanelBtn" type="button" class="px-3 py-1 rounded-lg font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Done</button>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${folderChips.map(fc => {
+                  const selected = pf.folderIds.includes(fc.id);
+                  return `<button type="button" data-practice-folder="${esc(fc.id)}" aria-pressed="${selected ? 'true' : 'false'}" class="px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors"
+                    style="${selected ? 'border-color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, var(--card)); color: var(--primary);' : 'border-color: var(--border); background: var(--background); color: var(--foreground);'}">
+                    ${selected ? '<span aria-hidden="true">✓</span>' : ''}
+                    <span>${esc(fc.name)}</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums tone-muted-badge">${fc.count}</span>
+                  </button>`;
+                }).join('')}
+              </div>
+              <div class="text-xs pt-1 border-t border-[var(--border)]">${summaryHtml}</div>
+            </div>`;
+        } else if (pf.active) {
+          practiceFolderBannerHtml = `
+            <div class="rounded-xl border tone-primary-soft px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span>Practicing across: <strong>${esc(pf.labels.join(', '))}</strong> <span class="text-[var(--muted-foreground)] tabular-nums">(${pf.words.length} word${pf.words.length === 1 ? '' : 's'})</span></span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button id="practiceChangeFoldersBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--primary)]">Change folders</button>
+                <button id="practiceExitFoldersBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--primary)]">Exit folder mode</button>
+              </div>
+            </div>`;
+        }
+      }
+
+      const controlsBarHtml = `
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="deckSelect" aria-label="Vocabulary deck" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium">
+              ${decks.map(d => `<option value="${d.id}" ${state.deck === d.id ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}
+            </select>
+            ${practiceFolderBtnHtml}
+            <select id="modeSelect" aria-label="Quiz direction" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium">
+              ${modes.map(m => `<option value="${m.id}" ${state.quizMode === m.id ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            ${incCount > 0 ? `<button type="button" data-open-folder="incorrect" class="px-2.5 py-1.5 rounded-lg border tone-error text-xs font-medium">Incorrect saved: ${incCount}</button>` : ''}
+            <label class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer select-none">
+              <input id="recallFirstToggle" type="checkbox" ${state.recallFirst ? 'checked' : ''} class="accent-[var(--primary)]" />
+              <span class="font-medium">Recall first</span>
+            </label>
+          </div>
+        </div>
+        ${practiceFolderPanelHtml}
+        ${practiceFolderBannerHtml}`;
+
+      if (isPractice && pf && pf.active && pf.words.length === 0) {
+        return controlsBarHtml + `
+          <section class="card-surface rounded-2xl p-6 text-center space-y-3 anim-enter">
+            <p class="text-sm font-medium text-[var(--foreground)]">No words in <strong>${esc(pf.labels.join(', '))}</strong> yet.</p>
+            <p class="text-xs text-[var(--muted-foreground)]">Choose another folder, switch back to a deck, or save words into this folder first.</p>
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button id="practiceEmptyChooseBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Choose other folders</button>
+              <button id="practiceExitFoldersBtn" type="button" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Practice All Decks</button>
+              <button type="button" data-tab-switch="saved" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Open Saved Words</button>
+            </div>
+          </section>`;
+      }
+
+      const w = q.word, dir = q.direction;
+      const dirLabel = dir === 'en-zh' ? 'English → Chinese' : (dir === 'zh-en' ? 'Chinese → English' : 'English → Definition');
 
       const promptHtml = dir === 'zh-en'
         ? `<div class="text-2xl sm:text-3xl font-semibold tracking-tight leading-snug">${esc(zh(w))}</div>
@@ -5645,30 +5821,19 @@
           </div>`;
       }
 
-      const incCount = (state.folders.find(f => f.id === 'incorrect')?.wordIds || []).length;
-      return `
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <select id="deckSelect" aria-label="Vocabulary deck" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium">
-              ${decks.map(d => `<option value="${d.id}" ${state.deck === d.id ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}
-            </select>
-            <select id="modeSelect" aria-label="Quiz direction" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium">
-              ${modes.map(m => `<option value="${m.id}" ${state.quizMode === m.id ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            ${incCount > 0 ? `<button type="button" data-open-folder="incorrect" class="px-2.5 py-1.5 rounded-lg border tone-error text-xs font-medium">Incorrect saved: ${incCount}</button>` : ''}
-            <label class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer select-none">
-              <input id="recallFirstToggle" type="checkbox" ${state.recallFirst ? 'checked' : ''} class="accent-[var(--primary)]" />
-              <span class="font-medium">Recall first</span>
-            </label>
-          </div>
-        </div>
+      const wordFolderTag = (isPractice && pf && pf.active && !(pf.folderIds.length === 1 && pf.folderIds[0] === ALL_SAVED_ID))
+        ? (() => {
+            const names = pf.folderIds.filter(fid => getFolderWords(fid).includes(w.id)).map(getFolderName);
+            return names.length ? `<span class="px-2 py-0.5 rounded-full tone-muted-badge text-[11px] font-medium truncate max-w-[180px]" title="${esc(names.join(', '))}">${esc(names.join(', '))}</span>` : '';
+          })()
+        : '';
+      return controlsBarHtml + `
         <section class="card-surface rounded-2xl p-4 sm:p-6 anim-enter">
-          <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--border)] text-xs text-[var(--muted-foreground)]">
             <div class="flex flex-wrap items-center gap-2">
               <span class="font-medium">${esc(dirLabel)}</span>
-              ${isPractice ? '<span class="px-2 py-0.5 rounded-full border tone-primary-soft text-[11px] font-semibold" style="color: var(--primary);">Practice · Stats Off</span>' : ''}
+              ${isPractice ? `<span class="px-2 py-0.5 rounded-full border tone-primary-soft text-[11px] font-semibold" style="color: var(--primary);">${pf && pf.active ? 'Folder Practice · Stats Off' : 'Practice · Stats Off'}</span>` : ''}
+              ${wordFolderTag}
             </div>
             <span class="tabular-nums">${isPractice ? `Practiced: ${q.sessionCount || 0}` : `Answered: ${state.stats.answered}`}</span>
           </div>
@@ -6533,8 +6698,11 @@
               </div>
               <div class="text-xs text-[var(--muted-foreground)] tabular-nums">${activeIds.length} word(s) · Wrong 1st try: ${wrongFirstCount} · Recalled: ${recalledCount}</div>
             </div>
-            <button id="recallFolderBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl text-xs font-semibold ${activeIds.length === 0 ? 'opacity-50' : 'hover:opacity-95'}"
-              style="background: var(--primary); color: var(--primary-foreground);">Recall this folder (${activeIds.length})</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="practiceFolderBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-semibold ${activeIds.length === 0 ? 'opacity-50' : 'hover:border-[var(--primary)]'}">${selectedFolderId === ALL_SAVED_ID ? 'Practice all saved' : 'Practice this folder'} (${activeIds.length})</button>
+              <button id="recallFolderBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl text-xs font-semibold ${activeIds.length === 0 ? 'opacity-50' : 'hover:opacity-95'}"
+                style="background: var(--primary); color: var(--primary-foreground);">Recall this folder (${activeIds.length})</button>
+            </div>
           </div>
           <input id="folderSearchInput" type="search" value="${esc(folderSearch)}" placeholder="Search words in this folder..."
             class="w-full px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />
@@ -9074,7 +9242,23 @@
       // Quiz & Practice
       const isPrac = activeTab === 'practice';
       const curQ = isPrac ? practiceQuiz : quiz;
-      const ds = document.getElementById('deckSelect'); if (ds) ds.onchange = () => { state.deck = ds.value; saveState(); buildQuestion(null, isPrac); render(); };
+      const ds = document.getElementById('deckSelect'); if (ds) ds.onchange = () => { state.deck = ds.value; if (isPrac && practiceQuiz.folderIds.length) { practiceQuiz.folderIds = []; practiceQuiz.folderPickerOpen = false; practiceQuiz.recentIds = []; } saveState(); buildQuestion(null, isPrac); render(); };
+      const pfb = document.getElementById('practiceFoldersBtn'); if (pfb) pfb.onclick = () => { practiceQuiz.folderPickerOpen = !practiceQuiz.folderPickerOpen; render(); };
+      const pcfp = document.getElementById('practiceCloseFolderPanelBtn'); if (pcfp) pcfp.onclick = () => { practiceQuiz.folderPickerOpen = false; render(); };
+      const pcfb = document.getElementById('practiceChangeFoldersBtn'); if (pcfb) pcfb.onclick = () => { practiceQuiz.folderPickerOpen = true; render(); };
+      const pecb = document.getElementById('practiceEmptyChooseBtn'); if (pecb) pecb.onclick = () => { practiceQuiz.folderPickerOpen = true; render(); };
+      const exitPracticeFolders = () => { practiceQuiz.folderIds = []; practiceQuiz.folderPickerOpen = false; practiceQuiz.recentIds = []; buildQuestion(null, true); render(); };
+      const pefb = document.getElementById('practiceExitFoldersBtn'); if (pefb) pefb.onclick = exitPracticeFolders;
+      const pclr = document.getElementById('practiceClearFoldersBtn'); if (pclr) pclr.onclick = exitPracticeFolders;
+      const psas = document.getElementById('practiceSelectAllSavedBtn'); if (psas) psas.onclick = () => { practiceQuiz.folderIds = [ALL_SAVED_ID]; practiceQuiz.recentIds = []; buildQuestion(null, true); render(); };
+      const psaf = document.getElementById('practiceSelectAllFoldersBtn'); if (psaf) psaf.onclick = () => {
+        const nonEmpty = state.folders.filter(f => getFolderWords(f.id).length > 0).map(f => f.id);
+        practiceQuiz.folderIds = nonEmpty.length ? nonEmpty : state.folders.map(f => f.id);
+        practiceQuiz.recentIds = [];
+        buildQuestion(null, true);
+        render();
+      };
+      document.querySelectorAll('[data-practice-folder]').forEach(b => b.onclick = () => togglePracticeFolder(b.dataset.practiceFolder));
       const ms = document.getElementById('modeSelect'); if (ms) ms.onchange = () => { state.quizMode = ms.value; saveState(); buildQuestion(null, isPrac); render(); };
       const rf = document.getElementById('recallFirstToggle'); if (rf) rf.onchange = () => { state.recallFirst = rf.checked; if (!curQ.solved) curQ.choicesHidden = state.recallFirst; saveState(); render(); };
       const rc = document.getElementById('revealChoicesBtn'); if (rc) rc.onclick = () => { curQ.choicesHidden = false; render(); };
@@ -9254,6 +9438,7 @@
           }
         }
       };
+      const pracFBtn = document.getElementById('practiceFolderBtn'); if (pracFBtn) pracFBtn.onclick = () => startFolderPractice([selectedFolderId]);
       const recFBtn = document.getElementById('recallFolderBtn'); if (recFBtn) recFBtn.onclick = () => { activeTab = 'recall'; initRecallSession(selectedFolderId); render(); };
       const ssb = document.getElementById('savedScanBtn'); if (ssb) ssb.onclick = openScanModal;
       const fsi = document.getElementById('folderSearchInput'); if (fsi) fsi.oninput = () => { const pos = fsi.selectionStart; folderSearch = fsi.value; render(); const n = document.getElementById('folderSearchInput'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
@@ -10078,6 +10263,7 @@
       if (activeTab === 'quiz' || activeTab === 'practice') {
         const isPrac = activeTab === 'practice';
         const curQ = isPrac ? practiceQuiz : quiz;
+        if (!curQ.word) return;
         if (e.key === ' ' && curQ.choicesHidden) { e.preventDefault(); curQ.choicesHidden = false; render(); }
         else if (['1','2','3','4'].includes(e.key) && !curQ.solved && !curQ.choicesHidden) { const o = curQ.options[Number(e.key)-1]; if (o) selectQuizOption(o.id, isPrac); }
         else if (curQ.solved && (e.key === 'Enter' || e.key === 'ArrowRight')) { e.preventDefault(); buildQuestion(null, isPrac); render(); }
