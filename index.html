@@ -327,7 +327,7 @@
         </div>
         <div class="min-w-0">
           <h1 class="text-base sm:text-lg font-semibold tracking-tight leading-tight">WordWise</h1>
-          <p class="text-xs text-[var(--muted-foreground)] truncate">Quiz · Active Recall · Pronunciation · Dictionary · Notes</p>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">Quiz · Practice · Active Recall · Pronunciation · Dictionary · Notes</p>
         </div>
       </div>
 
@@ -395,6 +395,7 @@
       <div id="mobileNavMenu" class="hidden card-surface rounded-xl p-2.5 anim-pop">
         <div class="mobile-nav-grid">
           <button data-tab="quiz" type="button" class="nav-tab mobile-nav-item"><span>Quiz</span></button>
+          <button data-tab="practice" type="button" class="nav-tab mobile-nav-item"><span>Practice</span></button>
           <button data-tab="recall" type="button" class="nav-tab mobile-nav-item"><span>Active Recall</span><span id="dueBadgeMob" class="hidden px-1.5 py-0.5 rounded-full text-xs font-semibold tabular-nums" style="background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning);">0</span></button>
           <button data-tab="pronunciation" type="button" class="nav-tab mobile-nav-item"><span>Pronunciation</span></button>
           <button data-tab="dict" type="button" class="nav-tab mobile-nav-item"><span>Dictionary</span></button>
@@ -409,6 +410,10 @@
       <button data-tab="quiz" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
         <span>Quiz</span>
+      </button>
+      <button data-tab="practice" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        <span>Practice</span>
       </button>
       <button data-tab="recall" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7c0 2.5-1.3 4.7-3.3 6-.5.3-.7.8-.7 1.4V17H9v-.6c0-.6-.2-1.1-.7-1.4A7 7 0 0 1 12 2z"/><path d="M9 21h6"/></svg>
@@ -2289,6 +2294,7 @@
       }
       if (!getWordById(dictWordId)) dictWordId = 'reply';
       buildQuestion();
+      if (practiceQuiz.word) buildQuestion(null, true);
       if (activeTab === 'recall') initRecallSession(recall.folderFilterId || null);
     }
 
@@ -3092,6 +3098,14 @@
       exploredIds: [], recentIds: []
     };
 
+    let practiceQuiz = {
+      word: null, direction: 'en-zh', options: [], wrongSelected: [],
+      solved: false, firstTry: true, choicesHidden: false,
+      expandedOptionIds: [], exploredIds: [], recentIds: [],
+      scheduledStepId: null, scheduledLabel: null, correctExpanded: false,
+      sessionCount: 0
+    };
+
     let recall = {
       queue: [], currentId: null, revealed: false, typed: '',
       hintLevel: 0, checkResult: null, matchedSyn: null,
@@ -3442,18 +3456,19 @@
     /* ================================================================
        QUIZ ENGINE (INLINE EXPLORER — Move Image 1 → Image 2!)
     ================================================================ */
-    function buildQuestion(forceWordId = null) {
+    function buildQuestion(forceWordId = null, isPractice = false) {
+      const qObj = isPractice ? practiceQuiz : quiz;
       const pool = getDeckWords(), all = getAllWords();
       let word = forceWordId ? getWordById(forceWordId) : null;
       if (!word) {
-        const cands = pool.filter(w => !quiz.recentIds.includes(w.id));
+        const cands = pool.filter(w => !qObj.recentIds.includes(w.id));
         const pick = cands.length ? cands : pool;
         const dueSet = new Set(getDueIds());
         const weighted = [];
         pick.forEach(w => { const wt = dueSet.has(w.id) ? 3 : (isMastered(w.id) ? 1 : 2); for (let i = 0; i < wt; i++) weighted.push(w); });
         word = weighted[Math.floor(Math.random() * weighted.length)] || pool[0];
       }
-      quiz.recentIds = [...quiz.recentIds.slice(-10), word.id];
+      qObj.recentIds = [...qObj.recentIds.slice(-10), word.id];
       const distractors = [], used = new Set([word.id]);
       const add = (w) => { if (w && !used.has(w.id) && distractors.length < 3 && !isSpellingMatch(w.en, word.en)) { used.add(w.id); distractors.push(w); } };
       if (Array.isArray(word.confusables)) shuffle(word.confusables).forEach(cid => add(getWordById(cid)));
@@ -3461,83 +3476,106 @@
       shuffle(all.filter(w => w.deck === word.deck)).forEach(add);
       shuffle(all).forEach(add);
       const dir = state.quizMode === 'mixed' ? ['en-zh', 'zh-en', 'en-def'][Math.floor(Math.random() * 3)] : state.quizMode;
-      quiz = { ...quiz, word, direction: dir, options: shuffle([word, ...distractors]), wrongSelected: [], solved: false, firstTry: true, choicesHidden: state.recallFirst, expandedOptionIds: [], exploredIds: [], scheduledStepId: null, scheduledLabel: null, correctExpanded: false };
+      const nextState = { ...qObj, word, direction: dir, options: shuffle([word, ...distractors]), wrongSelected: [], solved: false, firstTry: true, choicesHidden: state.recallFirst, expandedOptionIds: [], exploredIds: [], scheduledStepId: null, scheduledLabel: null, correctExpanded: false };
+      if (isPractice) practiceQuiz = { ...nextState, sessionCount: qObj.sessionCount || 0 };
+      else quiz = nextState;
     }
 
-    function selectQuizOption(optionId) {
-      if (!quiz.word || quiz.solved || quiz.choicesHidden || quiz.wrongSelected.includes(optionId)) return;
-      const meta = ensureMeta(quiz.word.id);
+    function selectQuizOption(optionId, isPractice = false) {
+      const qObj = isPractice ? practiceQuiz : quiz;
+      if (!qObj.word || qObj.solved || qObj.choicesHidden || qObj.wrongSelected.includes(optionId)) return;
+      const chosenOpt = qObj.options.find(o => o.id === optionId);
+      const isRightOpt = optionId === qObj.word.id || (chosenOpt && isSpellingMatch(chosenOpt.en, qObj.word.en));
+      if (isPractice) {
+        if (isRightOpt) {
+          qObj.solved = true;
+          qObj.sessionCount = (qObj.sessionCount || 0) + 1;
+          render();
+        } else {
+          qObj.firstTry = false;
+          qObj.wrongSelected.push(optionId);
+          render();
+          const el = document.querySelector(`[data-option-wrap="${optionId}"]`);
+          if (el) el.classList.add('anim-shake');
+        }
+        return;
+      }
+      const meta = ensureMeta(qObj.word.id);
       recordStudyActivityToday();
-      const chosenOpt = quiz.options.find(o => o.id === optionId);
-      const isRightOpt = optionId === quiz.word.id || (chosenOpt && isSpellingMatch(chosenOpt.en, quiz.word.en));
       if (isRightOpt) {
-        quiz.solved = true;
+        qObj.solved = true;
         state.stats.answered += 1;
         state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
         meta.quizAttempts += 1;
         meta.u = Date.now();
-        recordQuestionResult(quiz.firstTry);
-        if (quiz.firstTry) {
+        recordQuestionResult(qObj.firstTry);
+        if (qObj.firstTry) {
           if (meta.firstAttemptCorrect === null) meta.firstAttemptCorrect = true;
           meta.quizCorrectCount += 1;
           state.stats.correctFirstTry += 1;
           state.stats.streak += 1;
           state.stats.bestStreak = Math.max(state.stats.bestStreak, state.stats.streak);
-          if (!state.srs[quiz.word.id]) state.srs[quiz.word.id] = { reps: 1, interval: 1, ease: 2.5, due: Date.now() + DAY, lapses: 0, u: Date.now() };
+          if (!state.srs[qObj.word.id]) state.srs[qObj.word.id] = { reps: 1, interval: 1, ease: 2.5, due: Date.now() + DAY, lapses: 0, u: Date.now() };
         } else {
           state.stats.streak = 0;
         }
         saveState(); render();
       } else {
-        quiz.firstTry = false;
-        quiz.wrongSelected.push(optionId);
+        qObj.firstTry = false;
+        qObj.wrongSelected.push(optionId);
         state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
         state.stats.streak = 0;
         if (meta.firstAttemptCorrect === null) meta.firstAttemptCorrect = false;
         meta.quizWrongCount += 1;
         meta.lastWrongAt = Date.now();
         meta.u = meta.lastWrongAt;
-        if (!state.stats.missedIds.includes(quiz.word.id)) state.stats.missedIds.push(quiz.word.id);
+        if (!state.stats.missedIds.includes(qObj.word.id)) state.stats.missedIds.push(qObj.word.id);
         const inc = ensureIncorrectFolder();
-        if (!inc.wordIds.includes(quiz.word.id)) inc.wordIds.push(quiz.word.id);
-        enqueueForRecall(quiz.word.id, false);
+        if (!inc.wordIds.includes(qObj.word.id)) inc.wordIds.push(qObj.word.id);
+        enqueueForRecall(qObj.word.id, false);
         saveState(); render();
         const el = document.querySelector(`[data-option-wrap="${optionId}"]`);
         if (el) el.classList.add('anim-shake');
       }
     }
 
-    function toggleInlineOption(optionId) {
-      if (!quiz.solved || optionId === quiz.word.id) return;
-      if (quiz.expandedOptionIds.includes(optionId)) {
-        quiz.expandedOptionIds = quiz.expandedOptionIds.filter(id => id !== optionId);
+    function toggleInlineOption(optionId, isPractice = false) {
+      const qObj = isPractice ? practiceQuiz : quiz;
+      if (!qObj.solved || optionId === qObj.word.id) return;
+      if (qObj.expandedOptionIds.includes(optionId)) {
+        qObj.expandedOptionIds = qObj.expandedOptionIds.filter(id => id !== optionId);
       } else {
-        quiz.expandedOptionIds.push(optionId);
-        if (!quiz.exploredIds.includes(optionId)) {
-          quiz.exploredIds.push(optionId);
-          state.stats.exploredCount += 1;
-          if (!state.stats.exploredIds.includes(optionId)) state.stats.exploredIds.push(optionId);
-          saveState();
+        qObj.expandedOptionIds.push(optionId);
+        if (!qObj.exploredIds.includes(optionId)) {
+          qObj.exploredIds.push(optionId);
+          if (!isPractice) {
+            state.stats.exploredCount += 1;
+            if (!state.stats.exploredIds.includes(optionId)) state.stats.exploredIds.push(optionId);
+            saveState();
+          }
         }
       }
       render();
     }
 
-    function toggleAllIncorrectInline() {
-      const incIds = quiz.options.filter(o => o.id !== quiz.word.id).map(o => o.id);
-      const allOpen = incIds.every(id => quiz.expandedOptionIds.includes(id));
+    function toggleAllIncorrectInline(isPractice = false) {
+      const qObj = isPractice ? practiceQuiz : quiz;
+      const incIds = qObj.options.filter(o => o.id !== qObj.word.id).map(o => o.id);
+      const allOpen = incIds.every(id => qObj.expandedOptionIds.includes(id));
       if (allOpen) {
-        quiz.expandedOptionIds = [];
+        qObj.expandedOptionIds = [];
       } else {
-        quiz.expandedOptionIds = [...incIds];
+        qObj.expandedOptionIds = [...incIds];
         incIds.forEach(id => {
-          if (!quiz.exploredIds.includes(id)) {
-            quiz.exploredIds.push(id);
-            state.stats.exploredCount += 1;
-            if (!state.stats.exploredIds.includes(id)) state.stats.exploredIds.push(id);
+          if (!qObj.exploredIds.includes(id)) {
+            qObj.exploredIds.push(id);
+            if (!isPractice) {
+              state.stats.exploredCount += 1;
+              if (!state.stats.exploredIds.includes(id)) state.stats.exploredIds.push(id);
+            }
           }
         });
-        saveState();
+        if (!isPractice) saveState();
       }
       render();
     }
@@ -4492,7 +4530,7 @@
       if (nBadge) { nBadge.textContent = notesCount; nBadge.classList.toggle('hidden', notesCount === 0); }
       const nMob = document.getElementById('notesBadgeMob');
       if (nMob) { nMob.textContent = notesCount; nMob.classList.toggle('hidden', notesCount === 0); }
-      const tabNames = { quiz: 'Quiz', recall: 'Active Recall', pronunciation: 'Pronunciation', dict: 'Dictionary', saved: 'Saved Words', bank: 'Word Bank', notes: 'Notes' };
+      const tabNames = { quiz: 'Quiz', practice: 'Practice', recall: 'Active Recall', pronunciation: 'Pronunciation', dict: 'Dictionary', saved: 'Saved Words', bank: 'Word Bank', notes: 'Notes' };
       const mobLbl = document.getElementById('mobileNavCurrentLabel');
       if (mobLbl) mobLbl.textContent = tabNames[activeTab] || 'Quiz';
 
@@ -4516,7 +4554,7 @@
       });
 
       const bar = document.getElementById('shortcutBar');
-      if (activeTab === 'quiz') bar.innerHTML = '<span><kbd class="kbd">1</kbd>–<kbd class="kbd">4</kbd> choose</span><span><kbd class="kbd">Space</kbd> reveal</span><span><kbd class="kbd">E</kbd> expand wrong options</span><span><kbd class="kbd">Enter</kbd> next</span>';
+      if (activeTab === 'quiz' || activeTab === 'practice') bar.innerHTML = '<span><kbd class="kbd">1</kbd>–<kbd class="kbd">4</kbd> choose</span><span><kbd class="kbd">Space</kbd> reveal</span><span><kbd class="kbd">E</kbd> expand wrong options</span><span><kbd class="kbd">Enter</kbd> next</span>';
       else if (activeTab === 'recall') bar.innerHTML = '<span><kbd class="kbd">Space</kbd> reveal</span><span><kbd class="kbd">1</kbd>–<kbd class="kbd">7</kbd> schedule (1m · 10m · 20m · 1h · 4h · Good · Easy)</span>';
       else if (activeTab === 'pronunciation') bar.innerHTML = '<span>Type any word or pick from the list · Speed, US/UK, Record &amp; Speak Test.</span>';
       else if (activeTab === 'saved') bar.innerHTML = '<span>Folders auto-sync into All Saved Words · Full per-attempt recall logs.</span>';
@@ -4592,7 +4630,7 @@
             <div class="text-lg font-semibold tabular-nums mt-0.5">${ageDays} day${ageDays === 1 ? '' : 's'}</div>
           </div>
           <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
-            <div class="text-xs text-[var(--muted-foreground)]">Answer Streak (quiz)</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Answer Streak (Quiz)</div>
             <div class="text-lg font-semibold tabular-nums mt-0.5">${state.stats.streak || 0} <span class="text-xs font-normal text-[var(--muted-foreground)]">/ best ${state.stats.bestStreak || 0}</span></div>
           </div>
           <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
@@ -4659,9 +4697,13 @@
     /* ================================================================
        VIEW 1: QUIZ (Move Image 1 -> Image 2: inline explanations!)
     ================================================================ */
-    function renderQuizView() {
-      if (!quiz.word || !getWordById(quiz.word.id)) buildQuestion();
-      const w = quiz.word, dir = quiz.direction;
+    function renderQuizView(isPractice = false) {
+      let q = isPractice ? practiceQuiz : quiz;
+      if (!q.word || !getWordById(q.word.id)) {
+        buildQuestion(null, isPractice);
+        q = isPractice ? practiceQuiz : quiz;
+      }
+      const w = q.word, dir = q.direction;
       const dirLabel = dir === 'en-zh' ? 'English → Chinese' : (dir === 'zh-en' ? 'Chinese → English' : 'English → Definition');
       const customOnlyCount = (state.customWords || []).filter(cw => cw && !cw.builtInOverride).length;
       const hasCustom = customOnlyCount > 0;
@@ -4692,18 +4734,19 @@
              ${folderBtnHtml(w.id)}
            </div>`;
 
-      const incorrectOpts = quiz.options.filter(o => o.id !== w.id);
-      const exploredCount = incorrectOpts.filter(o => quiz.exploredIds.includes(o.id)).length;
-      const allIncorrectExpanded = incorrectOpts.every(o => quiz.expandedOptionIds.includes(o.id));
+      const incorrectOpts = q.options.filter(o => o.id !== w.id);
+      const exploredCount = incorrectOpts.filter(o => q.exploredIds.includes(o.id)).length;
+      const allIncorrectExpanded = incorrectOpts.every(o => q.expandedOptionIds.includes(o.id));
 
+      const solvedRetryMsg = isPractice ? 'Got it! (Practice — stats unaffected)' : 'Got it! Saved in Incorrect Words folder';
       const correctInRecall = !!(state.srs[w.id] && state.srs[w.id].due <= Date.now());
-      const correctCardHtml = (quiz.solved && quiz.correctExpanded) ? `
+      const correctCardHtml = (q.solved && q.correctExpanded) ? `
         <div class="px-3.5 sm:px-4 pb-3.5 pt-3 border-t space-y-2.5 anim-pop" style="border-color: color-mix(in srgb, var(--success) 30%, var(--border));">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-sm font-semibold text-[var(--foreground)]">${esc(w.en)}</span>
             <span class="text-xs text-[var(--muted-foreground)]">(${esc(w.pos)})</span>
             <span class="text-xs text-[var(--muted-foreground)]">—</span>
-            <span class="text-sm font-semibold tone-success-text">${quiz.firstTry ? 'Correct on the first try' : 'Got it! Saved in Incorrect Words folder'}</span>
+            <span class="text-sm font-semibold tone-success-text">${q.firstTry ? 'Correct on the first try' : solvedRetryMsg}</span>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             ${speakBtnHtml(w.en, 'Hear')}
@@ -4717,27 +4760,27 @@
           ${w.ex ? `<div class="text-xs sm:text-sm pt-1.5 border-t" style="border-color: color-mix(in srgb, var(--success) 25%, var(--border));"><p class="italic">“${esc(w.ex)}”</p>${exZh(w) ? `<p class="text-xs text-[var(--muted-foreground)] mt-0.5">${esc(exZh(w))}</p>` : ''}</div>` : ''}
         </div>` : '';
 
-      const optionsHtml = quiz.options.map((opt, idx) => {
-        const isWrong = quiz.wrongSelected.includes(opt.id);
+      const optionsHtml = q.options.map((opt, idx) => {
+        const isWrong = q.wrongSelected.includes(opt.id);
         const isCorrect = opt.id === w.id;
-        const isCorrectSolved = quiz.solved && isCorrect;
-        const isExplored = quiz.exploredIds.includes(opt.id);
-        const isExpanded = quiz.solved && !isCorrect && quiz.expandedOptionIds.includes(opt.id);
+        const isCorrectSolved = q.solved && isCorrect;
+        const isExplored = q.exploredIds.includes(opt.id);
+        const isExpanded = q.solved && !isCorrect && q.expandedOptionIds.includes(opt.id);
 
         let textHtml = dir === 'en-zh'
           ? `<span class="font-medium text-sm sm:text-base">${esc(zh(opt))}</span>`
           : (dir === 'zh-en'
-            ? `<span class="font-semibold text-sm sm:text-base">${esc(opt.en)}</span>${isWrong || quiz.solved ? `<span class="ml-2 text-xs font-mono text-[var(--muted-foreground)]">${esc(opt.ipa || '')}</span>` : ''}`
+            ? `<span class="font-semibold text-sm sm:text-base">${esc(opt.en)}</span>${isWrong || q.solved ? `<span class="ml-2 text-xs font-mono text-[var(--muted-foreground)]">${esc(opt.ipa || '')}</span>` : ''}`
             : `<span class="text-sm leading-snug">${esc(opt.def)}</span>`);
 
         let extraClass = 'border-[var(--border)] bg-[var(--card)]', statusTag = '';
         if (isCorrectSolved) {
           extraClass = 'tone-success';
-          statusTag = `<span class="text-xs font-semibold tone-success-text shrink-0">Correct ✓ · ${quiz.correctExpanded ? 'Hide ▲' : 'Learn ▼'}</span>`;
-        } else if (isWrong && !quiz.solved) {
+          statusTag = `<span class="text-xs font-semibold tone-success-text shrink-0">Correct ✓ · ${q.correctExpanded ? 'Hide ▲' : 'Learn ▼'}</span>`;
+        } else if (isWrong && !q.solved) {
           extraClass = 'tone-error opacity-90';
-          statusTag = '<span class="text-xs font-medium tone-error-text shrink-0">Saved to Incorrect</span>';
-        } else if (quiz.solved) {
+          statusTag = `<span class="text-xs font-medium tone-error-text shrink-0">${isPractice ? 'Not this one' : 'Saved to Incorrect'}</span>`;
+        } else if (q.solved) {
           extraClass = isExpanded ? 'tone-primary-soft' : 'border-[var(--border)] bg-[var(--card)]';
           statusTag = isExpanded
             ? '<span class="text-xs font-medium shrink-0" style="color: var(--primary);">Hide ▲</span>'
@@ -4747,7 +4790,7 @@
         }
 
         // Inline brief clue if clicked wrongly BEFORE solving
-        const inlineClue = isWrong && !quiz.solved
+        const inlineClue = isWrong && !q.solved
           ? `<div class="mt-2 pt-2 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)] flex flex-wrap items-center justify-between gap-2">
                <span><strong class="text-[var(--foreground)]">${esc(opt.en)}</strong> (${esc(opt.pos)}) means <em>${esc(zh(opt))}</em> — try again!</span>
                <div class="flex items-center gap-1.5">${speakBtnHtml(opt.en, 'Hear')}${geminiBtnHtml(opt.en, 'Ask Gemini')}</div>
@@ -4789,10 +4832,10 @@
             </div>`;
         }
 
-        if (isCorrectSolved && quiz.correctExpanded) inlineExplanation = correctCardHtml;
+        if (isCorrectSolved && q.correctExpanded) inlineExplanation = correctCardHtml;
 
         // Compact "Ask Gemini" link under every option once answered correctly
-        const optionAskGeminiFooter = (quiz.solved && !isExpanded && !(isCorrect && quiz.correctExpanded)) ? `
+        const optionAskGeminiFooter = (q.solved && !isExpanded && !(isCorrect && q.correctExpanded)) ? `
           <div class="px-3.5 sm:px-4 pb-2.5 flex flex-wrap items-center gap-1.5">
             ${speakBtnHtml(opt.en, 'Hear')}
             ${geminiBtnHtml(opt.en, 'Ask Gemini')}
@@ -4800,7 +4843,7 @@
 
         return `
           <div data-option-wrap="${esc(opt.id)}" class="choice-wrap rounded-xl border overflow-hidden ${extraClass}">
-            <button type="button" data-option-id="${esc(opt.id)}" ${(isWrong && !quiz.solved) || quiz.choicesHidden ? 'disabled' : ''}
+            <button type="button" data-option-id="${esc(opt.id)}" ${(isWrong && !q.solved) || q.choicesHidden ? 'disabled' : ''}
               class="choice-btn w-full text-left px-3.5 sm:px-4 py-3">
               <div class="flex items-start gap-3">
                 <span class="kbd mt-0.5 shrink-0">${idx + 1}</span>
@@ -4816,14 +4859,14 @@
       }).join('');
 
       let postAnswerHtml = '';
-      if (quiz.solved) {
+      if (q.solved) {
         postAnswerHtml = `
           <div class="mt-5 pt-4 border-t border-[var(--border)] anim-enter space-y-3.5">
             <div class="flex flex-wrap items-center gap-1.5 px-1">
               <span class="text-sm font-semibold text-[var(--foreground)]">${esc(w.en)}</span>
               <span class="text-xs text-[var(--muted-foreground)]">(${esc(w.pos)})</span>
               <span class="text-xs text-[var(--muted-foreground)]">—</span>
-              <span class="text-sm font-semibold tone-success-text">${quiz.firstTry ? 'Correct on the first try' : 'Got it! Saved in Incorrect Words folder'}</span>
+              <span class="text-sm font-semibold tone-success-text">${q.firstTry ? 'Correct on the first try' : solvedRetryMsg}</span>
             </div>
 
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
@@ -4839,12 +4882,12 @@
             <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span class="font-semibold text-[var(--foreground)]">Queue “${esc(w.en)}” for Active Recall</span>
-                <span class="text-[var(--muted-foreground)]">${quiz.scheduledLabel ? `<span class="tone-success-text font-semibold">✓ Scheduled: ${esc(quiz.scheduledLabel)}</span>` : 'Pick first-recall interval'}</span>
+                <span class="text-[var(--muted-foreground)]">${q.scheduledLabel ? `<span class="tone-success-text font-semibold">✓ Scheduled: ${esc(q.scheduledLabel)}</span>` : 'Pick first-recall interval'}</span>
               </div>
               <div class="flex flex-wrap gap-1.5">
                 ${SCHEDULE_STEPS.map(step => {
                   const disp = step.fixedMs ? step.sub : (step.sm2 === 'good' ? '1d' : '4d');
-                  const picked = quiz.scheduledStepId === step.id;
+                  const picked = q.scheduledStepId === step.id;
                   return `<button type="button" data-quiz-schedule="${step.id}" class="quiz-sched-pill ${picked ? 'is-picked' : ''}">${esc(step.label)} (${esc(disp)})</button>`;
                 }).join('')}
               </div>
@@ -4873,13 +4916,16 @@
         </div>
         <section class="card-surface rounded-2xl p-4 sm:p-6 anim-enter">
           <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--border)] text-xs text-[var(--muted-foreground)]">
-            <span class="font-medium">${esc(dirLabel)}</span>
-            <span class="tabular-nums">Answered: ${state.stats.answered}</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-medium">${esc(dirLabel)}</span>
+              ${isPractice ? '<span class="px-2 py-0.5 rounded-full border tone-primary-soft text-[11px] font-semibold" style="color: var(--primary);">Practice · Stats Off</span>' : ''}
+            </div>
+            <span class="tabular-nums">${isPractice ? `Practiced: ${q.sessionCount || 0}` : `Answered: ${state.stats.answered}`}</span>
           </div>
           ${promptHtml}
           <div class="relative mt-4">
-            <div class="space-y-2.5 ${quiz.choicesHidden ? 'recall-blur' : 'recall-revealed'}">${optionsHtml}</div>
-            ${quiz.choicesHidden ? `
+            <div class="space-y-2.5 ${q.choicesHidden ? 'recall-blur' : 'recall-revealed'}">${optionsHtml}</div>
+            ${q.choicesHidden ? `
               <div class="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
                 <div class="px-4 py-3 rounded-xl card-surface max-w-sm">
                   <p class="text-sm font-medium">Think of the meaning first</p>
@@ -5296,10 +5342,12 @@
       '=== NEXT WORD ===\n' +
       '- Do NOT use --- anywhere inside or between entries.\n' +
       '- Use Traditional Chinese written form (書面語) only.\n' +
-      '- When extracting 3+ words, keep each entry crisp: 3–4 sample sentences, 4–5 synonyms/antonyms, 3–4 table rows, 3–4 practice items. If approaching output limits, finish the current word completely and stop after a complete word rather than cutting off mid-entry.\n\n' +
+      '- When extracting 3+ words, keep each entry crisp: 3–4 sample sentences, 4–5 synonyms/antonyms, 3–4 table rows, 3–4 practice items. If approaching output limits, finish the current word completely and stop after a complete word rather than cutting off mid-entry.\n' +
+      '- Always include the CEFR English Level (A1, A2, B1, B2, C1, or C2) for each word (e.g., "English Level: B2" — like Feasible : B2).\n\n' +
       'Template for EACH word:\n\n' +
       'Word (繁體中文釋義1 / 繁體中文釋義2)\n' +
       'Part of Speech: Adjective\n' +
+      'English Level: B2\n' +
       'Formality Level: Neutral to Formal (brief context note)\n' +
       'Meaning:\n' +
       ' * (Part of Speech): Clear English definition (繁體中文釋義).\n' +
@@ -5454,11 +5502,23 @@
       return { before: q + ' ', after: '', options, answer: effAnswer, explain };
     }
 
+    function extractShortCefrLevel(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      const rangeM = s.match(/\b(A1|A2|B1|B2|C1|C2)\s*[–—-]\s*(A1|A2|B1|B2|C1|C2)\b/i);
+      if (rangeM) return rangeM[1].toUpperCase() + '–' + rangeM[2].toUpperCase();
+      const singleM = s.match(/\b(A1|A2|B1|B2|C1|C2)\b/i);
+      if (singleM) return singleM[1].toUpperCase();
+      return s.length <= 12 ? s : '';
+    }
+
     function normalizeRichDictSchema(rawObj) {
       const word = String(rawObj.word || '').trim();
       const chineseSummary = String(rawObj.chinese_summary || rawObj.chinese || rawObj.zhTW || '').trim();
       const posLabel = String(rawObj.part_of_speech || rawObj.posLabel || rawObj.pos || '').trim();
       const formality = String(rawObj.formality_level || rawObj.formality || '').trim();
+      const englishLevelRaw = String(rawObj.english_level || rawObj.cefr_level || rawObj.cefr || rawObj.level || '').trim();
+      const cefrLevel = extractShortCefrLevel(englishLevelRaw);
 
       // Meanings: array of { pos, en, zh } (or { pos, def, zhTW })
       const meanings = (Array.isArray(rawObj.meanings) ? rawObj.meanings : []).map(m => {
@@ -5632,6 +5692,7 @@
       return {
         chineseSummary: effectiveZh,
         shortPos: mapDictPosToSelect(effectivePos.split(/[\/,]+/), word),
+        cefrLevel,
         firstDef: meanings[0]?.def || '',
         firstEx: firstSentence?.en || '',
         firstExZh: firstSentence?.zhTW || '',
@@ -5639,6 +5700,7 @@
         flatAntonyms: antonyms,
         richDict: {
           posLabel: effectivePos,
+          englishLevel: englishLevelRaw || cefrLevel,
           formality,
           meanings,
           sampleGroups,
@@ -5820,7 +5882,7 @@
       const isBullet = (line) => /^\s*(?:[*•·\-]|\d+[.)])\s+/.test(String(line || ''));
       const isTableRow = (line) => /^\s*\|.*\|\s*$/.test(String(line || ''));
       const isTableSep = (line) => /^\s*\|?[\s:|-]+\|?\s*$/.test(String(line || '')) && /-/.test(String(line || ''));
-      const isMetaLine = (line) => /^(?:#{1,6}\s*)?\*{0,2}(?:Part of Speech|Formality(?:\s+Level)?|Meaning|Pronunciation|IPA)\s*[:：]/i.test(String(line || '').trim());
+      const isMetaLine = (line) => /^(?:#{1,6}\s*)?\*{0,2}(?:Part of Speech|English Level|CEFR(?:\s+Level)?|Level|Formality(?:\s+Level)?|Meaning|Pronunciation|IPA)\s*[:：]/i.test(String(line || '').trim());
       const hasCjk = (s) => /[\u4e00-\u9fff]/.test(String(s || ''));
 
       const detectSection = (line) => {
@@ -5851,7 +5913,7 @@
         // Strip optional numbering / "Word 1:" / "Entry 2 —" prefixes
         s = s.replace(/^(?:(?:Word|Entry|Item|Vocab(?:ulary)?)\s*#?\d+\s*[:：.\-–—]\s*|#\d+\s*[:：.\-–—]?\s*|\d+[.)]\s+)/i, '').trim();
         if (!s) return null;
-        if (/^(?:Part of Speech|Formality(?:\s+Level)?|Pronunciation|IPA|Examples?|Fill in the blanks)\b/i.test(s) && /[:：]/.test(s)) return null;
+        if (/^(?:Part of Speech|English Level|CEFR(?:\s+Level)?|Level|Formality(?:\s+Level)?|Pronunciation|IPA|Examples?|Fill in the blanks)\b/i.test(s) && /[:：]/.test(s)) return null;
         if (/^(?:Examples?|Fill in the blanks)\b/i.test(s)) return null;
         if (detectSection(s)) return null;
 
@@ -5862,28 +5924,35 @@
           ipa = ipaM[1].trim();
           s = (s.slice(0, ipaM.index) + ' ' + s.slice(ipaM.index + ipaM[0].length)).replace(/\s+/g, ' ').trim();
         }
+        // Extract optional trailing CEFR tag like "[B2]" or "— B2" or ": B2"
+        let english_level = '';
+        const trailLvlM = s.match(/\s*(?:\[(A1|A2|B1|B2|C1|C2(?:\s*[–—-]\s*(?:A1|A2|B1|B2|C1|C2))?)\]|[:：–—-]\s*(A1|A2|B1|B2|C1|C2(?:\s*[–—-]\s*(?:A1|A2|B1|B2|C1|C2))?))\s*$/i);
+        if (trailLvlM) {
+          english_level = (trailLvlM[1] || trailLvlM[2]).trim().toUpperCase().replace(/\s*[-–—]\s*/g, '–');
+          s = s.slice(0, trailLvlM.index).trim();
+        }
         // Clean trailing colon after stripping IPA
         const parenM = s.match(/^([A-Za-z][A-Za-z0-9' -]{0,59}?)\s*[（(]([^)）]+)[)）]\s*$/);
         if (parenM) {
           const w = parenM[1].trim();
           const zhSum = parenM[2].trim();
           if (w && (allowBare || hasCjk(zhSum))) {
-            return { word: w, chinese_summary: zhSum, ipa };
+            return { word: w, chinese_summary: zhSum, ipa, english_level };
           }
         }
         // Handle "Word (US) (中文...)" where trailing (...) holds Chinese summary
         const trailParenM = s.match(/^([A-Za-z][A-Za-z0-9'() -]{0,59}?)\s*[（(]([^)）]*[\u4e00-\u9fff][^)）]*)[)）]\s*$/);
         if (trailParenM) {
           const w = trailParenM[1].trim();
-          if (w) return { word: w, chinese_summary: trailParenM[2].trim(), ipa };
+          if (w) return { word: w, chinese_summary: trailParenM[2].trim(), ipa, english_level };
         }
         // Handle "Word — 中文..." / "Word – 中文..." / "Word - 中文..."
         const dashM = s.match(/^([A-Za-z][A-Za-z0-9' -]{0,59}?)\s*[—–-]\s+(.+)$/);
         if (dashM && hasCjk(dashM[2])) {
-          return { word: dashM[1].trim(), chinese_summary: dashM[2].trim(), ipa };
+          return { word: dashM[1].trim(), chinese_summary: dashM[2].trim(), ipa, english_level };
         }
         if (allowBare && /^[A-Za-z][A-Za-z0-9' -]{0,55}$/.test(s)) {
-          return { word: s, chinese_summary: '', ipa };
+          return { word: s, chinese_summary: '', ipa, english_level };
         }
         return null;
       };
@@ -6005,6 +6074,7 @@
           word: '',
           chinese_summary: '',
           ipa: '',
+          english_level: '',
           part_of_speech: '',
           formality_level: '',
           meanings: [],
@@ -6089,6 +6159,7 @@
               obj.word = hm.word;
               obj.chinese_summary = hm.chinese_summary || '';
               if (hm.ipa) obj.ipa = hm.ipa;
+              if (hm.english_level) obj.english_level = hm.english_level;
               continue;
             }
             // Ignore Gemini preamble lines until a real word header is found
@@ -6107,6 +6178,20 @@
           if (posM && (!section || !obj.part_of_speech)) {
             obj.part_of_speech = posM[1].trim();
             continue;
+          }
+          const lvlM = cleanHead.match(/^(?:English Level|CEFR(?:\s+Level)?|Level)\s*[:：]\s*(.+)$/i);
+          if (lvlM && (!section || !obj.english_level)) {
+            obj.english_level = lvlM[1].trim();
+            continue;
+          }
+          if (!section && !obj.english_level && obj.word) {
+            const escW = obj.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const wordLvlRe = new RegExp('^' + escW + '\\s*[:：]\\s*(A1|A2|B1|B2|C1|C2(?:\\s*[–—-]\\s*(?:A1|A2|B1|B2|C1|C2))?)(?:\\s*\\([^)]*\\))?$', 'i');
+            const wlM = cleanHead.match(wordLvlRe);
+            if (wlM) {
+              obj.english_level = wlM[1].trim().toUpperCase().replace(/\s*[-–—]\s*/g, '–');
+              continue;
+            }
           }
           const formM = cleanHead.match(/^Formality(?:\s+Level)?\s*[:：]\s*(.+)$/i);
           if (formM && (!section || !obj.formality_level)) {
@@ -6536,6 +6621,7 @@
               pos: norm.shortPos || existing.pos,
               richDict: norm.richDict
             };
+            if (norm.cefrLevel) updates.level = norm.cefrLevel;
             if (norm.chineseSummary) { updates.zhTW = norm.chineseSummary; updates.zhCN = norm.chineseSummary; updates.needsTranslation = false; }
             if (norm.firstDef) updates.def = norm.firstDef;
             if (norm.firstEx) { updates.ex = norm.firstEx; updates.exZhTW = norm.firstExZh; updates.exZhCN = norm.firstExZh; }
@@ -6570,7 +6656,7 @@
           })),
           customAntonyms: norm.flatAntonyms,
           richDict: norm.richDict
-        }, { level: 'Rich', folderId, addToRecall });
+        }, { level: norm.cefrLevel || 'Rich', folderId, addToRecall });
         if (reg && reg.word) imported.push(reg.word);
       });
 
@@ -6765,6 +6851,7 @@
       })() : '';
       const d = {
         posLabel: rawD.posLabel || w.pos || '',
+        englishLevel: rawD.englishLevel || (w.level && /^(?:A1|A2|B1|B2|C1|C2)/i.test(w.level) ? w.level : ''),
         formality: rawD.formality || '',
         meanings: Array.isArray(rawD.meanings) ? rawD.meanings : [],
         sampleGroups: Array.isArray(rawD.sampleGroups) ? rawD.sampleGroups.filter(g => g && Array.isArray(g.items) && g.items.length) : [],
@@ -6783,6 +6870,13 @@
         etymology: rawD.etymology && (rawD.etymology.parts?.length || rawD.etymology.summary || rawD.etymology.cognates?.length) ? rawD.etymology : null,
         practice: Array.isArray(rawD.practice) ? rawD.practice : []
       };
+      const shortLevel = extractShortCefrLevel(d.englishLevel || (w.level && /^(?:A1|A2|B1|B2|C1|C2)/i.test(w.level) ? w.level : ''));
+      const isCefrTag = /^(?:A1|A2|B1|B2|C1|C2)(?:–(?:A1|A2|B1|B2|C1|C2))?$/i.test(shortLevel);
+      const metaCells = [
+        d.posLabel ? `<div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"><strong class="text-[var(--muted-foreground)]">Part of Speech:</strong> ${esc(d.posLabel)}</div>` : '',
+        d.englishLevel ? `<div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"><strong class="text-[var(--muted-foreground)]">English Level:</strong> ${esc(d.englishLevel)}</div>` : '',
+        d.formality ? `<div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"><strong class="text-[var(--muted-foreground)]">Formality Level:</strong> ${esc(d.formality)}</div>` : ''
+      ].filter(Boolean);
       const isCN = false;
       const usageNotes = d.usageNotesTW.length ? d.usageNotesTW : d.usageNotesCN;
       let sampleSeq = 0;
@@ -6795,6 +6889,7 @@
                 <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight">${esc(w.en)} <span class="font-medium text-lg sm:text-xl" style="color: var(--primary);">(${esc(zh(w))})</span></h2>
                 <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-[var(--muted-foreground)]">
                   ${w.ipa ? `<span class="font-mono text-sm">${esc(w.ipa)}</span>` : ''}
+                  ${isCefrTag ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold tone-muted-badge border border-[var(--border)]">${esc(w.en)} : ${esc(shortLevel)}</span>` : ''}
                   ${isFull ? '<span class="px-2 py-0.5 rounded-full text-xs font-medium tone-primary-soft border" style="color: var(--primary);">Complete Guide</span>' : ''}
                   ${(w.needsTranslation || isPlaceholderZh(w.zhTW)) ? `<button type="button" data-retry-zh-word="${esc(w.id)}" class="px-2 py-0.5 rounded-full text-xs font-medium border tone-warning">Needs Chinese · Retry</button>` : ''}
                 </div>
@@ -6806,10 +6901,7 @@
                 ${geminiBtnHtml(w.en, 'Ask Gemini')}
               </div>
             </div>
-            ${(d.posLabel || d.formality) ? `<div class="grid grid-cols-1 ${(d.posLabel && d.formality) ? 'sm:grid-cols-2' : ''} gap-2 text-xs sm:text-sm pt-1">
-              ${d.posLabel ? `<div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"><strong class="text-[var(--muted-foreground)]">Part of Speech:</strong> ${esc(d.posLabel)}</div>` : ''}
-              ${d.formality ? `<div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"><strong class="text-[var(--muted-foreground)]">Formality Level:</strong> ${esc(d.formality)}</div>` : ''}
-            </div>` : ''}
+            ${metaCells.length ? `<div class="grid grid-cols-1 ${metaCells.length >= 3 ? 'sm:grid-cols-3' : (metaCells.length === 2 ? 'sm:grid-cols-2' : '')} gap-2 text-xs sm:text-sm pt-1">${metaCells.join('')}</div>` : ''}
           </div>
           ${d.meanings.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Meaning</h3>
             <ol class="list-decimal list-inside space-y-1.5 text-sm leading-relaxed">${d.meanings.map(m => `<li><strong>(${esc(m.pos)}):</strong> ${esc(m.def)}${(m.zhTW || m.zhCN) ? ` <span class="text-[var(--muted-foreground)]">(${esc(m.zhTW || m.zhCN)})</span>` : ''}</li>`).join('')}</ol>
@@ -7330,7 +7422,8 @@
     function render() {
       updateHeaderMeta();
       const main = document.getElementById('mainView');
-      if (activeTab === 'quiz') main.innerHTML = renderQuizView();
+      if (activeTab === 'quiz') main.innerHTML = renderQuizView(false);
+      else if (activeTab === 'practice') main.innerHTML = renderQuizView(true);
       else if (activeTab === 'recall') { main.innerHTML = renderRecallView(); const inp = document.getElementById('recallInput'); if (inp && !recall.revealed) setTimeout(() => inp.focus(), 20); }
       else if (activeTab === 'pronunciation') main.innerHTML = renderPronunciationView();
       else if (activeTab === 'saved') main.innerHTML = renderSavedWordsView();
@@ -7353,30 +7446,32 @@
         if (navigator.clipboard?.writeText) navigator.clipboard.writeText(a.dataset.geminiPrompt).then(() => showToast('Prompt copied — paste into Gemini!')).catch(() => {});
       });
 
-      // Quiz
-      const ds = document.getElementById('deckSelect'); if (ds) ds.onchange = () => { state.deck = ds.value; saveState(); buildQuestion(); render(); };
-      const ms = document.getElementById('modeSelect'); if (ms) ms.onchange = () => { state.quizMode = ms.value; saveState(); buildQuestion(); render(); };
-      const rf = document.getElementById('recallFirstToggle'); if (rf) rf.onchange = () => { state.recallFirst = rf.checked; if (!quiz.solved) quiz.choicesHidden = state.recallFirst; saveState(); render(); };
-      const rc = document.getElementById('revealChoicesBtn'); if (rc) rc.onclick = () => { quiz.choicesHidden = false; render(); };
+      // Quiz & Practice
+      const isPrac = activeTab === 'practice';
+      const curQ = isPrac ? practiceQuiz : quiz;
+      const ds = document.getElementById('deckSelect'); if (ds) ds.onchange = () => { state.deck = ds.value; saveState(); buildQuestion(null, isPrac); render(); };
+      const ms = document.getElementById('modeSelect'); if (ms) ms.onchange = () => { state.quizMode = ms.value; saveState(); buildQuestion(null, isPrac); render(); };
+      const rf = document.getElementById('recallFirstToggle'); if (rf) rf.onchange = () => { state.recallFirst = rf.checked; if (!curQ.solved) curQ.choicesHidden = state.recallFirst; saveState(); render(); };
+      const rc = document.getElementById('revealChoicesBtn'); if (rc) rc.onclick = () => { curQ.choicesHidden = false; render(); };
       document.querySelectorAll('[data-option-id]').forEach(b => b.onclick = () => {
         const oid = b.dataset.optionId;
-        if (quiz.solved) { if (oid !== quiz.word.id) toggleInlineOption(oid); else { quiz.correctExpanded = !quiz.correctExpanded; render(); } return; }
-        selectQuizOption(oid);
+        if (curQ.solved) { if (oid !== curQ.word.id) toggleInlineOption(oid, isPrac); else { curQ.correctExpanded = !curQ.correctExpanded; render(); } return; }
+        selectQuizOption(oid, isPrac);
       });
-      const tai = document.getElementById('toggleAllIncorrectBtn'); if (tai) tai.onclick = toggleAllIncorrectInline;
-      document.querySelectorAll('[data-toggle-correct]').forEach(b => b.onclick = (e) => { e.stopPropagation(); quiz.correctExpanded = !quiz.correctExpanded; render(); });
+      const tai = document.getElementById('toggleAllIncorrectBtn'); if (tai) tai.onclick = () => toggleAllIncorrectInline(isPrac);
+      document.querySelectorAll('[data-toggle-correct]').forEach(b => b.onclick = (e) => { e.stopPropagation(); curQ.correctExpanded = !curQ.correctExpanded; render(); });
       document.querySelectorAll('[data-quiz-schedule]').forEach(b => b.onclick = () => {
-        if (!quiz.word) return;
+        if (!curQ.word) return;
         const stepId = b.dataset.quizSchedule;
-        const step = applyScheduleStep(quiz.word.id, stepId);
-        ensureMeta(quiz.word.id);
-        quiz.scheduledStepId = step.id;
-        quiz.scheduledLabel = getStepLabel(quiz.word.id, step);
+        const step = applyScheduleStep(curQ.word.id, stepId);
+        ensureMeta(curQ.word.id);
+        curQ.scheduledStepId = step.id;
+        curQ.scheduledLabel = getStepLabel(curQ.word.id, step);
         saveState();
-        showToast(`Queued "${quiz.word.en}" for Active Recall in ${quiz.scheduledLabel}`);
+        showToast(`Queued "${curQ.word.en}" for Active Recall in ${curQ.scheduledLabel}`);
         render();
       });
-      const nq = document.getElementById('nextQuestionBtn'); if (nq) nq.onclick = () => { buildQuestion(); render(); };
+      const nq = document.getElementById('nextQuestionBtn'); if (nq) nq.onclick = () => { buildQuestion(null, isPrac); render(); };
       document.querySelectorAll('[data-save-recall]').forEach(b => b.onclick = (e) => { e.stopPropagation(); enqueueForRecall(b.dataset.saveRecall, true); render(); });
       document.querySelectorAll('[data-tab-switch]').forEach(b => b.onclick = () => { activeTab = b.dataset.tabSwitch; render(); });
 
@@ -7782,6 +7877,7 @@
         }
         try { tabBtn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' }); } catch {}
         if (activeTab === 'recall' && !recall.currentId && !recall.sessionDone) initRecallSession(recall.folderFilterId);
+        if (activeTab === 'practice' && !practiceQuiz.word) buildQuestion(null, true);
         render();
       }
     });
@@ -8314,11 +8410,13 @@
     document.addEventListener('keydown', (e) => {
       if (['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
       if (e.key === 'Escape') { const sm = document.getElementById('settingsMenu'); if (sm) sm.classList.add('hidden'); closeWordModal(); closeFolderPicker(); closeScanModal(); closeStatsModal(); closeAuthModal(); return; }
-      if (activeTab === 'quiz') {
-        if (e.key === ' ' && quiz.choicesHidden) { e.preventDefault(); quiz.choicesHidden = false; render(); }
-        else if (['1','2','3','4'].includes(e.key) && !quiz.solved && !quiz.choicesHidden) { const o = quiz.options[Number(e.key)-1]; if (o) selectQuizOption(o.id); }
-        else if (quiz.solved && (e.key === 'Enter' || e.key === 'ArrowRight')) { e.preventDefault(); buildQuestion(); render(); }
-        else if (quiz.solved && e.key.toLowerCase() === 'e') { e.preventDefault(); toggleAllIncorrectInline(); }
+      if (activeTab === 'quiz' || activeTab === 'practice') {
+        const isPrac = activeTab === 'practice';
+        const curQ = isPrac ? practiceQuiz : quiz;
+        if (e.key === ' ' && curQ.choicesHidden) { e.preventDefault(); curQ.choicesHidden = false; render(); }
+        else if (['1','2','3','4'].includes(e.key) && !curQ.solved && !curQ.choicesHidden) { const o = curQ.options[Number(e.key)-1]; if (o) selectQuizOption(o.id, isPrac); }
+        else if (curQ.solved && (e.key === 'Enter' || e.key === 'ArrowRight')) { e.preventDefault(); buildQuestion(null, isPrac); render(); }
+        else if (curQ.solved && e.key.toLowerCase() === 'e') { e.preventDefault(); toggleAllIncorrectInline(isPrac); }
       } else if (activeTab === 'recall') {
         if (e.key === ' ' && !recall.revealed && recall.currentId) { e.preventDefault(); recall.revealed = true; recall.pendingAttempt = { ts: Date.now(), mode: state.recallStyle, result: 'flip', typed: '' }; render(); }
         else if (recall.revealed) { const step = SCHEDULE_STEPS.find(s => s.key === e.key); if (step) { e.preventDefault(); rateRecallCard(step.id); } }
