@@ -3081,6 +3081,8 @@
     let editingNoteId = null; // null | '__new__' | noteId
     let pendingDeleteNoteId = null;
     let notesSectionCollapsed = false;
+    let recallHistoryExpanded = false;
+    let skipNextRecallAutoFocus = false;
     let expandedNoteIds = new Set();
     let expandedHistoryIds = new Set();
     let folderPickerWordId = null;
@@ -3661,12 +3663,23 @@
     }
     const getSynonymsForWord = (w) => [...(SYNONYMS[w.id] || []), ...(Array.isArray(w.customSynonyms) ? w.customSynonyms : [])];
 
+    function formatRecallAttemptLabel(h) {
+      if (!h) return { text: '✓ Good', cls: 'tone-success tone-success-text' };
+      if (h.result === 'exact') return { text: '✓ Exact', cls: 'tone-success tone-success-text' };
+      if (h.result === 'accepted') return { text: '✓ Accepted', cls: 'tone-success tone-success-text' };
+      if (h.result === 'synonym') return { text: `≈ Synonym (${h.synWord || h.typed || ''})`, cls: 'tone-synonym' };
+      if (h.result === 'close') return { text: '~ Close', cls: 'tone-warning tone-warning-text' };
+      if (h.result === 'miss') return { text: '✗ Miss', cls: 'tone-error tone-error-text' };
+      if (h.result === 'hard') return { text: 'Hard', cls: 'tone-warning tone-warning-text' };
+      return { text: `✓ ${h.stepLabel || 'Good'}`, cls: 'tone-success tone-success-text' };
+    }
+
     function checkTypedRecall(inputVal) {
       const w = getWordById(recall.currentId); if (!w) return;
       recordStudyActivityToday();
       const target = normalizeGuess(w.en), guess = normalizeGuess(inputVal);
       const targetCanon = normalizeUsUkSpelling(target), guessCanon = normalizeUsUkSpelling(guess);
-      recall.typed = inputVal; recall.revealed = true; recall.matchedSyn = null; recall.altSpelling = false;
+      recall.typed = inputVal; recall.revealed = true; recall.matchedSyn = null; recall.altSpelling = false; recall.acceptedOriginal = null;
       if (!guess) recall.checkResult = 'miss';
       else if (guess === target || guessCanon === targetCanon) {
         recall.checkResult = 'exact';
@@ -3681,6 +3694,18 @@
       }
       recall.pendingAttempt = { ts: Date.now(), mode: 'type', result: recall.checkResult, typed: inputVal.trim(), synWord: recall.matchedSyn ? recall.matchedSyn.word : null, altSpelling: recall.altSpelling };
       saveState(); render();
+    }
+
+    function acceptRecallAttempt() {
+      if (!recall.revealed || !recall.currentId) return;
+      if (recall.checkResult !== 'miss' && recall.checkResult !== 'close') return;
+      const prevResult = recall.checkResult;
+      recall.checkResult = 'accepted';
+      recall.acceptedOriginal = prevResult;
+      const base = recall.pendingAttempt || { ts: Date.now(), mode: 'type', typed: String(recall.typed || '').trim() };
+      recall.pendingAttempt = { ...base, result: 'accepted', acceptedOverride: true };
+      showToast('Counted as correct ✓ — pick your next review interval');
+      render();
     }
 
     function initRecallSession(folderId = null) {
@@ -3698,13 +3723,13 @@
         }
         if (state.recallRandomize) queue = shuffle(queue);
       }
-      recall = { queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0, checkResult: null, matchedSyn: null, reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: folderId, customBatchIds: null, customBatchLabel: '', pendingAttempt: null };
+      recall = { queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0, checkResult: null, matchedSyn: null, acceptedOriginal: null, reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: folderId, customBatchIds: null, customBatchLabel: '', pendingAttempt: null };
     }
 
     function initRecallSessionForIds(ids, label = 'Imported batch') {
       const validIds = [...new Set((Array.isArray(ids) ? ids : []).filter(id => id && getWordById(id)))];
       const queue = state.recallRandomize ? shuffle(validIds) : [...validIds];
-      recall = { queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0, checkResult: null, matchedSyn: null, reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: null, customBatchIds: [...validIds], customBatchLabel: label, pendingAttempt: null };
+      recall = { queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0, checkResult: null, matchedSyn: null, acceptedOriginal: null, reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: null, customBatchIds: [...validIds], customBatchLabel: label, pendingAttempt: null };
     }
 
     function shuffleActiveRecallQueue() {
@@ -3721,6 +3746,7 @@
       recall.hintLevel = 0;
       recall.checkResult = null;
       recall.matchedSyn = null;
+      recall.acceptedOriginal = null;
       recall.pendingAttempt = null;
     }
 
@@ -3752,7 +3778,7 @@
       if (step.requeue) rest.splice(Math.min(2, rest.length), 0, id);
       else showToast(`Scheduled "${getWordById(id)?.en || 'word'}" for ${getStepLabel(id, step)}`);
       recall.queue = rest; recall.currentId = rest[0] || null;
-      recall.revealed = false; recall.typed = ''; recall.hintLevel = 0; recall.checkResult = null; recall.matchedSyn = null; recall.pendingAttempt = null;
+      recall.revealed = false; recall.typed = ''; recall.hintLevel = 0; recall.checkResult = null; recall.matchedSyn = null; recall.acceptedOriginal = null; recall.pendingAttempt = null;
       recall.sessionDone = rest.length === 0;
       render();
     }
@@ -4982,6 +5008,55 @@
           <div class="progress-track"><div class="progress-fill" style="width: ${pctDone}%;"></div></div>
         </div>` : ''}`;
 
+      // Build collapsible Recall History panel (contracted = ~half a phone screen so mobile keyboard stays clear of typing box)
+      const recentHistory = [];
+      Object.entries(state.wordMeta || {}).forEach(([wid, m]) => {
+        if (!m || !Array.isArray(m.recallHistory) || !m.recallHistory.length) return;
+        const wordObj = getWordById(wid);
+        if (!wordObj) return;
+        m.recallHistory.forEach(h => {
+          if (h) recentHistory.push({ ...h, wordId: wid, wordEn: wordObj.en, wordZh: zh(wordObj) });
+        });
+      });
+      recentHistory.sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0));
+      const shownHist = recallHistoryExpanded ? recentHistory.slice(0, 25) : recentHistory.slice(0, 3);
+      const recallHistoryHtml = `
+        <section id="recallHistoryPanel" class="card-surface rounded-2xl p-4 sm:p-5 flex flex-col gap-3"
+          style="min-height: ${recallHistoryExpanded ? 'clamp(320px, 58dvh, 680px)' : 'clamp(260px, 46dvh, 440px)'};">
+          <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-[var(--border)]">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-semibold">Recall History</h3>
+                <span class="px-2 py-0.5 rounded-full tone-muted-badge text-xs tabular-nums">${recentHistory.length}</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Recent attempts · Keeps typing box clear above mobile keyboard</p>
+            </div>
+            <button id="recallHistoryToggleBtn" type="button" aria-expanded="${recallHistoryExpanded ? 'true' : 'false'}" aria-controls="recallHistoryList"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-medium shrink-0">
+              <span>${recallHistoryExpanded ? 'Contract' : 'Expand'}</span>
+              <span aria-hidden="true">${recallHistoryExpanded ? '▴' : '▾'}</span>
+            </button>
+          </div>
+          <div id="recallHistoryList" class="flex-1 space-y-2 ${recallHistoryExpanded ? 'overflow-y-auto max-h-[52dvh]' : ''}">
+            ${shownHist.length === 0
+              ? `<div class="rounded-xl border border-dashed border-[var(--border)] bg-[var(--background)] px-3.5 py-6 text-center text-xs text-[var(--muted-foreground)]">No recall attempts logged yet — your recent answers will appear here.</div>`
+              : shownHist.map(h => {
+                  const lb = formatRecallAttemptLabel(h);
+                  return `<div class="rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0 flex flex-wrap items-center gap-1.5">
+                      <button type="button" data-open-dict="${esc(h.wordId)}" class="font-semibold hover:underline text-left">${esc(h.wordEn)}</button>
+                      <span class="px-2 py-0.5 rounded-md border text-[11px] font-medium ${lb.cls}">${esc(lb.text)}</span>
+                      ${h.typed ? `<span class="text-[var(--muted-foreground)] break-all">typed: “${esc(h.typed)}”</span>` : ''}
+                    </div>
+                    <span class="text-[var(--muted-foreground)] tabular-nums shrink-0">${esc(fmtTime(h.ts))}${h.stepLabel ? ` · next: ${esc(h.stepLabel)}` : ''}</span>
+                  </div>`;
+                }).join('')}
+            ${(!recallHistoryExpanded && recentHistory.length > 3)
+              ? `<div class="pt-1 text-center text-xs text-[var(--muted-foreground)]">Showing latest 3 of ${recentHistory.length} attempts — tap Expand to view more</div>`
+              : ''}
+          </div>
+        </section>`;
+
       if (recall.sessionDone || !w) {
         return `${topControls}
           <section class="card-surface rounded-2xl p-6 sm:p-8 text-center space-y-3 anim-enter">
@@ -4994,7 +5069,8 @@
               <button id="startNewRecallBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Practice again</button>
               <button type="button" data-tab-switch="saved" class="px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-sm font-medium">View Saved Words</button>
             </div>
-          </section>`;
+          </section>
+          ${recallHistoryHtml}`;
       }
 
       const syns = getSynonymsForWord(w);
@@ -5037,8 +5113,10 @@
       let revealBlock = '';
       if (recall.revealed) {
         let fb = '';
+        const acceptBtnHtml = `<button id="recallAcceptBtn" type="button" title="Count as correct" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 hover:opacity-90" style="background: var(--success); color: #ffffff;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg><span>Accept</span></button>`;
         if (state.recallStyle === 'type' && recall.checkResult) {
           if (recall.checkResult === 'exact') fb = `<div class="rounded-xl border tone-success px-3.5 py-2.5 text-sm font-semibold tone-success-text">${recall.altSpelling ? `✓ Exact match (US/UK spelling accepted): “${esc(recall.typed.trim())}” = “${esc(w.en)}”` : `✓ Exact match: “${esc(w.en)}”`}</div>`;
+          else if (recall.checkResult === 'accepted') fb = `<div class="rounded-xl border tone-success px-3.5 py-2.5 text-sm font-semibold tone-success-text">✓ Counted as correct! Accepted ${recall.typed.trim() ? `“${esc(recall.typed.trim())}”` : 'your answer'} for “${esc(w.en)}”.</div>`;
           else if (recall.checkResult === 'synonym' && recall.matchedSyn) {
             const ms = recall.matchedSyn;
             fb = `<div class="rounded-xl border tone-synonym px-4 py-3 space-y-1.5 anim-pop">
@@ -5046,8 +5124,17 @@
               <div class="text-xs sm:text-sm">You entered <strong>“${esc(recall.typed.trim())}”</strong> (${esc(ms.zhTW || ms.zhCN || '')}) — the target answer here is <strong>“${esc(w.en)}”</strong>.</div>
               <div class="text-xs text-[var(--muted-foreground)] pt-1 border-t border-[var(--border)]"><strong class="text-[var(--foreground)]">Tiny difference:</strong> ${esc(ms.diff)}</div>
             </div>`;
-          } else if (recall.checkResult === 'close') fb = `<div class="rounded-xl border tone-warning px-3.5 py-2.5 text-xs sm:text-sm"><strong class="tone-warning-text">Very close!</strong> You typed <code class="font-mono">${esc(recall.typed)}</code> — check spelling of <strong>${esc(w.en)}</strong>.</div>`;
-          else if (recall.typed) fb = `<div class="rounded-xl border tone-error px-3.5 py-2.5 text-xs sm:text-sm"><strong class="tone-error-text">Not quite.</strong> You typed <code class="font-mono">${esc(recall.typed)}</code>. Saved to Incorrect Words &amp; logged in your recall history.</div>`;
+          } else if (recall.checkResult === 'close') {
+            fb = `<div class="rounded-xl border tone-warning px-3.5 py-2.5 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2.5">
+              <div class="min-w-0"><strong class="tone-warning-text">Very close!</strong> You typed <code class="font-mono">${esc(recall.typed)}</code> — check spelling of <strong>${esc(w.en)}</strong>.</div>
+              ${acceptBtnHtml}
+            </div>`;
+          } else if (recall.checkResult === 'miss') {
+            fb = `<div class="rounded-xl border tone-error px-3.5 py-2.5 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2.5">
+              <div class="min-w-0">${recall.typed.trim() ? `<strong class="tone-error-text">Not quite.</strong> You typed <code class="font-mono">${esc(recall.typed)}</code> — tap Accept to count as correct.` : `<strong class="tone-error-text">Not quite.</strong> Tap Accept to count as correct.`}</div>
+              ${acceptBtnHtml}
+            </div>`;
+          }
         }
         const scheduleButtonsHtml = SCHEDULE_STEPS.map(step => {
           const disp = getStepLabel(w.id, step);
@@ -5101,7 +5188,8 @@
             <span class="tabular-nums">Reviewed this round: ${recall.reviewedCount}</span>
           </div>
           ${promptBlock}${revealBlock}
-        </section>`;
+        </section>
+        ${recallHistoryHtml}`;
     }
 
     /* ================================================================
@@ -5279,14 +5367,7 @@
                 ? `<span class="px-2 py-0.5 rounded-md border tone-primary-soft text-xs font-medium" style="color: var(--primary);">Recalled ${hist.length}× · Last: ${esc(fmtTime(lastRecall.ts))}</span>`
                 : '<span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs">Active recall: Not yet</span>';
 
-              const attemptLabel = (h) => {
-                if (h.result === 'exact') return { text: '✓ Exact', cls: 'tone-success tone-success-text' };
-                if (h.result === 'synonym') return { text: `≈ Synonym (${h.synWord || h.typed})`, cls: 'tone-synonym' };
-                if (h.result === 'close') return { text: '~ Close', cls: 'tone-warning tone-warning-text' };
-                if (h.result === 'miss') return { text: '✗ Miss', cls: 'tone-error tone-error-text' };
-                if (h.result === 'hard') return { text: 'Hard', cls: 'tone-warning tone-warning-text' };
-                return { text: `✓ ${h.stepLabel || 'Good'}`, cls: 'tone-success tone-success-text' };
-              };
+              const attemptLabel = formatRecallAttemptLabel;
 
               return `<div class="card-surface rounded-xl p-4 space-y-2.5">
                 <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
@@ -7424,7 +7505,12 @@
       const main = document.getElementById('mainView');
       if (activeTab === 'quiz') main.innerHTML = renderQuizView(false);
       else if (activeTab === 'practice') main.innerHTML = renderQuizView(true);
-      else if (activeTab === 'recall') { main.innerHTML = renderRecallView(); const inp = document.getElementById('recallInput'); if (inp && !recall.revealed) setTimeout(() => inp.focus(), 20); }
+      else if (activeTab === 'recall') {
+        main.innerHTML = renderRecallView();
+        const inp = document.getElementById('recallInput');
+        if (inp && !recall.revealed && !skipNextRecallAutoFocus) setTimeout(() => inp.focus(), 20);
+        skipNextRecallAutoFocus = false;
+      }
       else if (activeTab === 'pronunciation') main.innerHTML = renderPronunciationView();
       else if (activeTab === 'saved') main.innerHTML = renderSavedWordsView();
       else if (activeTab === 'dict') main.innerHTML = renderDictionaryView();
@@ -7511,6 +7597,19 @@
         render();
       };
       const rtf = document.getElementById('recallTypeForm'); if (rtf) rtf.onsubmit = (e) => { e.preventDefault(); checkTypedRecall(document.getElementById('recallInput').value); };
+      const rInp = document.getElementById('recallInput');
+      if (rInp) rInp.addEventListener('focus', () => {
+        if (window.innerWidth <= 820) {
+          setTimeout(() => { try { rInp.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {} }, 180);
+        }
+      });
+      const rAcc = document.getElementById('recallAcceptBtn'); if (rAcc) rAcc.onclick = acceptRecallAttempt;
+      const rHistToggle = document.getElementById('recallHistoryToggleBtn');
+      if (rHistToggle) rHistToggle.onclick = () => {
+        recallHistoryExpanded = !recallHistoryExpanded;
+        skipNextRecallAutoFocus = true;
+        render();
+      };
       const rhb = document.getElementById('recallHintBtn'); if (rhb) rhb.onclick = () => { const i = document.getElementById('recallInput'); if (i) recall.typed = i.value; recall.hintLevel = Math.min(2, recall.hintLevel + 1); render(); };
       const rrb = document.getElementById('recallRevealBtn'); if (rrb) rrb.onclick = () => { const i = document.getElementById('recallInput'); if (i) recall.typed = i.value; recall.revealed = true; recall.pendingAttempt = { ts: Date.now(), mode: state.recallStyle, result: 'flip', typed: '' }; render(); };
       document.querySelectorAll('[data-rate-step]').forEach(b => b.onclick = () => rateRecallCard(b.dataset.rateStep));
