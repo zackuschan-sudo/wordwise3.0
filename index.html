@@ -327,7 +327,7 @@
         </div>
         <div class="min-w-0">
           <h1 class="text-base sm:text-lg font-semibold tracking-tight leading-tight">WordWise</h1>
-          <p class="text-xs text-[var(--muted-foreground)] truncate">Quiz · Practice · Synonyms Distinguish · Active Recall · Pronunciation · Dictionary · Notes</p>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">Quiz · Practice · Active Recall · Pronunciation · Dictionary · Notes · Synonyms Distinguish</p>
         </div>
       </div>
 
@@ -396,13 +396,13 @@
         <div class="mobile-nav-grid">
           <button data-tab="quiz" type="button" class="nav-tab mobile-nav-item"><span>Quiz</span></button>
           <button data-tab="practice" type="button" class="nav-tab mobile-nav-item"><span>Practice</span></button>
-          <button data-tab="distinguish" type="button" class="nav-tab mobile-nav-item"><span>Synonyms Distinguish</span></button>
           <button data-tab="recall" type="button" class="nav-tab mobile-nav-item"><span>Active Recall</span><span id="dueBadgeMob" class="hidden px-1.5 py-0.5 rounded-full text-xs font-semibold tabular-nums" style="background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning);">0</span></button>
           <button data-tab="pronunciation" type="button" class="nav-tab mobile-nav-item"><span>Pronunciation</span></button>
           <button data-tab="dict" type="button" class="nav-tab mobile-nav-item"><span>Dictionary</span></button>
           <button data-tab="saved" type="button" class="nav-tab mobile-nav-item"><span>Saved Words</span><span id="savedBadgeMob" class="hidden px-1.5 py-0.5 rounded-full text-xs font-semibold tabular-nums tone-muted-badge">0</span></button>
           <button data-tab="bank" type="button" class="nav-tab mobile-nav-item"><span>Word Bank</span></button>
           <button data-tab="notes" type="button" class="nav-tab mobile-nav-item"><span>Notes</span><span id="notesBadgeMob" class="hidden px-1.5 py-0.5 rounded-full text-xs font-semibold tabular-nums tone-muted-badge">0</span></button>
+          <button data-tab="distinguish" type="button" class="nav-tab mobile-nav-item"><span>Synonyms Distinguish</span></button>
         </div>
       </div>
     </div>
@@ -415,10 +415,6 @@
       <button data-tab="practice" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
         <span>Practice</span>
-      </button>
-      <button data-tab="distinguish" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg>
-        <span>Synonyms Distinguish</span>
       </button>
       <button data-tab="recall" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7c0 2.5-1.3 4.7-3.3 6-.5.3-.7.8-.7 1.4V17H9v-.6c0-.6-.2-1.1-.7-1.4A7 7 0 0 1 12 2z"/><path d="M9 21h6"/></svg>
@@ -447,6 +443,10 @@
         <span>Notes</span>
         <span id="notesBadge" class="hidden px-1.5 py-0.5 rounded-full text-xs font-semibold tabular-nums tone-muted-badge">0</span>
       </button>
+      <button data-tab="distinguish" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg>
+        <span>Synonyms Distinguish</span>
+      </button>
       <div class="ml-auto hidden sm:flex items-center gap-3 text-xs text-[var(--muted-foreground)] shrink-0 pl-2">
         <span id="headerStreak" class="tabular-nums">Streak: 0</span>
         <span id="headerAccuracy" class="tabular-nums">Acc: —</span>
@@ -467,7 +467,7 @@
       <div class="flex items-center justify-between">
         <div>
           <h2 id="statsModalTitle" class="text-base font-semibold">Stats &amp; Ranking</h2>
-          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Your accuracy, streaks, daily activity &amp; weekly restore.</p>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Your accuracy, ranks, streaks, daily activity &amp; streak restorers.</p>
         </div>
         <button id="closeStatsModal" type="button" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-label="Close">✕</button>
       </div>
@@ -2404,7 +2404,7 @@
       stateUpdatedAt: 0,
       deletedIds: { words: {}, folders: {}, notes: {}, folderRemovals: {} },
       studyDays: [], // array of 'YYYY-MM-DD'
-      streakRestore: { weekKey: '', usedCount: 0, lastBrokenStreak: 0, lastBrokenDate: null },
+      streakRestore: { tokens: 1, starterGrantApplied: true, totalEarned: 1, usedCount: 0, lastBrokenStreak: 0, lastBrokenDate: null, lastBrokenAnswerStreak: 0, lastBrokenAnswerAt: null, weekKey: '' },
       stats: {
         answered: 0,
         totalCorrect: 0,
@@ -2526,13 +2526,41 @@
           notes: (p.deletedIds?.notes && typeof p.deletedIds.notes === 'object') ? p.deletedIds.notes : {},
           folderRemovals: (p.deletedIds?.folderRemovals && typeof p.deletedIds.folderRemovals === 'object') ? p.deletedIds.folderRemovals : {}
         },
-        stats: { ...base.stats, ...(p.stats || {}), recentResults: Array.isArray(p.stats?.recentResults) ? p.stats.recentResults.slice(-200) : [] },
+        stats: (() => {
+          const st = { ...base.stats, ...(p.stats || {}), recentResults: Array.isArray(p.stats?.recentResults) ? p.stats.recentResults.slice(-200) : [] };
+          const toNonNegInt = (v) => { const n = Number(v); return (Number.isFinite(n) && n > 0) ? Math.floor(n) : 0; };
+          st.streak = toNonNegInt(st.streak);
+          st.bestStreak = Math.max(st.streak, toNonNegInt(st.bestStreak));
+          st.dayStreak = toNonNegInt(st.dayStreak);
+          st.bestDayStreak = Math.max(st.dayStreak, toNonNegInt(st.bestDayStreak));
+          return st;
+        })(),
         srs: (p.srs && typeof p.srs === 'object') ? p.srs : {},
         customWords: Array.isArray(p.customWords) ? p.customWords : [],
         wordMeta: (p.wordMeta && typeof p.wordMeta === 'object') ? p.wordMeta : {},
         notes: Array.isArray(p.notes) ? p.notes.filter(n => n && n.id) : [],
         studyDays: Array.isArray(p.studyDays) ? p.studyDays : [],
-        streakRestore: { ...base.streakRestore, ...(p.streakRestore || {}) },
+        streakRestore: (() => {
+          const rawSr = (p.streakRestore && typeof p.streakRestore === 'object') ? p.streakRestore : {};
+          const starterApplied = rawSr.starterGrantApplied === true;
+          let tokens = (typeof rawSr.tokens === 'number' && Number.isFinite(rawSr.tokens)) ? Math.max(0, Math.floor(rawSr.tokens)) : 0;
+          let totalEarned = Math.max(tokens, Math.floor(Number(rawSr.totalEarned) || 0));
+          if (!starterApplied) {
+            tokens += 1;
+            totalEarned += 1;
+          }
+          return {
+            tokens,
+            starterGrantApplied: true,
+            totalEarned,
+            usedCount: Math.max(0, Math.floor(Number(rawSr.usedCount) || 0)),
+            lastBrokenStreak: Math.max(0, Math.floor(Number(rawSr.lastBrokenStreak) || 0)),
+            lastBrokenDate: rawSr.lastBrokenDate || null,
+            lastBrokenAnswerStreak: Math.max(0, Math.floor(Number(rawSr.lastBrokenAnswerStreak) || 0)),
+            lastBrokenAnswerAt: rawSr.lastBrokenAnswerAt || null,
+            weekKey: String(rawSr.weekKey || '')
+          };
+        })(),
         folders: Array.isArray(p.folders) && p.folders.length ? p.folders.map(f => ({ ...f, wordIds: Array.isArray(f.wordIds) ? [...new Set(f.wordIds)] : [] })) : JSON.parse(JSON.stringify(DEFAULT_STATE.folders))
       };
       if (!merged.accountCreatedAt) merged.accountCreatedAt = Date.now();
@@ -3122,10 +3150,26 @@
         return !isDeleted;
       }).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 
-      // 7. Study days, account age & stats
+      // 7. Study days, account age, streakRestore & stats
       out.studyDays = [...new Set([...(incRaw.studyDays || []), ...(local.studyDays || [])])].sort();
       out.accountCreatedAt = Math.min(local.accountCreatedAt || Date.now(), incRaw.accountCreatedAt || Date.now());
       out.stateUpdatedAt = Math.max(Number(local.stateUpdatedAt) || 0, Number(incRaw.stateUpdatedAt) || 0, Date.now());
+      const lsr = local.streakRestore || {}, rsr = incRaw.streakRestore || {};
+      const lBrokenAns = Math.max(0, Math.floor(Number(lsr.lastBrokenAnswerStreak) || 0));
+      const rBrokenAns = Math.max(0, Math.floor(Number(rsr.lastBrokenAnswerStreak) || 0));
+      const lBrokenDay = Math.max(0, Math.floor(Number(lsr.lastBrokenStreak) || 0));
+      const rBrokenDay = Math.max(0, Math.floor(Number(rsr.lastBrokenStreak) || 0));
+      out.streakRestore = {
+        tokens: Math.max(Number(lsr.tokens) || 0, Number(rsr.tokens) || 0),
+        starterGrantApplied: true,
+        totalEarned: Math.max(Number(lsr.totalEarned) || 0, Number(rsr.totalEarned) || 0),
+        usedCount: Math.max(Number(lsr.usedCount) || 0, Number(rsr.usedCount) || 0),
+        lastBrokenStreak: Math.max(lBrokenDay, rBrokenDay),
+        lastBrokenDate: rBrokenDay > lBrokenDay ? (rsr.lastBrokenDate || null) : (lsr.lastBrokenDate || rsr.lastBrokenDate || null),
+        lastBrokenAnswerStreak: Math.max(lBrokenAns, rBrokenAns),
+        lastBrokenAnswerAt: rBrokenAns > lBrokenAns ? (rsr.lastBrokenAnswerAt || null) : (lsr.lastBrokenAnswerAt || rsr.lastBrokenAnswerAt || null),
+        weekKey: lsr.weekKey || rsr.weekKey || ''
+      };
 
       const la = local.stats || {}, ra = incRaw.stats || {};
       out.stats = {
@@ -3721,7 +3765,10 @@
       word: null, direction: 'en-zh', options: [], wrongSelected: [],
       solved: false, firstTry: true, choicesHidden: false,
       expandedOptionIds: [], // INLINE explorer right underneath each option!
-      exploredIds: [], recentIds: []
+      exploredIds: [], recentIds: [],
+      folderIds: [],
+      folderPickerOpen: false,
+      streakRestoredThisQ: false
     };
 
     let practiceQuiz = {
@@ -3757,8 +3804,29 @@
     };
 
     /* ================================================================
-       DAILY ACTIVITY & LEARNING STREAK (with 1 weekly restore!)
+       DAILY ACTIVITY, INFINITE STREAKS & STREAK RESTORERS
+       (+1 restorer every 50 streak · 1 starter restorer for all users)
     ================================================================ */
+    const MAX_STREAK_LIMIT = Infinity;
+    const STREAK_RESTORER_MILESTONE = 50;
+
+    function getStreakRestorerCount() {
+      const n = Number(state.streakRestore?.tokens);
+      return (Number.isFinite(n) && n > 0) ? Math.floor(n) : 0;
+    }
+
+    function grantStreakRestorer(count = 1, reason = '') {
+      const amt = Math.max(1, Math.floor(Number(count) || 1));
+      if (!state.streakRestore || typeof state.streakRestore !== 'object') {
+        state.streakRestore = { tokens: 0, starterGrantApplied: true, totalEarned: 0, usedCount: 0, lastBrokenStreak: 0, lastBrokenDate: null, lastBrokenAnswerStreak: 0, lastBrokenAnswerAt: null, weekKey: '' };
+      }
+      state.streakRestore.tokens = getStreakRestorerCount() + amt;
+      state.streakRestore.totalEarned = Math.max(state.streakRestore.tokens, Math.floor(Number(state.streakRestore.totalEarned) || 0) + amt);
+      if (reason) {
+        showToast(`+${amt} Streak Restorer earned (${reason})! Total: ${state.streakRestore.tokens}`);
+      }
+    }
+
     function recordStudyActivityToday() {
       const today = dateKey(0);
       const yesterday = dateKey(-1);
@@ -3770,8 +3838,14 @@
 
       if (state.stats.lastStudyDate === yesterday) {
         state.stats.dayStreak = (state.stats.dayStreak || 0) + 1;
+        if (state.stats.dayStreak >= (state.streakRestore.lastBrokenStreak || 0)) {
+          state.streakRestore.lastBrokenStreak = 0;
+          state.streakRestore.lastBrokenDate = null;
+        }
+        if (state.stats.dayStreak > 0 && state.stats.dayStreak % STREAK_RESTORER_MILESTONE === 0) {
+          grantStreakRestorer(1, `${state.stats.dayStreak}-day Learning Streak`);
+        }
       } else {
-        // Save the broken streak so user can restore it (1x/week)
         if ((state.stats.dayStreak || 0) > 0 && state.stats.lastStudyDate) {
           state.streakRestore.lastBrokenStreak = state.stats.dayStreak;
           state.streakRestore.lastBrokenDate = state.stats.lastStudyDate;
@@ -3784,48 +3858,112 @@
     }
 
     function getRestoresLeftThisWeek() {
-      const wk = isoWeekKey();
-      if (state.streakRestore.weekKey !== wk) return 1;
-      return Math.max(0, 1 - (state.streakRestore.usedCount || 0));
+      return getStreakRestorerCount();
     }
 
-    function canRestoreStreak() {
-      if (getRestoresLeftThisWeek() <= 0) return false;
+    function canRestoreAnswerStreak() {
+      return getStreakRestorerCount() > 0 && (state.streakRestore?.lastBrokenAnswerStreak || 0) > (state.stats.streak || 0);
+    }
+
+    function restoreAnswerStreak() {
+      if (!canRestoreAnswerStreak()) return showToast('No Answer Streak restore available right now');
+      const restored = Math.floor(Number(state.streakRestore.lastBrokenAnswerStreak) || 0);
+      state.streakRestore.tokens = Math.max(0, getStreakRestorerCount() - 1);
+      state.streakRestore.usedCount = Math.max(0, Math.floor(Number(state.streakRestore.usedCount) || 0)) + 1;
+      state.stats.streak = Math.max(1, restored);
+      state.stats.bestStreak = Math.max(state.stats.bestStreak || 0, state.stats.streak);
+      state.streakRestore.lastBrokenAnswerStreak = 0;
+      state.streakRestore.lastBrokenAnswerAt = null;
+      if (quiz && quiz.word && !quiz.solved && !quiz.firstTry) {
+        quiz.streakRestoredThisQ = true;
+      }
+      saveState();
+      showToast(`Answer Streak restored to ${state.stats.streak}! (${getStreakRestorerCount()} restorer(s) left)`);
+      updateHeaderMeta();
+      if (!document.getElementById('statsModal').classList.contains('hidden')) renderStatsModal();
+      render();
+    }
+
+    function canRestoreLearningStreak() {
+      if (getStreakRestorerCount() <= 0) return false;
       const yesterday = dateKey(-1);
       const today = dateKey(0);
-      // Either streak was just broken today when studying, OR user hasn't studied today & missed yesterday
-      if (state.streakRestore.lastBrokenStreak > (state.stats.dayStreak || 0)) return true;
+      if ((state.streakRestore?.lastBrokenStreak || 0) > (state.stats.dayStreak || 0)) return true;
       if (state.stats.lastStudyDate && state.stats.lastStudyDate !== today && state.stats.lastStudyDate !== yesterday && (state.stats.dayStreak || 0) > 0) return true;
       return false;
     }
 
+    function canRestoreStreak() {
+      return canRestoreLearningStreak() || canRestoreAnswerStreak();
+    }
+
     function restoreLearningStreak() {
-      if (!canRestoreStreak()) return showToast('No streak restore available right now');
-      const wk = isoWeekKey();
-      const restored = Math.max(state.streakRestore.lastBrokenStreak || 0, state.stats.dayStreak || 0) + (state.stats.lastStudyDate === dateKey(0) ? 0 : 1);
+      if (!canRestoreLearningStreak()) return showToast('No Learning Streak restore available right now');
+      const baseBroken = Math.max(state.streakRestore.lastBrokenStreak || 0, state.stats.dayStreak || 0);
+      const restored = baseBroken + 1;
       const yesterday = dateKey(-1);
+      const today = dateKey(0);
       if (!state.studyDays.includes(yesterday)) state.studyDays.push(yesterday);
+      if (!state.studyDays.includes(today)) state.studyDays.push(today);
+      state.studyDays = [...new Set(state.studyDays)].sort().slice(-400);
       state.stats.dayStreak = Math.max(1, restored);
       state.stats.bestDayStreak = Math.max(state.stats.bestDayStreak || 0, state.stats.dayStreak);
-      state.stats.lastStudyDate = dateKey(0);
-      if (!state.studyDays.includes(dateKey(0))) state.studyDays.push(dateKey(0));
-      state.streakRestore = { weekKey: wk, usedCount: 1, lastBrokenStreak: 0, lastBrokenDate: null };
+      state.stats.lastStudyDate = today;
+      state.streakRestore.tokens = Math.max(0, getStreakRestorerCount() - 1);
+      state.streakRestore.usedCount = Math.max(0, Math.floor(Number(state.streakRestore.usedCount) || 0)) + 1;
+      state.streakRestore.lastBrokenStreak = 0;
+      state.streakRestore.lastBrokenDate = null;
       saveState();
-      showToast(`Streak restored to ${state.stats.dayStreak} day(s)!`);
+      showToast(`Learning Streak restored to ${state.stats.dayStreak} day(s)! (${getStreakRestorerCount()} restorer(s) left)`);
       renderStatsModal();
       updateHeaderMeta();
     }
+
+    const RANK_TIERS = [
+      { id: 'starter',              badge: 'Lv.1',  title: 'Starter',              min: 0 },
+      { id: 'rising_learner',       badge: 'Lv.2',  title: 'Rising Learner',       min: 100 },
+      { id: 'active_linguist',      badge: 'Lv.3',  title: 'Active Linguist',      min: 350 },
+      { id: 'word_scholar',         badge: 'Lv.4',  title: 'Word Scholar',         min: 800 },
+      { id: 'grandmaster',          badge: 'Lv.5',  title: 'Grandmaster',          min: 1500 },
+      { id: 'lexical_virtuoso',     badge: 'Lv.6',  title: 'Lexical Virtuoso',     min: 2000 },
+      { id: 'language_polymath',    badge: 'Lv.7',  title: 'Language Polymath',    min: 3000 },
+      { id: 'master_rhetorician',   badge: 'Lv.8',  title: 'Master Rhetorician',   min: 4500 },
+      { id: 'royal_lexicographer',  badge: 'Lv.9',  title: 'Royal Lexicographer',  min: 6500 },
+      { id: 'word_laureate',        badge: 'Lv.10', title: 'Word Laureate',        min: 9000 },
+      { id: 'eloquent_sage',        badge: 'Lv.11', title: 'Eloquent Sage',        min: 12500 },
+      { id: 'lexicon_luminary',     badge: 'Lv.12', title: 'Lexicon Luminary',     min: 17000 },
+      { id: 'verbal_sovereign',     badge: 'Lv.13', title: 'Verbal Sovereign',     min: 25000 },
+      { id: 'mythic_orator',        badge: 'Lv.14', title: 'Mythic Orator',        min: 40000 },
+      { id: 'eternal_wordsmith',    badge: 'Lv.15', title: 'Eternal Wordsmith',    min: 65000 },
+      { id: 'infinite_lexicon',     badge: 'Lv.16', title: 'Infinite Lexicon',     min: 100000 }
+    ];
 
     function getRankTier() {
       const total = (state.stats.totalCorrect || 0) + (state.stats.totalWrong || 0);
       const acc = total > 0 ? Math.round(((state.stats.totalCorrect || 0) / total) * 100) : 0;
       const ds = state.stats.dayStreak || 0;
       const score = (state.stats.totalCorrect || 0) * 10 + (state.stats.synonymHits || 0) * 12 + ds * 25;
-      if (score >= 1500) return { title: 'Grandmaster', next: null, score, acc };
-      if (score >= 800)  return { title: 'Word Scholar', next: 1500, score, acc };
-      if (score >= 350)  return { title: 'Active Linguist', next: 800, score, acc };
-      if (score >= 100)  return { title: 'Rising Learner', next: 350, score, acc };
-      return { title: 'Starter', next: 100, score, acc };
+      let index = 0;
+      for (let i = 0; i < RANK_TIERS.length; i++) {
+        if (score >= RANK_TIERS[i].min) index = i;
+      }
+      const cur = RANK_TIERS[index];
+      const nextTier = RANK_TIERS[index + 1] || null;
+      const pctToNext = nextTier
+        ? Math.max(0, Math.min(100, Math.round(((score - cur.min) / (nextTier.min - cur.min)) * 100)))
+        : 100;
+      return {
+        index,
+        id: cur.id,
+        badge: cur.badge,
+        title: cur.title,
+        min: cur.min,
+        next: nextTier ? nextTier.min : null,
+        nextTitle: nextTier ? nextTier.title : null,
+        pctToNext,
+        score,
+        acc
+      };
     }
 
     /* ================================================================
@@ -3958,10 +4096,11 @@
       const f = state.folders.find(x => x.id === folderId);
       return f ? f.name : 'Folder';
     }
-    function getPracticeFolderState() {
-      const rawIds = Array.isArray(practiceQuiz.folderIds) ? practiceQuiz.folderIds : [];
+    function getQuizFolderState(isPractice = false) {
+      const qObj = isPractice ? practiceQuiz : quiz;
+      const rawIds = Array.isArray(qObj.folderIds) ? qObj.folderIds : [];
       const validIds = [...new Set(rawIds)].filter(fid => fid === ALL_SAVED_ID || state.folders.some(f => f.id === fid));
-      if (validIds.length !== rawIds.length) practiceQuiz.folderIds = validIds;
+      if (validIds.length !== rawIds.length) qObj.folderIds = validIds;
       const wordIdSet = new Set();
       validIds.forEach(fid => getFolderWords(fid).forEach(wid => wordIdSet.add(wid)));
       const words = [...wordIdSet].map(id => getWordById(id)).filter(Boolean);
@@ -3972,34 +4111,40 @@
         labels: validIds.map(getFolderName)
       };
     }
-    function togglePracticeFolder(folderId) {
+    function toggleQuizFolder(folderId, isPractice = false) {
       if (!folderId) return;
+      const qObj = isPractice ? practiceQuiz : quiz;
+      const curIds = Array.isArray(qObj.folderIds) ? qObj.folderIds : [];
       if (folderId === ALL_SAVED_ID) {
-        practiceQuiz.folderIds = (practiceQuiz.folderIds.length === 1 && practiceQuiz.folderIds[0] === ALL_SAVED_ID)
+        qObj.folderIds = (curIds.length === 1 && curIds[0] === ALL_SAVED_ID)
           ? []
           : [ALL_SAVED_ID];
       } else {
-        const cur = (practiceQuiz.folderIds || []).filter(fid => fid !== ALL_SAVED_ID);
-        practiceQuiz.folderIds = cur.includes(folderId)
+        const cur = curIds.filter(fid => fid !== ALL_SAVED_ID);
+        qObj.folderIds = cur.includes(folderId)
           ? cur.filter(fid => fid !== folderId)
           : [...cur, folderId];
       }
-      practiceQuiz.recentIds = [];
-      buildQuestion(null, true);
+      qObj.recentIds = [];
+      buildQuestion(null, isPractice);
       render();
     }
-    function startFolderPractice(folderIds = []) {
+    function startFolderQuiz(folderIds = [], isPractice = false) {
+      const qObj = isPractice ? practiceQuiz : quiz;
       const cleaned = Array.isArray(folderIds)
         ? [...new Set(folderIds)].filter(fid => fid === ALL_SAVED_ID || state.folders.some(f => f.id === fid))
         : [];
-      practiceQuiz.folderIds = cleaned;
-      practiceQuiz.folderPickerOpen = false;
-      practiceQuiz.recentIds = [];
-      activeTab = 'practice';
-      buildQuestion(null, true);
+      qObj.folderIds = cleaned;
+      qObj.folderPickerOpen = false;
+      qObj.recentIds = [];
+      activeTab = isPractice ? 'practice' : 'quiz';
+      buildQuestion(null, isPractice);
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+    const getPracticeFolderState = () => getQuizFolderState(true);
+    const togglePracticeFolder = (folderId) => toggleQuizFolder(folderId, true);
+    const startFolderPractice = (folderIds = []) => startFolderQuiz(folderIds, true);
     function addWordToFolder(wordId, folderId, silent = false) {
       const f = state.folders.find(x => x.id === folderId);
       if (!f) return false;
@@ -4144,11 +4289,11 @@
     ================================================================ */
     function buildQuestion(forceWordId = null, isPractice = false) {
       const qObj = isPractice ? practiceQuiz : quiz;
-      const pf = isPractice ? getPracticeFolderState() : null;
-      const pool = (pf && pf.active) ? pf.words : getDeckWords();
+      const pf = getQuizFolderState(isPractice);
+      const pool = pf.active ? pf.words : getDeckWords();
       const all = getAllWords();
-      if (isPractice && pf.active && !forceWordId && pool.length === 0) {
-        practiceQuiz = {
+      if (pf.active && !forceWordId && pool.length === 0) {
+        const emptyState = {
           ...qObj,
           word: null,
           options: [],
@@ -4161,10 +4306,12 @@
           scheduledStepId: null,
           scheduledLabel: null,
           correctExpanded: false,
-          sessionCount: qObj.sessionCount || 0,
           folderIds: pf.folderIds,
-          folderPickerOpen: !!qObj.folderPickerOpen
+          folderPickerOpen: !!qObj.folderPickerOpen,
+          streakRestoredThisQ: false
         };
+        if (isPractice) practiceQuiz = { ...emptyState, sessionCount: qObj.sessionCount || 0 };
+        else quiz = emptyState;
         return;
       }
       let word = forceWordId ? getWordById(forceWordId) : null;
@@ -4186,8 +4333,8 @@
       shuffle(all.filter(w => w.deck === word.deck)).forEach(add);
       shuffle(all).forEach(add);
       const dir = state.quizMode === 'mixed' ? ['en-zh', 'zh-en', 'en-def'][Math.floor(Math.random() * 3)] : state.quizMode;
-      const nextState = { ...qObj, word, direction: dir, options: shuffle([word, ...distractors]), wrongSelected: [], solved: false, firstTry: true, choicesHidden: state.recallFirst, expandedOptionIds: [], exploredIds: [], scheduledStepId: null, scheduledLabel: null, correctExpanded: false };
-      if (isPractice) practiceQuiz = { ...nextState, sessionCount: qObj.sessionCount || 0, folderIds: pf.folderIds, folderPickerOpen: !!qObj.folderPickerOpen };
+      const nextState = { ...qObj, word, direction: dir, options: shuffle([word, ...distractors]), wrongSelected: [], solved: false, firstTry: true, choicesHidden: state.recallFirst, expandedOptionIds: [], exploredIds: [], scheduledStepId: null, scheduledLabel: null, correctExpanded: false, folderIds: pf.folderIds, folderPickerOpen: !!qObj.folderPickerOpen, streakRestoredThisQ: false };
+      if (isPractice) practiceQuiz = { ...nextState, sessionCount: qObj.sessionCount || 0 };
       else quiz = nextState;
     }
 
@@ -4223,17 +4370,33 @@
           if (meta.firstAttemptCorrect === null) meta.firstAttemptCorrect = true;
           meta.quizCorrectCount += 1;
           state.stats.correctFirstTry += 1;
-          state.stats.streak += 1;
-          state.stats.bestStreak = Math.max(state.stats.bestStreak, state.stats.streak);
+          state.stats.streak = (state.stats.streak || 0) + 1;
+          state.stats.bestStreak = Math.max(state.stats.bestStreak || 0, state.stats.streak);
+          if (state.stats.streak >= (state.streakRestore.lastBrokenAnswerStreak || 0)) {
+            state.streakRestore.lastBrokenAnswerStreak = 0;
+            state.streakRestore.lastBrokenAnswerAt = null;
+          }
+          if (state.stats.streak > 0 && state.stats.streak % STREAK_RESTORER_MILESTONE === 0) {
+            grantStreakRestorer(1, `${state.stats.streak} Quiz Answer Streak`);
+          }
           if (!state.srs[qObj.word.id]) state.srs[qObj.word.id] = { reps: 1, interval: 1, ease: 2.5, due: Date.now() + DAY, lapses: 0, u: Date.now() };
-        } else {
+        } else if (!qObj.streakRestoredThisQ) {
+          if ((state.stats.streak || 0) > 0) {
+            state.streakRestore.lastBrokenAnswerStreak = state.stats.streak;
+            state.streakRestore.lastBrokenAnswerAt = Date.now();
+          }
           state.stats.streak = 0;
         }
         saveState(); render();
       } else {
         qObj.firstTry = false;
+        qObj.streakRestoredThisQ = false;
         qObj.wrongSelected.push(optionId);
         state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
+        if ((state.stats.streak || 0) > 0) {
+          state.streakRestore.lastBrokenAnswerStreak = state.stats.streak;
+          state.streakRestore.lastBrokenAnswerAt = Date.now();
+        }
         state.stats.streak = 0;
         if (meta.firstAttemptCorrect === null) meta.firstAttemptCorrect = false;
         meta.quizWrongCount += 1;
@@ -5406,8 +5569,14 @@
       const ageDays = Math.max(1, Math.floor((Date.now() - (state.accountCreatedAt || Date.now())) / DAY) + 1);
       const todayStr = dateKey(0);
       const studiedToday = state.studyDays.includes(todayStr);
-      const restoresLeft = getRestoresLeftThisWeek();
-      const showRestore = canRestoreStreak();
+      const tokens = getStreakRestorerCount();
+      const canAnsRestore = canRestoreAnswerStreak();
+      const canDayRestore = canRestoreLearningStreak();
+      const brokenAns = Math.floor(Number(state.streakRestore?.lastBrokenAnswerStreak) || 0);
+      const brokenDay = Math.max(state.streakRestore?.lastBrokenStreak || 0, state.stats.dayStreak || 0);
+      const curAnsStreak = state.stats.streak || 0;
+      const nextMilestone = (Math.floor(curAnsStreak / STREAK_RESTORER_MILESTONE) + 1) * STREAK_RESTORER_MILESTONE;
+      const toNext = nextMilestone - curAnsStreak;
       const rank = getRankTier();
 
       const last7 = Array.from({ length: 7 }, (_, i) => {
@@ -5417,20 +5586,57 @@
         return { dk, dayLbl, active: state.studyDays.includes(dk), isToday: i === 6 };
       });
 
+      const allRanksHtml = RANK_TIERS.map((tier, idx) => {
+        const passed = idx < rank.index;
+        const current = idx === rank.index;
+        const cardStyle = current
+          ? 'border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, var(--card));'
+          : (passed ? 'border-color: color-mix(in srgb, var(--success) 40%, var(--border)); background: color-mix(in srgb, var(--success) 7%, var(--card));' : 'border-color: var(--border); background: var(--background); opacity: 0.85;');
+        const statusHtml = current
+          ? '<span class="text-[11px] font-semibold shrink-0" style="color: var(--primary);">★ Current</span>'
+          : (passed
+            ? '<span class="text-[11px] font-semibold tone-success-text shrink-0">✓ Passed</span>'
+            : `<span class="text-[11px] text-[var(--muted-foreground)] tabular-nums shrink-0">${(tier.min - rank.score).toLocaleString()} pts left</span>`);
+        return `<div class="rounded-lg border px-2.5 py-2 flex items-center justify-between gap-2" style="${cardStyle}">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold tabular-nums tone-muted-badge">${esc(tier.badge)}</span>
+              <span class="text-xs font-semibold truncate">${esc(tier.title)}</span>
+            </div>
+            <div class="text-[11px] text-[var(--muted-foreground)] tabular-nums mt-0.5">${tier.min.toLocaleString()} pts</div>
+          </div>
+          ${statusHtml}
+        </div>`;
+      }).join('');
+
       document.getElementById('statsModalBody').innerHTML = `
         <!-- Rank Banner -->
-        <div class="rounded-xl border tone-primary-soft p-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div class="text-xs text-[var(--muted-foreground)] uppercase tracking-wide font-semibold">Current Rank</div>
-            <div class="text-xl font-semibold mt-0.5" style="color: var(--primary);">${esc(rank.title)}</div>
-            <div class="text-xs text-[var(--muted-foreground)] mt-0.5 tabular-nums">${rank.score} pts${rank.next ? ` · ${rank.next - rank.score} pts to next tier` : ' · Top tier reached!'}</div>
-          </div>
-          <div class="text-right">
-            <div class="text-xs text-[var(--muted-foreground)]">Daily Status</div>
-            <div class="mt-0.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${studiedToday ? 'tone-success tone-success-text' : 'tone-warning tone-warning-text'}">
-              ${studiedToday ? '✓ Studied Today' : 'Not yet today'}
+        <div class="rounded-xl border tone-primary-soft p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-xs text-[var(--muted-foreground)] uppercase tracking-wide font-semibold">Current Rank</div>
+              <div class="text-xl font-semibold mt-0.5" style="color: var(--primary);">${esc(rank.badge)} · ${esc(rank.title)}</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5 tabular-nums">${rank.score.toLocaleString()} pts${rank.next ? ` · ${(rank.next - rank.score).toLocaleString()} pts to ${esc(rank.nextTitle)}` : ' · Top tier reached!'}</div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs text-[var(--muted-foreground)]">Daily Status</div>
+              <div class="mt-0.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${studiedToday ? 'tone-success tone-success-text' : 'tone-warning tone-warning-text'}">
+                ${studiedToday ? '✓ Studied Today' : 'Not yet today'}
+              </div>
             </div>
           </div>
+          <div class="h-1.5 rounded-full overflow-hidden" style="background: color-mix(in srgb, var(--foreground) 10%, transparent);">
+            <div class="h-full rounded-full transition-all" style="width: ${rank.pctToNext}%; background: var(--primary);"></div>
+          </div>
+        </div>
+
+        <!-- All Ranks -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">All Ranks (${RANK_TIERS.length} Tiers)</div>
+            <div class="text-xs text-[var(--muted-foreground)] tabular-nums">${rank.index + 1} / ${RANK_TIERS.length}</div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${allRanksHtml}</div>
         </div>
 
         <!-- Core Stats Grid -->
@@ -5449,11 +5655,13 @@
           </div>
           <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
             <div class="text-xs text-[var(--muted-foreground)]">Answer Streak (Quiz)</div>
-            <div class="text-lg font-semibold tabular-nums mt-0.5">${state.stats.streak || 0} <span class="text-xs font-normal text-[var(--muted-foreground)]">/ best ${state.stats.bestStreak || 0}</span></div>
+            <div class="text-lg font-semibold tabular-nums mt-0.5">${curAnsStreak} <span class="text-xs font-normal text-[var(--muted-foreground)]">/ best ${state.stats.bestStreak || 0}</span></div>
+            <div class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Max: ∞</div>
           </div>
           <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
             <div class="text-xs text-[var(--muted-foreground)]">Learning Streak</div>
             <div class="text-lg font-semibold tabular-nums mt-0.5">${state.stats.dayStreak || 0}d <span class="text-xs font-normal text-[var(--muted-foreground)]">/ best ${state.stats.bestDayStreak || 0}d</span></div>
+            <div class="text-[11px] text-[var(--muted-foreground)] mt-0.5">Max: ∞</div>
           </div>
           <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
             <div class="text-xs text-[var(--muted-foreground)]">Saved Wrong Words</div>
@@ -5491,22 +5699,27 @@
           </div>
         </div>
 
-        <!-- Weekly Streak Restore -->
-        <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 flex flex-wrap items-center justify-between gap-2.5">
-          <div class="text-xs">
-            <div class="font-semibold text-[var(--foreground)]">Weekly Streak Restore</div>
-            <div class="text-[var(--muted-foreground)] mt-0.5">${restoresLeft}/1 restore remaining this week (${esc(isoWeekKey())})</div>
+        <!-- Streak Restorer Inventory -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-semibold text-[var(--foreground)]">Streak Restorer</div>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border tabular-nums ${tokens > 0 ? 'tone-primary-soft' : 'tone-muted-badge border-[var(--border)]'}" style="${tokens > 0 ? 'color: var(--primary);' : ''}">${tokens} available</span>
           </div>
-          <button id="restoreStreakBtn" type="button" ${showRestore ? '' : 'disabled'}
-            class="px-3.5 py-2 rounded-lg text-xs font-semibold ${showRestore ? '' : 'opacity-50'}"
-            style="background: var(--primary); color: var(--primary-foreground);">
-            ${showRestore ? 'Restore Streak' : (restoresLeft > 0 ? 'Streak Active' : 'Used this week')}
-          </button>
+          <div class="text-xs text-[var(--muted-foreground)] tabular-nums">Earn +1 every 50 Answer Streak (next at ${nextMilestone} · ${toNext} to go) · Max streak: ∞</div>
+          <div class="flex flex-wrap items-center gap-2 pt-0.5">
+            ${canAnsRestore ? `<button id="restoreAnswerStreakBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold hover:opacity-95" style="background: var(--primary); color: var(--primary-foreground);">Restore Answer Streak (${brokenAns})</button>` : ''}
+            ${canDayRestore ? `<button id="restoreLearningStreakBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold hover:opacity-95" style="background: var(--primary); color: var(--primary-foreground);">Restore Learning Streak (${brokenDay + 1}d)</button>` : ''}
+            ${(!canAnsRestore && !canDayRestore)
+              ? `<span class="text-xs ${tokens > 0 ? 'tone-success-text font-medium' : 'text-[var(--muted-foreground)]'}">${tokens > 0 ? 'All streaks intact · ready when needed' : 'Earn +1 at your next 50 streak'}</span>`
+              : ''}
+          </div>
         </div>
       `;
 
-      const rb = document.getElementById('restoreStreakBtn');
-      if (rb && showRestore) rb.onclick = restoreLearningStreak;
+      const rab = document.getElementById('restoreAnswerStreakBtn');
+      if (rab && canAnsRestore) rab.onclick = restoreAnswerStreak;
+      const rlb = document.getElementById('restoreLearningStreakBtn');
+      if (rlb && canDayRestore) rlb.onclick = restoreLearningStreak;
     }
 
     function openStatsModal() { renderStatsModal(); document.getElementById('statsModal').classList.remove('hidden'); }
@@ -5517,14 +5730,14 @@
     ================================================================ */
     function renderQuizView(isPractice = false) {
       let q = isPractice ? practiceQuiz : quiz;
-      const pf = isPractice ? getPracticeFolderState() : null;
-      if (isPractice && pf.active) {
+      const pf = getQuizFolderState(isPractice);
+      if (pf.active) {
         if (pf.words.length > 0 && (!q.word || !pf.words.some(pw => pw.id === q.word.id))) {
-          buildQuestion(null, true);
-          q = practiceQuiz;
+          buildQuestion(null, isPractice);
+          q = isPractice ? practiceQuiz : quiz;
         } else if (pf.words.length === 0 && q.word) {
-          buildQuestion(null, true);
-          q = practiceQuiz;
+          buildQuestion(null, isPractice);
+          q = isPractice ? practiceQuiz : quiz;
         }
       } else if (!q.word || !getWordById(q.word.id)) {
         buildQuestion(null, isPractice);
@@ -5542,67 +5755,66 @@
         { id: 'zh-en', label: '中文 → EN' }, { id: 'en-def', label: 'EN → Def' }
       ];
       const incCount = (state.folders.find(f => f.id === 'incorrect')?.wordIds || []).length;
+      const modeVerbTitle = isPractice ? 'Practice' : 'Quiz';
+      const modeVerbGerund = isPractice ? 'Practicing' : 'Quizzing';
 
-      let practiceFolderBtnHtml = '';
-      let practiceFolderPanelHtml = '';
-      let practiceFolderBannerHtml = '';
-      if (isPractice && pf) {
-        const isPickerOpen = !!practiceQuiz.folderPickerOpen;
-        const btnLabel = !pf.active
-          ? 'Folders ▾'
-          : (pf.folderIds.length === 1
-            ? `Folder: ${pf.labels[0]} (${pf.words.length}) ▾`
-            : `Folders (${pf.folderIds.length} · ${pf.words.length}) ▾`);
-        const btnActive = pf.active || isPickerOpen;
-        practiceFolderBtnHtml = `<button id="practiceFoldersBtn" type="button" aria-expanded="${isPickerOpen ? 'true' : 'false'}" aria-controls="practiceFolderPanel" class="px-2.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap transition-colors"
-          style="${btnActive ? 'border-color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, var(--card)); color: var(--primary);' : 'border-color: var(--border); background: var(--card); color: var(--foreground);'}">${esc(btnLabel)}</button>`;
+      const isPickerOpen = !!q.folderPickerOpen;
+      const btnLabel = !pf.active
+        ? 'Folders ▾'
+        : (pf.folderIds.length === 1
+          ? `Folder: ${pf.labels[0]} (${pf.words.length}) ▾`
+          : `Folders (${pf.folderIds.length} · ${pf.words.length}) ▾`);
+      const btnActive = pf.active || isPickerOpen;
+      const quizFolderBtnHtml = `<button id="quizFoldersBtn" type="button" aria-expanded="${isPickerOpen ? 'true' : 'false'}" aria-controls="quizFolderPanel" class="px-2.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap transition-colors"
+        style="${btnActive ? 'border-color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, var(--card)); color: var(--primary);' : 'border-color: var(--border); background: var(--card); color: var(--foreground);'}">${esc(btnLabel)}</button>`;
 
-        if (isPickerOpen) {
-          const allSavedCount = getAllSavedWordIds().length;
-          const folderChips = [
-            { id: ALL_SAVED_ID, name: 'All Saved Words', count: allSavedCount },
-            ...state.folders.map(f => ({ id: f.id, name: f.name, count: getFolderWords(f.id).length }))
-          ];
-          const activeDeckLabel = decks.find(d => d.id === state.deck)?.label || 'All Decks';
-          const summaryHtml = pf.active
-            ? (pf.words.length > 0
-              ? `<span class="text-[var(--muted-foreground)]">Practicing across <strong>${pf.folderIds.length === 1 && pf.folderIds[0] === ALL_SAVED_ID ? 'All Saved Words' : `${pf.folderIds.length} folder${pf.folderIds.length === 1 ? '' : 's'}`}</strong> · ${pf.words.length} unique word(s)</span>`
-              : `<span class="tone-warning-text font-medium">Selected folder(s) have 0 words — pick another folder or clear to use a deck.</span>`)
-            : `<span class="text-[var(--muted-foreground)]">No folder filter active — currently using deck (<strong>${esc(activeDeckLabel)}</strong>). Tap any folders above to combine them.</span>`;
-          practiceFolderPanelHtml = `
-            <div id="practiceFolderPanel" class="card-surface rounded-2xl p-3.5 sm:p-4 space-y-3 anim-pop">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="text-xs sm:text-sm font-semibold text-[var(--foreground)]">Practice Across Folders</div>
-                <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                  <button id="practiceSelectAllSavedBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--primary)]">All Saved (${allSavedCount})</button>
-                  <button id="practiceSelectAllFoldersBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--primary)]">Select All</button>
-                  <button id="practiceClearFoldersBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--primary)]">Clear · Use Deck</button>
-                  <button id="practiceCloseFolderPanelBtn" type="button" class="px-3 py-1 rounded-lg font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Done</button>
-                </div>
+      let quizFolderPanelHtml = '';
+      let quizFolderBannerHtml = '';
+      if (isPickerOpen) {
+        const allSavedCount = getAllSavedWordIds().length;
+        const folderChips = [
+          { id: ALL_SAVED_ID, name: 'All Saved Words', count: allSavedCount },
+          ...state.folders.map(f => ({ id: f.id, name: f.name, count: getFolderWords(f.id).length }))
+        ];
+        const activeDeckLabel = decks.find(d => d.id === state.deck)?.label || 'All Decks';
+        const summaryHtml = pf.active
+          ? (pf.words.length > 0
+            ? `<span class="text-[var(--muted-foreground)]">${modeVerbGerund} across <strong>${pf.folderIds.length === 1 && pf.folderIds[0] === ALL_SAVED_ID ? 'All Saved Words' : `${pf.folderIds.length} folder${pf.folderIds.length === 1 ? '' : 's'}`}</strong> · ${pf.words.length} unique word(s)</span>`
+            : `<span class="tone-warning-text font-medium">Selected folder(s) have 0 words — pick another folder or clear to use a deck.</span>`)
+          : `<span class="text-[var(--muted-foreground)]">No folder filter active — currently using deck (<strong>${esc(activeDeckLabel)}</strong>). Tap any folders above to combine them.</span>`;
+        quizFolderPanelHtml = `
+          <div id="quizFolderPanel" class="card-surface rounded-2xl p-3.5 sm:p-4 space-y-3 anim-pop">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs sm:text-sm font-semibold text-[var(--foreground)]">${modeVerbTitle} Across Folders</div>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <button id="quizSelectAllSavedBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--primary)]">All Saved (${allSavedCount})</button>
+                <button id="quizSelectAllFoldersBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--primary)]">Select All</button>
+                <button id="quizClearFoldersBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--primary)]">Clear · Use Deck</button>
+                <button id="quizCloseFolderPanelBtn" type="button" class="px-3 py-1 rounded-lg font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Done</button>
               </div>
-              <div class="flex flex-wrap gap-1.5">
-                ${folderChips.map(fc => {
-                  const selected = pf.folderIds.includes(fc.id);
-                  return `<button type="button" data-practice-folder="${esc(fc.id)}" aria-pressed="${selected ? 'true' : 'false'}" class="px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors"
-                    style="${selected ? 'border-color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, var(--card)); color: var(--primary);' : 'border-color: var(--border); background: var(--background); color: var(--foreground);'}">
-                    ${selected ? '<span aria-hidden="true">✓</span>' : ''}
-                    <span>${esc(fc.name)}</span>
-                    <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums tone-muted-badge">${fc.count}</span>
-                  </button>`;
-                }).join('')}
-              </div>
-              <div class="text-xs pt-1 border-t border-[var(--border)]">${summaryHtml}</div>
-            </div>`;
-        } else if (pf.active) {
-          practiceFolderBannerHtml = `
-            <div class="rounded-xl border tone-primary-soft px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span>Practicing across: <strong>${esc(pf.labels.join(', '))}</strong> <span class="text-[var(--muted-foreground)] tabular-nums">(${pf.words.length} word${pf.words.length === 1 ? '' : 's'})</span></span>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <button id="practiceChangeFoldersBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--primary)]">Change folders</button>
-                <button id="practiceExitFoldersBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--primary)]">Exit folder mode</button>
-              </div>
-            </div>`;
-        }
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${folderChips.map(fc => {
+                const selected = pf.folderIds.includes(fc.id);
+                return `<button type="button" data-quiz-folder="${esc(fc.id)}" aria-pressed="${selected ? 'true' : 'false'}" class="px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors"
+                  style="${selected ? 'border-color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, var(--card)); color: var(--primary);' : 'border-color: var(--border); background: var(--background); color: var(--foreground);'}">
+                  ${selected ? '<span aria-hidden="true">✓</span>' : ''}
+                  <span>${esc(fc.name)}</span>
+                  <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums tone-muted-badge">${fc.count}</span>
+                </button>`;
+              }).join('')}
+            </div>
+            <div class="text-xs pt-1 border-t border-[var(--border)]">${summaryHtml}</div>
+          </div>`;
+      } else if (pf.active) {
+        quizFolderBannerHtml = `
+          <div class="rounded-xl border tone-primary-soft px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span>${modeVerbGerund} across: <strong>${esc(pf.labels.join(', '))}</strong> <span class="text-[var(--muted-foreground)] tabular-nums">(${pf.words.length} word${pf.words.length === 1 ? '' : 's'})</span></span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="quizChangeFoldersBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--primary)]">Change folders</button>
+              <button id="quizExitFoldersBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--primary)]">Exit folder mode</button>
+            </div>
+          </div>`;
       }
 
       const controlsBarHtml = `
@@ -5611,7 +5823,7 @@
             <select id="deckSelect" aria-label="Vocabulary deck" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium">
               ${decks.map(d => `<option value="${d.id}" ${state.deck === d.id ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}
             </select>
-            ${practiceFolderBtnHtml}
+            ${quizFolderBtnHtml}
             <select id="modeSelect" aria-label="Quiz direction" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium">
               ${modes.map(m => `<option value="${m.id}" ${state.quizMode === m.id ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
             </select>
@@ -5624,17 +5836,17 @@
             </label>
           </div>
         </div>
-        ${practiceFolderPanelHtml}
-        ${practiceFolderBannerHtml}`;
+        ${quizFolderPanelHtml}
+        ${quizFolderBannerHtml}`;
 
-      if (isPractice && pf && pf.active && pf.words.length === 0) {
+      if (pf.active && pf.words.length === 0) {
         return controlsBarHtml + `
           <section class="card-surface rounded-2xl p-6 text-center space-y-3 anim-enter">
             <p class="text-sm font-medium text-[var(--foreground)]">No words in <strong>${esc(pf.labels.join(', '))}</strong> yet.</p>
             <p class="text-xs text-[var(--muted-foreground)]">Choose another folder, switch back to a deck, or save words into this folder first.</p>
             <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
-              <button id="practiceEmptyChooseBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Choose other folders</button>
-              <button id="practiceExitFoldersBtn" type="button" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Practice All Decks</button>
+              <button id="quizEmptyChooseBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Choose other folders</button>
+              <button id="quizExitFoldersBtn" type="button" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">${modeVerbTitle} All Decks</button>
               <button type="button" data-tab-switch="saved" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Open Saved Words</button>
             </div>
           </section>`;
@@ -5821,22 +6033,30 @@
           </div>`;
       }
 
-      const wordFolderTag = (isPractice && pf && pf.active && !(pf.folderIds.length === 1 && pf.folderIds[0] === ALL_SAVED_ID))
+      const wordFolderTag = (pf && pf.active && !(pf.folderIds.length === 1 && pf.folderIds[0] === ALL_SAVED_ID))
         ? (() => {
             const names = pf.folderIds.filter(fid => getFolderWords(fid).includes(w.id)).map(getFolderName);
             return names.length ? `<span class="px-2 py-0.5 rounded-full tone-muted-badge text-[11px] font-medium truncate max-w-[180px]" title="${esc(names.join(', '))}">${esc(names.join(', '))}</span>` : '';
           })()
         : '';
+      const quizRestoreBarHtml = (!isPractice && canRestoreAnswerStreak()) ? `
+        <div class="mb-3 rounded-xl border tone-warning px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span>Answer Streak of <strong>${Math.floor(Number(state.streakRestore.lastBrokenAnswerStreak) || 0)}</strong> was broken · <strong>${getStreakRestorerCount()}</strong> restorer(s) left</span>
+          <button id="quizRestoreStreakBtn" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold hover:opacity-95" style="background: var(--primary); color: var(--primary-foreground);">Restore Streak (${Math.floor(Number(state.streakRestore.lastBrokenAnswerStreak) || 0)})</button>
+        </div>` : '';
       return controlsBarHtml + `
         <section class="card-surface rounded-2xl p-4 sm:p-6 anim-enter">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--border)] text-xs text-[var(--muted-foreground)]">
             <div class="flex flex-wrap items-center gap-2">
               <span class="font-medium">${esc(dirLabel)}</span>
-              ${isPractice ? `<span class="px-2 py-0.5 rounded-full border tone-primary-soft text-[11px] font-semibold" style="color: var(--primary);">${pf && pf.active ? 'Folder Practice · Stats Off' : 'Practice · Stats Off'}</span>` : ''}
+              ${isPractice
+                ? `<span class="px-2 py-0.5 rounded-full border tone-primary-soft text-[11px] font-semibold" style="color: var(--primary);">${pf && pf.active ? 'Folder Practice · Stats Off' : 'Practice · Stats Off'}</span>`
+                : (pf && pf.active ? '<span class="px-2 py-0.5 rounded-full border tone-primary-soft text-[11px] font-semibold" style="color: var(--primary);">Folder Quiz</span>' : '')}
               ${wordFolderTag}
             </div>
             <span class="tabular-nums">${isPractice ? `Practiced: ${q.sessionCount || 0}` : `Answered: ${state.stats.answered}`}</span>
           </div>
+          ${quizRestoreBarHtml}
           ${promptHtml}
           <div class="relative mt-4">
             <div class="space-y-2.5 ${q.choicesHidden ? 'recall-blur' : 'recall-revealed'}">${optionsHtml}</div>
@@ -6699,6 +6919,7 @@
               <div class="text-xs text-[var(--muted-foreground)] tabular-nums">${activeIds.length} word(s) · Wrong 1st try: ${wrongFirstCount} · Recalled: ${recalledCount}</div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button id="quizFolderBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-semibold ${activeIds.length === 0 ? 'opacity-50' : 'hover:border-[var(--primary)]'}">${selectedFolderId === ALL_SAVED_ID ? 'Quiz all saved' : 'Quiz this folder'} (${activeIds.length})</button>
               <button id="practiceFolderBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-semibold ${activeIds.length === 0 ? 'opacity-50' : 'hover:border-[var(--primary)]'}">${selectedFolderId === ALL_SAVED_ID ? 'Practice all saved' : 'Practice this folder'} (${activeIds.length})</button>
               <button id="recallFolderBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl text-xs font-semibold ${activeIds.length === 0 ? 'opacity-50' : 'hover:opacity-95'}"
                 style="background: var(--primary); color: var(--primary-foreground);">Recall this folder (${activeIds.length})</button>
@@ -9242,23 +9463,24 @@
       // Quiz & Practice
       const isPrac = activeTab === 'practice';
       const curQ = isPrac ? practiceQuiz : quiz;
-      const ds = document.getElementById('deckSelect'); if (ds) ds.onchange = () => { state.deck = ds.value; if (isPrac && practiceQuiz.folderIds.length) { practiceQuiz.folderIds = []; practiceQuiz.folderPickerOpen = false; practiceQuiz.recentIds = []; } saveState(); buildQuestion(null, isPrac); render(); };
-      const pfb = document.getElementById('practiceFoldersBtn'); if (pfb) pfb.onclick = () => { practiceQuiz.folderPickerOpen = !practiceQuiz.folderPickerOpen; render(); };
-      const pcfp = document.getElementById('practiceCloseFolderPanelBtn'); if (pcfp) pcfp.onclick = () => { practiceQuiz.folderPickerOpen = false; render(); };
-      const pcfb = document.getElementById('practiceChangeFoldersBtn'); if (pcfb) pcfb.onclick = () => { practiceQuiz.folderPickerOpen = true; render(); };
-      const pecb = document.getElementById('practiceEmptyChooseBtn'); if (pecb) pecb.onclick = () => { practiceQuiz.folderPickerOpen = true; render(); };
-      const exitPracticeFolders = () => { practiceQuiz.folderIds = []; practiceQuiz.folderPickerOpen = false; practiceQuiz.recentIds = []; buildQuestion(null, true); render(); };
-      const pefb = document.getElementById('practiceExitFoldersBtn'); if (pefb) pefb.onclick = exitPracticeFolders;
-      const pclr = document.getElementById('practiceClearFoldersBtn'); if (pclr) pclr.onclick = exitPracticeFolders;
-      const psas = document.getElementById('practiceSelectAllSavedBtn'); if (psas) psas.onclick = () => { practiceQuiz.folderIds = [ALL_SAVED_ID]; practiceQuiz.recentIds = []; buildQuestion(null, true); render(); };
-      const psaf = document.getElementById('practiceSelectAllFoldersBtn'); if (psaf) psaf.onclick = () => {
+      const ds = document.getElementById('deckSelect'); if (ds) ds.onchange = () => { state.deck = ds.value; if (curQ.folderIds && curQ.folderIds.length) { curQ.folderIds = []; curQ.folderPickerOpen = false; curQ.recentIds = []; } saveState(); buildQuestion(null, isPrac); render(); };
+      const qfb = document.getElementById('quizFoldersBtn'); if (qfb) qfb.onclick = () => { curQ.folderPickerOpen = !curQ.folderPickerOpen; render(); };
+      const qcfp = document.getElementById('quizCloseFolderPanelBtn'); if (qcfp) qcfp.onclick = () => { curQ.folderPickerOpen = false; render(); };
+      const qcfb = document.getElementById('quizChangeFoldersBtn'); if (qcfb) qcfb.onclick = () => { curQ.folderPickerOpen = true; render(); };
+      const qecb = document.getElementById('quizEmptyChooseBtn'); if (qecb) qecb.onclick = () => { curQ.folderPickerOpen = true; render(); };
+      const exitQuizFolders = () => { curQ.folderIds = []; curQ.folderPickerOpen = false; curQ.recentIds = []; buildQuestion(null, isPrac); render(); };
+      const qefb = document.getElementById('quizExitFoldersBtn'); if (qefb) qefb.onclick = exitQuizFolders;
+      const qclr = document.getElementById('quizClearFoldersBtn'); if (qclr) qclr.onclick = exitQuizFolders;
+      const qsas = document.getElementById('quizSelectAllSavedBtn'); if (qsas) qsas.onclick = () => { curQ.folderIds = [ALL_SAVED_ID]; curQ.recentIds = []; buildQuestion(null, isPrac); render(); };
+      const qsaf = document.getElementById('quizSelectAllFoldersBtn'); if (qsaf) qsaf.onclick = () => {
         const nonEmpty = state.folders.filter(f => getFolderWords(f.id).length > 0).map(f => f.id);
-        practiceQuiz.folderIds = nonEmpty.length ? nonEmpty : state.folders.map(f => f.id);
-        practiceQuiz.recentIds = [];
-        buildQuestion(null, true);
+        curQ.folderIds = nonEmpty.length ? nonEmpty : state.folders.map(f => f.id);
+        curQ.recentIds = [];
+        buildQuestion(null, isPrac);
         render();
       };
-      document.querySelectorAll('[data-practice-folder]').forEach(b => b.onclick = () => togglePracticeFolder(b.dataset.practiceFolder));
+      document.querySelectorAll('[data-quiz-folder]').forEach(b => b.onclick = () => toggleQuizFolder(b.dataset.quizFolder, isPrac));
+      const qrsb = document.getElementById('quizRestoreStreakBtn'); if (qrsb) qrsb.onclick = restoreAnswerStreak;
       const ms = document.getElementById('modeSelect'); if (ms) ms.onchange = () => { state.quizMode = ms.value; saveState(); buildQuestion(null, isPrac); render(); };
       const rf = document.getElementById('recallFirstToggle'); if (rf) rf.onchange = () => { state.recallFirst = rf.checked; if (!curQ.solved) curQ.choicesHidden = state.recallFirst; saveState(); render(); };
       const rc = document.getElementById('revealChoicesBtn'); if (rc) rc.onclick = () => { curQ.choicesHidden = false; render(); };
@@ -9438,6 +9660,7 @@
           }
         }
       };
+      const quizFBtn = document.getElementById('quizFolderBtn'); if (quizFBtn) quizFBtn.onclick = () => startFolderQuiz([selectedFolderId], false);
       const pracFBtn = document.getElementById('practiceFolderBtn'); if (pracFBtn) pracFBtn.onclick = () => startFolderPractice([selectedFolderId]);
       const recFBtn = document.getElementById('recallFolderBtn'); if (recFBtn) recFBtn.onclick = () => { activeTab = 'recall'; initRecallSession(selectedFolderId); render(); };
       const ssb = document.getElementById('savedScanBtn'); if (ssb) ssb.onclick = openScanModal;
