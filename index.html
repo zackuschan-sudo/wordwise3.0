@@ -3734,6 +3734,8 @@
     let activeTab = 'quiz';
     let bankFilter = 'all';
     let bankSearch = '';
+    let bankSortBy = 'added';    // 'added' | 'alpha' | 'familiarity' | 'mastered' | 'latestRecall' | 'recallCount'
+    let bankSortDir = 'asc';     // 'asc' | 'desc'
     let dictWordId = 'reply';
     let lastImportedBatchIds = [];
     let dictSearch = '';
@@ -3745,6 +3747,8 @@
     let pronTranscript = {};
     let selectedFolderId = ALL_SAVED_ID;
     let folderSearch = '';
+    let folderSortBy = 'added';  // 'added' | 'alpha' | 'familiarity' | 'mastered' | 'latestRecall' | 'recallCount'
+    let folderSortDir = 'asc';   // 'asc' | 'desc'
     let folderFormMode = null; // null | 'new' | 'rename' | 'delete'
     let folderFormValue = '';
     let notesSearch = '';
@@ -4355,6 +4359,100 @@
     }
     const getDueIds = () => { const now = Date.now(); return getAllWords().filter(w => state.srs[w.id] && state.srs[w.id].due <= now).sort((a, b) => (state.srs[a.id].due || 0) - (state.srs[b.id].due || 0)).map(w => w.id); };
     const isMastered = (id) => { const s = state.srs[id]; return s && s.reps >= 2 && s.interval >= 4; };
+
+    const WORD_SORT_OPTIONS = [
+      { id: 'added',        label: 'Added Order',           ascLabel: '↑ Oldest',     descLabel: '↓ Newest' },
+      { id: 'alpha',        label: 'Alphabet (A–Z)',        ascLabel: '↑ A → Z',      descLabel: '↓ Z → A' },
+      { id: 'familiarity',  label: '熟悉程度 (Familiarity)', ascLabel: '↑ 生疏→熟悉',   descLabel: '↓ 熟悉→生疏' },
+      { id: 'mastered',     label: 'Mastered Status',       ascLabel: '↑ Unmastered', descLabel: '↓ Mastered' },
+      { id: 'latestRecall', label: 'Latest Recall',         ascLabel: '↑ Oldest',     descLabel: '↓ Newest' },
+      { id: 'recallCount',  label: 'Recall Count',          ascLabel: '↑ Fewest',     descLabel: '↓ Most' }
+    ];
+
+    function getWordFamiliarityScore(id) {
+      const s = state.srs[id] || null;
+      const m = state.wordMeta[id] || null;
+      const hist = Array.isArray(m?.recallHistory) ? m.recallHistory : [];
+      const hasActivity = !!(s || (m && ((Number(m.quizAttempts) || 0) > 0 || (Number(m.quizWrongCount) || 0) > 0 || hist.length > 0)));
+      if (!hasActivity) return 0;
+
+      const intervalPts = Math.min(35, Math.round(Math.log2(1 + Math.max(0, Number(s?.interval) || 0)) * 9));
+      const repsPts = Math.min(20, Math.max(0, Number(s?.reps) || 0) * 7);
+      const easeBonus = (s && (Number(s.reps) || 0) > 0)
+        ? Math.max(0, Math.min(10, Math.round((((Number(s.ease) || 2.5) - 1.3) / 1.7) * 10)))
+        : 0;
+      let srsPts = intervalPts + repsPts + easeBonus;
+      if (isMastered(id)) srsPts = Math.max(55, srsPts);
+
+      const quizWins = Math.max(0, Number(m?.quizCorrectCount) || 0);
+      const quizFails = Math.max(0, Number(m?.quizWrongCount) || 0);
+      let recallWinWeight = 0;
+      for (const h of hist) {
+        if (h?.result === 'miss' || h?.stepId === 'again') continue;
+        if (h?.result === 'synonym' || h?.result === 'close' || h?.result === 'hard' || h?.stepId === 'hard') recallWinWeight += 0.6;
+        else recallWinWeight += 1;
+      }
+      const totalAttempts = quizWins + quizFails + hist.length;
+      const accPts = totalAttempts > 0
+        ? Math.round(((quizWins + recallWinWeight) / totalAttempts) * 35)
+        : ((s && (Number(s.reps) || 0) > 0) ? 25 : 5);
+
+      const penalty = Math.min(20, Math.max(0, Number(s?.lapses) || 0) * 6);
+      let score = srsPts + accPts - penalty;
+      if (s && s.lastStep === 'again') score = Math.min(score, 25);
+      return Math.max(1, Math.min(100, Math.round(score)));
+    }
+
+    function getWordSortMetrics(w, origIndex) {
+      const m = state.wordMeta[w.id] || null;
+      const hist = Array.isArray(m?.recallHistory) ? m.recallHistory : [];
+      const latestRecallTs = hist.reduce((mx, h) => Math.max(mx, Number(h && h.ts) || 0), 0);
+      const recallCount = hist.length;
+      const mastered = isMastered(w.id) ? 1 : 0;
+      const familiarity = getWordFamiliarityScore(w.id);
+      const addedTs = Number(m?.addedAt || w.createdAt || 0);
+      return { w, origIndex, en: String(w.en || ''), familiarity, mastered, latestRecallTs, recallCount, addedTs };
+    }
+
+    function sortWordList(words, sortBy = 'added', sortDir = 'asc') {
+      const items = (Array.isArray(words) ? words : []).map((w, idx) => getWordSortMetrics(w, idx));
+      const dir = sortDir === 'desc' ? -1 : 1;
+      const cmpAlpha = (a, b) => a.en.localeCompare(b.en, 'en', { sensitivity: 'base' });
+      items.sort((a, b) => {
+        if (sortBy === 'alpha') {
+          return cmpAlpha(a, b) * dir || (a.origIndex - b.origIndex);
+        }
+        if (sortBy === 'familiarity') {
+          return (a.familiarity - b.familiarity) * dir || (a.mastered - b.mastered) * dir || cmpAlpha(a, b);
+        }
+        if (sortBy === 'mastered') {
+          return (a.mastered - b.mastered) * dir || (a.familiarity - b.familiarity) * dir || cmpAlpha(a, b);
+        }
+        if (sortBy === 'latestRecall') {
+          if (a.latestRecallTs === 0 && b.latestRecallTs === 0) return cmpAlpha(a, b);
+          if (a.latestRecallTs === 0) return 1;
+          if (b.latestRecallTs === 0) return -1;
+          return (a.latestRecallTs - b.latestRecallTs) * dir || cmpAlpha(a, b);
+        }
+        if (sortBy === 'recallCount') {
+          return (a.recallCount - b.recallCount) * dir || (a.latestRecallTs - b.latestRecallTs) * dir || cmpAlpha(a, b);
+        }
+        return (a.addedTs - b.addedTs) * dir || (a.origIndex - b.origIndex) * dir || cmpAlpha(a, b);
+      });
+      return items.map(x => x.w);
+    }
+
+    function renderWordSortControlsHtml(selectId, dirBtnId, sortBy, sortDir, bgClass = 'bg-[var(--background)]') {
+      const cur = WORD_SORT_OPTIONS.find(o => o.id === sortBy) || WORD_SORT_OPTIONS[0];
+      const dirLabel = sortDir === 'desc' ? cur.descLabel : cur.ascLabel;
+      return `<div class="flex items-center gap-1.5 shrink-0">
+        <select id="${esc(selectId)}" aria-label="Sort words by" class="px-2.5 py-2 rounded-xl border border-[var(--border)] ${bgClass} text-xs font-medium">
+          ${WORD_SORT_OPTIONS.map(o => `<option value="${o.id}" ${o.id === cur.id ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+        </select>
+        <button id="${esc(dirBtnId)}" type="button" data-sort-dir="${sortDir === 'desc' ? 'desc' : 'asc'}" aria-label="Toggle sort order (currently ${sortDir === 'desc' ? 'descending' : 'ascending'})"
+          class="px-2.5 py-2 rounded-xl border border-[var(--border)] ${bgClass} text-xs font-semibold whitespace-nowrap hover:border-[var(--primary)]">${esc(dirLabel)}</button>
+      </div>`;
+    }
 
     /* ================================================================
        QUIZ ENGINE (INLINE EXPLORER — Move Image 1 → Image 2!)
@@ -7052,7 +7150,8 @@
       if (selectedFolderId !== ALL_SAVED_ID && !state.folders.some(f => f.id === selectedFolderId)) selectedFolderId = ALL_SAVED_ID;
       const activeIds = getFolderWords(selectedFolderId);
       const q = folderSearch.trim().toLowerCase();
-      const words = activeIds.map(id => getWordById(id)).filter(Boolean).filter(w => !q || `${w.en} ${w.zhTW} ${w.zhCN} ${w.def}`.toLowerCase().includes(q));
+      const filteredWords = activeIds.map(id => getWordById(id)).filter(Boolean).filter(w => matchesDictQuery(w, q));
+      const words = sortWordList(filteredWords, folderSortBy, folderSortDir);
       const wrongFirstCount = words.filter(w => state.wordMeta[w.id]?.firstAttemptCorrect === false).length;
       const recalledCount = words.filter(w => (state.wordMeta[w.id]?.recallHistory?.length || 0) > 0).length;
 
@@ -7120,8 +7219,11 @@
                 style="background: var(--primary); color: var(--primary-foreground);">Recall this folder (${activeIds.length})</button>
             </div>
           </div>
-          <input id="folderSearchInput" type="search" value="${esc(folderSearch)}" placeholder="Search words in this folder..."
-            class="w-full px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="folderSearchInput" type="search" value="${esc(folderSearch)}" placeholder="Search words in this folder..."
+              class="flex-1 min-w-0 px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />
+            ${renderWordSortControlsHtml('folderSortSelect', 'folderSortDirBtn', folderSortBy, folderSortDir, 'bg-[var(--background)]')}
+          </div>
         </div>
 
         <div class="space-y-2.5">
@@ -7132,8 +7234,10 @@
             </div>` : words.map(w => {
               const m = state.wordMeta[w.id] || { addedAt: null, firstAttemptCorrect: null, recallHistory: [] };
               const hist = Array.isArray(m.recallHistory) ? m.recallHistory : [];
-              const lastRecall = hist[0] || null;
+              const lastRecall = hist.reduce((best, h) => (!best || (Number(h?.ts) || 0) > (Number(best?.ts) || 0)) ? h : best, null);
               const isExpanded = expandedHistoryIds.has(w.id);
+              const famScore = getWordFamiliarityScore(w.id);
+              const mastered = !!isMastered(w.id);
 
               const firstBadge = m.firstAttemptCorrect === false
                 ? '<span class="px-2 py-0.5 rounded-md border tone-error tone-error-text text-xs font-medium">✗ Wrong 1st try</span>'
@@ -7141,7 +7245,7 @@
                   ? '<span class="px-2 py-0.5 rounded-md border tone-success tone-success-text text-xs font-medium">✓ Correct 1st try</span>'
                   : '<span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs">Not quizzed yet</span>');
               const recallSummary = hist.length > 0
-                ? `<span class="px-2 py-0.5 rounded-md border tone-primary-soft text-xs font-medium" style="color: var(--primary);">Recalled ${hist.length}× · Last: ${esc(fmtTime(lastRecall.ts))}</span>`
+                ? `<span class="px-2 py-0.5 rounded-md border tone-primary-soft text-xs font-medium tabular-nums" style="color: var(--primary);">Recalled ${hist.length}× · Last: ${esc(fmtTime(lastRecall?.ts))}</span>`
                 : '<span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs">Active recall: Not yet</span>';
 
               const attemptLabel = formatRecallAttemptLabel;
@@ -7157,7 +7261,9 @@
                     </div>
                     <div class="text-sm font-medium" style="color: var(--primary);">${esc(zh(w))}</div>
                     <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      <span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs tabular-nums">Added: ${esc(fmtTime(m.addedAt))}</span>
+                      ${mastered ? '<span class="px-2 py-0.5 rounded-md border tone-success tone-success-text text-xs font-medium">✓ Mastered</span>' : ''}
+                      <span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs tabular-nums">熟悉度 ${famScore}%</span>
+                      <span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs tabular-nums">Added: ${esc(fmtTime(m.addedAt || w.createdAt))}</span>
                       ${firstBadge}${recallSummary}
                     </div>
                   </div>
@@ -9185,13 +9291,14 @@
       const tot = (state.stats.totalCorrect || 0) + (state.stats.totalWrong || 0);
       const acc = tot > 0 ? Math.round(((state.stats.totalCorrect || 0) / tot) * 100) + '%' : '—';
       const q = bankSearch.trim().toLowerCase();
-      const filtered = all.filter(w => {
+      const filteredRaw = all.filter(w => {
         if (bankFilter === 'due' && !dueIds.has(w.id)) return false;
         if (bankFilter === 'missed' && !state.stats.missedIds.includes(w.id)) return false;
         if (bankFilter === 'mastered' && !isMastered(w.id)) return false;
         if (bankFilter === 'custom' && w.deck !== 'custom') return false;
-        return !q || `${w.en} ${w.zhTW} ${w.zhCN} ${w.def}`.toLowerCase().includes(q);
+        return matchesDictQuery(w, q);
       });
+      const filtered = sortWordList(filteredRaw, bankSortBy, bankSortDir);
       const customOnlyCount = (state.customWords || []).filter(cw => cw && !cw.builtInOverride).length;
       const filters = [
         { id: 'all', label: `All (${all.length})` }, { id: 'due', label: `Due (${dueIds.size})` },
@@ -9214,9 +9321,22 @@
           ${filters.map(f => `<button type="button" data-bank-filter="${f.id}" class="px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap"
             style="${bankFilter === f.id ? 'background: color-mix(in srgb, var(--primary) 13%, var(--card)); border-color: var(--primary); color: var(--primary);' : 'background: var(--card); border-color: var(--border); color: var(--muted-foreground);'}">${esc(f.label)}</button>`).join('')}
         </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs text-[var(--muted-foreground)] tabular-nums">Showing ${filtered.length} word(s)</div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs text-[var(--muted-foreground)] shrink-0">Sort:</span>
+            ${renderWordSortControlsHtml('bankSortSelect', 'bankSortDirBtn', bankSortBy, bankSortDir, 'bg-[var(--card)]')}
+          </div>
+        </div>
         <div class="space-y-2">
           ${filtered.map(w => {
             const dueLbl = formatDueStatus(w.id), isDue = dueIds.has(w.id);
+            const famScore = getWordFamiliarityScore(w.id);
+            const mastered = !!isMastered(w.id);
+            const meta = state.wordMeta[w.id];
+            const hist = Array.isArray(meta?.recallHistory) ? meta.recallHistory : [];
+            const lastRecallTs = hist.reduce((mx, h) => Math.max(mx, Number(h && h.ts) || 0), 0);
+            const addedTs = Number(meta?.addedAt || w.createdAt || 0);
             return `<div class="card-surface rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div class="min-w-0 space-y-0.5">
                 <div class="flex flex-wrap items-center gap-2">
@@ -9227,6 +9347,12 @@
                 </div>
                 <div class="text-sm font-medium" style="color: var(--primary);">${esc(zh(w))}</div>
                 <div class="text-xs text-[var(--muted-foreground)]">${esc(w.def)}</div>
+                <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                  ${mastered ? '<span class="px-2 py-0.5 rounded-md border tone-success tone-success-text text-xs font-medium">✓ Mastered</span>' : ''}
+                  <span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs tabular-nums">熟悉度 ${famScore}%</span>
+                  ${hist.length > 0 ? `<span class="px-2 py-0.5 rounded-md border tone-primary-soft text-xs font-medium tabular-nums" style="color: var(--primary);">Recalled ${hist.length}× · Last: ${esc(fmtTime(lastRecallTs))}</span>` : ''}
+                  ${bankSortBy === 'added' && addedTs > 0 ? `<span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs tabular-nums">Added: ${esc(fmtTime(addedTs))}</span>` : ''}
+                </div>
               </div>
               <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                 ${folderBtnHtml(w.id)}
@@ -9902,6 +10028,10 @@
       const recFBtn = document.getElementById('recallFolderBtn'); if (recFBtn) recFBtn.onclick = () => { activeTab = 'recall'; initRecallSession(selectedFolderId); render(); };
       const ssb = document.getElementById('savedScanBtn'); if (ssb) ssb.onclick = openScanModal;
       const fsi = document.getElementById('folderSearchInput'); if (fsi) fsi.oninput = () => { const pos = fsi.selectionStart; folderSearch = fsi.value; render(); const n = document.getElementById('folderSearchInput'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+      const fSort = document.getElementById('folderSortSelect');
+      if (fSort) fSort.onchange = () => { folderSortBy = fSort.value; render(); };
+      const fSortDir = document.getElementById('folderSortDirBtn');
+      if (fSortDir) fSortDir.onclick = () => { folderSortDir = folderSortDir === 'asc' ? 'desc' : 'asc'; render(); };
       document.querySelectorAll('[data-rm-from-folder]').forEach(b => b.onclick = () => { removeWordFromFolder(b.dataset.rmFromFolder, selectedFolderId); render(); });
       document.querySelectorAll('[data-toggle-hist]').forEach(b => b.onclick = () => { const id = b.dataset.toggleHist; if (expandedHistoryIds.has(id)) expandedHistoryIds.delete(id); else expandedHistoryIds.add(id); render(); });
 
@@ -9982,6 +10112,10 @@
 
       // Word Bank
       const bs = document.getElementById('bankSearchInput'); if (bs) bs.oninput = () => { const pos = bs.selectionStart; bankSearch = bs.value; render(); const n = document.getElementById('bankSearchInput'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+      const bSort = document.getElementById('bankSortSelect');
+      if (bSort) bSort.onchange = () => { bankSortBy = bSort.value; render(); };
+      const bSortDir = document.getElementById('bankSortDirBtn');
+      if (bSortDir) bSortDir.onclick = () => { bankSortDir = bankSortDir === 'asc' ? 'desc' : 'asc'; render(); };
       document.querySelectorAll('[data-bank-filter]').forEach(b => b.onclick = () => { bankFilter = b.dataset.bankFilter; render(); });
       document.querySelectorAll('[data-quiz-word]').forEach(b => b.onclick = () => { activeTab = 'quiz'; buildQuestion(b.dataset.quizWord); render(); });
       document.querySelectorAll('[data-delete-custom]').forEach(b => b.onclick = () => {
