@@ -4032,6 +4032,29 @@
     };
     const getWordById = (id) => getAllWords().find(w => w.id === id) || null;
     const findWordByEn = (en) => { const t = String(en || '').toLowerCase().trim(); return getAllWords().find(w => w.en.toLowerCase() === t) || null; };
+    const findWordByEnVariant = (en) => {
+      const exact = findWordByEn(en);
+      if (exact) return exact;
+      const t = String(en || '').trim();
+      if (!t) return null;
+      return getAllWords().find(w => isSpellingMatch(w.en, t)) || null;
+    };
+    const matchesDictQuery = (w, rawQ) => {
+      if (!w) return false;
+      const q = String(rawQ || '').trim().toLowerCase();
+      if (!q) return true;
+      const hay = `${w.en} ${w.zhTW} ${w.zhCN} ${w.def}`.toLowerCase();
+      if (hay.includes(q)) return true;
+      if (isSpellingMatch(w.en, q)) return true;
+      const qCanon = normalizeUsUkSpelling(q);
+      if (qCanon && qCanon.length >= 3 && normalizeUsUkSpelling(w.en).includes(qCanon)) return true;
+      const pair = getUsUkSpellingPair(q);
+      if (pair) {
+        const wLow = w.en.toLowerCase();
+        if (wLow.includes(pair.uk) || wLow.includes(pair.us)) return true;
+      }
+      return false;
+    };
     const zh = (w) => w.zhTW || w.zhCN || '';
     const exZh = (w) => w.exZhTW || w.exZhCN || '';
     const getDeckWords = () => {
@@ -4507,22 +4530,33 @@
     ================================================================ */
     const normalizeGuess = (s) => String(s || '').toLowerCase().trim().replace(/^(to|a|an|the)\s+/, '').replace(/[.,!?;:"'’“”]/g, '').replace(/\s+/g, ' ');
     const US_UK_SPELLING_MAP = {
-      sceptical: 'skeptical', sceptically: 'skeptically', scepticism: 'skepticism', sceptic: 'skeptic',
+      sceptical: 'skeptical', sceptically: 'skeptically', scepticism: 'skepticism', sceptic: 'skeptic', sceptics: 'skeptics',
       scrutinise: 'scrutinize',
-      grey: 'gray', cheque: 'check', tyre: 'tire', plough: 'plow', kerb: 'curb', gaol: 'jail',
+      artefact: 'artifact', artefacts: 'artifacts',
+      grey: 'gray', greyer: 'grayer', greyest: 'grayest', greyish: 'grayish',
+      cheque: 'check', cheques: 'checks', tyre: 'tire', tyres: 'tires',
+      plough: 'plow', ploughed: 'plowed', ploughing: 'plowing', kerb: 'curb', kerbs: 'curbs', gaol: 'jail',
+      mould: 'mold', moulded: 'molded', moulding: 'molding', smoulder: 'smolder', smouldering: 'smoldering',
       pyjamas: 'pajamas', jewellery: 'jewelry', aluminium: 'aluminum', aeroplane: 'airplane',
-      programme: 'program', draught: 'draft', judgement: 'judgment', acknowledgement: 'acknowledgment',
-      ageing: 'aging', likeable: 'likable', liveable: 'livable', moustache: 'mustache', cosy: 'cozy',
-      enquiry: 'inquiry', enquire: 'inquire', practise: 'practice', licence: 'license',
+      programme: 'program', programmes: 'programs', draught: 'draft',
+      judgement: 'judgment', judgements: 'judgments', acknowledgement: 'acknowledgment', acknowledgements: 'acknowledgments',
+      ageing: 'aging', likeable: 'likable', liveable: 'livable', moustache: 'mustache',
+      cosy: 'cozy', cosier: 'cozier', cosiest: 'coziest', cosily: 'cozily',
+      enquiry: 'inquiry', enquiries: 'inquiries', enquire: 'inquire', enquired: 'inquired', enquiring: 'inquiring',
+      practise: 'practice', practised: 'practiced', practising: 'practicing',
+      licence: 'license', licenced: 'licensed',
       offence: 'offense', defence: 'defense', pretence: 'pretense',
-      fulfil: 'fulfill', fulfilment: 'fulfillment', enrol: 'enroll', enrolment: 'enrollment',
-      skilful: 'skillful', wilful: 'willful', instal: 'install', instalment: 'installment',
-      manoeuvre: 'maneuver', omelette: 'omelet', paediatric: 'pediatric',
+      fulfil: 'fulfill', fulfils: 'fulfills', fulfilment: 'fulfillment',
+      enrol: 'enroll', enrols: 'enrolls', enrolment: 'enrollment',
+      skilful: 'skillful', wilful: 'willful', instal: 'install', instalment: 'installment', instalments: 'installments',
+      manoeuvre: 'maneuver', manoeuvres: 'maneuvers', manoeuvred: 'maneuvered', manoeuvring: 'maneuvering',
+      omelette: 'omelet', paediatric: 'pediatric', paediatrician: 'pediatrician',
       anaemia: 'anemia', anaesthetic: 'anesthetic', archaeology: 'archeology',
-      diarrhoea: 'diarrhea', encyclopaedia: 'encyclopedia', haemorrhage: 'hemorrhage',
+      diarrhoea: 'diarrhea', encyclopaedia: 'encyclopedia', encyclopaedias: 'encyclopedias', haemorrhage: 'hemorrhage',
       leukaemia: 'leukemia', oestrogen: 'estrogen', oesophagus: 'esophagus',
-      orthopaedic: 'orthopedic', foetus: 'fetus',
-      dialogue: 'dialog', catalogue: 'catalog', monologue: 'monolog', analogue: 'analog',
+      orthopaedic: 'orthopedic', foetus: 'fetus', foetuses: 'fetuses',
+      dialogue: 'dialog', dialogues: 'dialogs', catalogue: 'catalog', catalogues: 'catalogs',
+      monologue: 'monolog', monologues: 'monologs', analogue: 'analog', analogues: 'analogs',
       epilogue: 'epilog', prologue: 'prolog',
       travelled: 'traveled', travelling: 'traveling', traveller: 'traveler',
       cancelled: 'canceled', cancelling: 'canceling', cancellation: 'cancelation',
@@ -4550,19 +4584,57 @@
       'devise','disguise','excise','exercise','franchise','improvise','incise','merchandise',
       'premise','promise','revise','rise','supervise','surprise','televise','treatise','wise','noise','poise'
     ]);
+    const FIXED_ISE_RE = /^(?:adv|advert|appr|ar|chast|circumc|compr|comprom|conc|dem|desp|dev|disgu|enterpr|exc|exerc|expert|franch|improv|inc|merchand|parad|prec|prem|prom|rev|superv|surpr|telev|torto|turquo|treat|otherw|likew|clockw|anticlockw|counterclockw|unw|sunr|upr)is(?:e|ed|es|ing|er|ers|or|ors|ation|ations|able|ement|ements|ry)?$/;
+    const FIXED_IZE_RE = /^(?:caps|res|overs|downs|ups|supers|mids|outs|unders|uns|ma|pr|se|s)iz(?:e|ed|es|ing|er|ers|able|ation|ations)?$/;
     const US_TO_UK_SPELLING_MAP = Object.fromEntries(Object.entries(US_UK_SPELLING_MAP).map(([uk, us]) => [us, uk]));
-    const US_UK_OUR_ROOTS = /^(col|fav|hon|hum|lab|neighb|behavi|flav|rum|sav|vig|endeav|harb|od|parl|splend|val|arm|clam|ferv|glam|ranc|rig|succ|tum)our(s|ed|ing|able|ful|less|ite|ites|hood|ist|ists)?$/;
-    const US_UK_OR_ROOTS = /^(col|fav|hon|hum|lab|neighb|behavi|flav|rum|sav|vig|endeav|harb|od|parl|splend|val|arm|clam|ferv|glam|ranc|rig|succ|tum)or(s|ed|ing|able|ful|less|ite|ites|hood|ist|ists)?$/;
-    function getUsUkSpellingPair(word) {
-      const tok = String(word || '').toLowerCase().trim();
-      if (!tok || /\s/.test(tok)) return null;
+    const US_UK_OUR_ROOTS = /^(col|fav|hon|hum|lab|neighb|behavi|flav|rum|sav|vig|endeav|harb|od|parl|splend|val|arm|clam|ferv|glam|ranc|rig|succ|tum)our(s|ed|ing|able|ful|less|ite|ites|hood|ist|ists|al|ism)?$/;
+    const US_UK_OR_ROOTS = /^(col|fav|hon|hum|lab|neighb|behavi|flav|rum|sav|vig|endeav|harb|od|parl|splend|val|arm|clam|ferv|glam|ranc|rig|succ|tum)or(s|ed|ing|able|ful|less|ite|ites|hood|ist|ists|al|ism)?$/;
+    function getUsUkTokenPair(tok) {
+      if (!tok) return null;
       if (US_UK_SPELLING_MAP[tok]) return { uk: tok, us: US_UK_SPELLING_MAP[tok], isUk: true };
       if (US_TO_UK_SPELLING_MAP[tok]) return { uk: US_TO_UK_SPELLING_MAP[tok], us: tok, isUk: false };
       const ourM = tok.match(US_UK_OUR_ROOTS);
       if (ourM) return { uk: tok, us: ourM[1] + 'or' + (ourM[2] || ''), isUk: true };
       const orM = tok.match(US_UK_OR_ROOTS);
       if (orM) return { uk: orM[1] + 'our' + (orM[2] || ''), us: tok, isUk: false };
+      if (tok.length >= 6 && /ys(e|ed|es|ing)$/.test(tok)) {
+        return { uk: tok, us: tok.replace(/ys(e|ed|es|ing)$/, 'yz$1'), isUk: true };
+      }
+      if (tok.length >= 6 && /yz(e|ed|es|ing)$/.test(tok)) {
+        return { uk: tok.replace(/yz(e|ed|es|ing)$/, 'ys$1'), us: tok, isUk: false };
+      }
+      if (tok.length >= 6 && !FIXED_ISE_WORDS.has(tok) && !FIXED_ISE_RE.test(tok) && /is(e|ed|es|ing|ation|ations|er|ers)$/.test(tok)) {
+        return { uk: tok, us: tok.replace(/is(e|ed|es|ing|ation|ations|er|ers)$/, 'iz$1'), isUk: true };
+      }
+      if (tok.length >= 6 && !FIXED_IZE_RE.test(tok) && /iz(e|ed|es|ing|ation|ations|er|ers)$/.test(tok)) {
+        return { uk: tok.replace(/iz(e|ed|es|ing|ation|ations|er|ers)$/, 'is$1'), us: tok, isUk: false };
+      }
       return null;
+    }
+    function getUsUkSpellingPair(word) {
+      const cleaned = String(word || '').toLowerCase().trim().replace(/\s+/g, ' ');
+      if (!cleaned) return null;
+      if (!/\s/.test(cleaned)) return getUsUkTokenPair(cleaned);
+      const toks = cleaned.split(' ');
+      let hasPair = false;
+      const ukToks = [];
+      const usToks = [];
+      for (const tok of toks) {
+        const p = getUsUkTokenPair(tok);
+        if (p) {
+          hasPair = true;
+          ukToks.push(p.uk);
+          usToks.push(p.us);
+        } else {
+          ukToks.push(tok);
+          usToks.push(tok);
+        }
+      }
+      if (!hasPair) return null;
+      const uk = ukToks.join(' ');
+      const us = usToks.join(' ');
+      if (uk === us) return null;
+      return { uk, us, isUk: cleaned === uk };
     }
     function normalizeUsUkWord(tok) {
       if (!tok) return tok;
@@ -4573,7 +4645,7 @@
       // -yse/-ysed/-yses/-ysing -> -yze... (analyse/analyze, paralyse/paralyze...)
       if (tok.length >= 6 && /ys(e|ed|es|ing)$/.test(tok)) return tok.replace(/ys(e|ed|es|ing)$/, 'yz$1');
       // -ise/-ised/-ises/-ising/-isation/-iser -> -ize... (scrutinise/scrutinize, prioritise/prioritize...)
-      if (tok.length >= 6 && !FIXED_ISE_WORDS.has(tok)) {
+      if (tok.length >= 6 && !FIXED_ISE_WORDS.has(tok) && !FIXED_ISE_RE.test(tok)) {
         if (/is(e|ed|es|ing|ation|ations|er|ers)$/.test(tok)) {
           return tok.replace(/is(e|ed|es|ing|ation|ations|er|ers)$/, 'iz$1');
         }
@@ -5043,6 +5115,15 @@
       }
     }
 
+    function isCrossRefStubEntry(dictRes) {
+      if (!dictRes || !dictRes.ok) return false;
+      const defs = (Array.isArray(dictRes.meanings) ? dictRes.meanings : []).flatMap(m => Array.isArray(m?.defs) ? m.defs : []);
+      if (!defs.length || defs.length > 2) return false;
+      if (defs.some(d => d && String(d.ex || '').trim())) return false;
+      const stubRe = /^(?:(?:alternative|british|uk|us|american|commonwealth|chiefly\s+(?:uk|us|british|american|canada|australia)|standard\s+(?:uk|us|british|american))\s+)+(?:spelling|form|variant)\s+of\b/i;
+      return defs.every(d => stubRe.test(String(d?.def || '').trim()));
+    }
+
     async function enrichWordOnDemand(rawWord, opts = {}) {
       const clean = normalizeDictWord(rawWord);
       const accent = opts.accent || state.accent || 'en-GB';
@@ -5050,11 +5131,11 @@
       const dictTimeoutMs = opts.dictTimeoutMs || 5000;
       const zhTimeoutMs = opts.zhTimeoutMs || 3000;
 
-      const local = findWordByEn(clean);
-      const localFallbackIds = getAllWords()
-        .filter(w => `${w.en} ${w.zhTW} ${w.zhCN} ${w.def}`.toLowerCase().includes(clean))
-        .slice(0, 6)
-        .map(w => w.id);
+      const local = findWordByEnVariant(clean);
+      const pair = getUsUkSpellingPair(clean);
+      const altWord = pair ? (pair.isUk ? pair.us : pair.uk) : (local && local.en.toLowerCase() !== clean ? local.en.toLowerCase() : '');
+      const fallbackMatches = getAllWords().filter(w => matchesDictQuery(w, clean)).map(w => w.id);
+      const localFallbackIds = [...new Set([...(local ? [local.id] : []), ...fallbackMatches])].slice(0, 6);
 
       if (!clean) {
         return { status: 'error', reason: 'empty', word: clean, accent, fromCache: false, needsTranslation: false, localId: null, localFallbackIds: [] };
@@ -5062,7 +5143,7 @@
 
       // Layer 2: Check persistent localStorage cache (keyed by word + accent, TTL + versioned)
       if (!forceRefresh) {
-        const cached = getCachedDictEntry(clean, accent);
+        const cached = getCachedDictEntry(clean, accent) || (altWord && altWord !== clean ? getCachedDictEntry(altWord, accent) : null);
         if (cached) {
           // If cached entry still needs Traditional Chinese and caller allows retry, try filling zhTW quickly
           if (cached.needsTranslation && !opts.skipZhRetry) {
@@ -5071,9 +5152,10 @@
               const updated = setCachedDictEntry(clean, accent, { ...cached, zhTW: localZh });
               return { ...updated, status: 'ok', fromCache: true, localId: local ? local.id : null, localFallbackIds };
             }
-            const zhRetry = await fetchTraditionalZhStatus(clean, zhTimeoutMs);
+            const zhRetry = await fetchTraditionalZhStatus(cached.word || clean, zhTimeoutMs);
             if (zhRetry.zhTW) {
               const updated = setCachedDictEntry(clean, accent, { ...cached, zhTW: zhRetry.zhTW });
+              if (altWord && altWord !== clean) setCachedDictEntry(altWord, accent, { ...cached, zhTW: zhRetry.zhTW });
               return { ...updated, status: 'ok', fromCache: true, localId: local ? local.id : null, localFallbackIds };
             }
           }
@@ -5094,9 +5176,24 @@
         ? Promise.resolve({ zhTW: local.zhTW, status: 'local' })
         : fetchTraditionalZhStatus(clean, zhTimeoutMs);
 
-      const [dictRes, zhRes] = await Promise.all([dictTask, zhTask]);
+      let [dictRes, zhRes] = await Promise.all([dictTask, zhTask]);
+
+      // Retry API with UK/US alternate spelling on 404 or "British spelling of ..." stub entries
+      if (((!dictRes.ok && dictRes.reason === 'not_found') || isCrossRefStubEntry(dictRes)) && altWord && altWord !== clean) {
+        const altRes = await fetchEnglishDictEntry(altWord, accent, dictTimeoutMs);
+        if (altRes.ok && !isCrossRefStubEntry(altRes)) {
+          dictRes = altRes;
+        }
+      }
+
+      // Retry Traditional Chinese with alternate spelling when missing
+      if (!localHasZh && !zhRes.zhTW && altWord && altWord !== clean) {
+        const altZhRes = await fetchTraditionalZhStatus(altWord, zhTimeoutMs);
+        if (altZhRes.zhTW) zhRes = altZhRes;
+      }
 
       if (dictRes.ok) {
+        const dmTarget = normalizeDictWord(dictRes.word || clean) || clean;
         let synonyms = dictRes.synonyms || [];
         let antonyms = dictRes.antonyms || [];
         // Optional fast Datamuse supplement only if both synonyms & antonyms are missing and caller allows it
@@ -5104,15 +5201,15 @@
           const dmTasks = [];
           if (!synonyms.length) {
             dmTasks.push(
-              fetchJsonWithMeta('https://api.datamuse.com/words?rel_syn=' + encodeURIComponent(clean) + '&max=6', 2500)
-                .then(dm => { if (Array.isArray(dm)) synonyms = dm.map(x => x.word).filter(w => w && w.toLowerCase() !== clean).slice(0, 6); })
+              fetchJsonWithMeta('https://api.datamuse.com/words?rel_syn=' + encodeURIComponent(dmTarget) + '&max=6', 2500)
+                .then(dm => { if (Array.isArray(dm)) synonyms = dm.map(x => x.word).filter(w => w && w.toLowerCase() !== dmTarget).slice(0, 6); })
                 .catch(() => {})
             );
           }
           if (!antonyms.length) {
             dmTasks.push(
-              fetchJsonWithMeta('https://api.datamuse.com/words?rel_ant=' + encodeURIComponent(clean) + '&max=5', 2500)
-                .then(dm => { if (Array.isArray(dm)) antonyms = dm.map(x => x.word).filter(w => w && w.toLowerCase() !== clean).slice(0, 5); })
+              fetchJsonWithMeta('https://api.datamuse.com/words?rel_ant=' + encodeURIComponent(dmTarget) + '&max=5', 2500)
+                .then(dm => { if (Array.isArray(dm)) antonyms = dm.map(x => x.word).filter(w => w && w.toLowerCase() !== dmTarget).slice(0, 5); })
                 .catch(() => {})
             );
           }
@@ -5125,7 +5222,7 @@
           : m
         );
 
-        const cachedRecord = setCachedDictEntry(clean, accent, {
+        const cachePayload = {
           word: dictRes.word,
           pos: dictRes.pos,
           ipa: dictRes.ipa || (local ? local.ipa : ''),
@@ -5139,7 +5236,12 @@
           antonyms,
           meanings: mergedMeanings,
           source: 'api'
-        });
+        };
+        const cachedRecord = setCachedDictEntry(clean, accent, cachePayload);
+        const canonicalWord = normalizeDictWord(dictRes.word);
+        if (canonicalWord && canonicalWord !== clean) {
+          setCachedDictEntry(canonicalWord, accent, cachePayload);
+        }
 
         return {
           ...cachedRecord,
@@ -5230,16 +5332,22 @@
       if (!clean) return;
       const accent = state.accent || 'en-GB';
       const cacheSlot = dictCacheKey(clean, accent);
-      const local = findWordByEn(clean);
+      const local = findWordByEnVariant(clean);
+      const pair = getUsUkSpellingPair(clean);
+      const altWord = pair ? (pair.isUk ? pair.us : pair.uk) : (local && local.en.toLowerCase() !== clean ? local.en.toLowerCase() : '');
+      const altCacheSlot = (altWord && altWord !== clean) ? dictCacheKey(altWord, accent) : null;
 
       if (local && (FULL_DICTIONARY[local.id] || (local.richDict && local.richDict.source !== 'live_api')) && !opts.forceRefresh) {
         activeLiveWord = null;
         dictWordId = local.id;
+        if (local.en.toLowerCase() !== clean) {
+          showToast(`Showing “${local.en}” (UK/US variant of “${clean}”)`);
+        }
         render();
         return;
       }
       if (!/^[A-Za-z][A-Za-z' -]{0,45}$/.test(clean)) {
-        const zhMatch = local || getAllWords().find(w => `${w.en} ${w.zhTW} ${w.zhCN} ${w.def}`.toLowerCase().includes(clean));
+        const zhMatch = local || getAllWords().find(w => matchesDictQuery(w, clean));
         if (zhMatch) {
           activeLiveWord = null;
           dictWordId = zhMatch.id;
@@ -5252,23 +5360,30 @@
 
       activeLiveWord = clean;
 
-      // Instant Layer-2 cache hit when not forcing refresh
+      // Instant Layer-2 cache hit when not forcing refresh (including UK/US alternate spelling cache)
       if (!opts.forceRefresh) {
-        const cached = getCachedDictEntry(clean, accent);
+        const cached = getCachedDictEntry(clean, accent) || (altWord ? getCachedDictEntry(altWord, accent) : null);
         if (cached) {
-          liveDictCache[cacheSlot] = {
+          const hitRec = {
             ...cached,
             status: cached.needsTranslation ? 'partial' : 'ok',
             fromCache: true,
             localId: local ? local.id : null
           };
+          liveDictCache[cacheSlot] = hitRec;
+          if (altCacheSlot) liveDictCache[altCacheSlot] = hitRec;
           render();
           // Non-blocking background Chinese retry if cached entry still needs translation
           if (cached.needsTranslation) {
-            fetchTraditionalZhStatus(clean, 3500).then(zhRes => {
+            fetchTraditionalZhStatus(cached.word || clean, 3500).then(zhRes => {
               if (zhRes.zhTW) {
                 const upd = setCachedDictEntry(clean, accent, { ...cached, zhTW: zhRes.zhTW });
-                liveDictCache[cacheSlot] = { ...upd, status: 'ok', fromCache: true, localId: local ? local.id : null };
+                const updRec = { ...upd, status: 'ok', fromCache: true, localId: local ? local.id : null };
+                liveDictCache[cacheSlot] = updRec;
+                if (altCacheSlot) {
+                  setCachedDictEntry(altWord, accent, { ...cached, zhTW: zhRes.zhTW });
+                  liveDictCache[altCacheSlot] = updRec;
+                }
                 if (activeLiveWord === clean) render();
               }
             }).catch(() => {});
@@ -5304,6 +5419,10 @@
           return;
         }
         liveDictCache[cacheSlot] = res;
+        if (res.word) {
+          const resSlot = dictCacheKey(res.word, accent);
+          if (resSlot !== cacheSlot) liveDictCache[resSlot] = res;
+        }
         render();
       }).catch(() => {
         liveDictCache[cacheSlot] = { error: true, reason: 'network_error', word: clean, accent, zhTW: '', localFallbackIds: [] };
@@ -5766,9 +5885,9 @@
         <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="text-xs font-semibold text-[var(--foreground)]">Streak Restorer</div>
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border tabular-nums ${tokens > 0 ? 'tone-primary-soft' : 'tone-muted-badge border-[var(--border)]'}" style="${tokens > 0 ? 'color: var(--primary);' : ''}">${tokens} available · Max: ∞</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border tabular-nums ${tokens > 0 ? 'tone-primary-soft' : 'tone-muted-badge border-[var(--border)]'}" style="${tokens > 0 ? 'color: var(--primary);' : ''}">${tokens} available</span>
           </div>
-          <div class="text-xs text-[var(--muted-foreground)] tabular-nums">Earn +1 every 50 Answer Streak (next at ${nextMilestone} · ${toNext} to go) &amp; every 7-day Learning Streak (next at ${nextDayMilestone}d · ${toNextDay}d to go) · Max restorers: ∞</div>
+          <div class="text-xs text-[var(--muted-foreground)] tabular-nums">Earn +1 every 50 Answer Streak (next at ${nextMilestone} · ${toNext} to go) &amp; every 7-day Learning Streak (next at ${nextDayMilestone}d · ${toNextDay}d to go)</div>
           <div class="flex flex-wrap items-center gap-2 pt-0.5">
             ${canBestRestore ? `<button id="restoreBestStreakBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold hover:opacity-95" style="background: var(--primary); color: var(--primary-foreground);">Restore Best Streak (${bestRestoreParts.join(' · ')})</button>` : ''}
             ${canAnsRestore ? `<button id="restoreAnswerStreakBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold hover:opacity-95" style="background: var(--primary); color: var(--primary-foreground);">Restore Answer Streak (${brokenAns})</button>` : ''}
@@ -5791,7 +5910,15 @@
     }
 
     function openStatsModal() { renderStatsModal(); document.getElementById('statsModal').classList.remove('hidden'); }
-    function closeStatsModal() { document.getElementById('statsModal').classList.add('hidden'); }
+    function closeStatsModal() {
+      statsRanksExpanded = false;
+      const modal = document.getElementById('statsModal');
+      if (modal) modal.classList.add('hidden');
+      const listEl = document.getElementById('allRanksList');
+      if (listEl) listEl.remove();
+      const toggleBtn = document.getElementById('toggleAllRanksBtn');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+    }
 
     /* ================================================================
        VIEW 1: QUIZ (Move Image 1 -> Image 2: inline explanations!)
@@ -6491,7 +6618,7 @@
         const compCards = ['a', 'b'].map(slot => {
           const side = pair[slot];
           const isAnsSide = slot === q.answer;
-          const local = findWordByEn(side.word);
+          const local = findWordByEnVariant(side.word);
           const inRecall = !!(local && state.srs[local.id] && state.srs[local.id].due <= Date.now());
           const exParsed = side.ex ? parseMarkedCloze(side.ex) : null;
           return `
@@ -7073,10 +7200,15 @@
       '=== NEXT WORD ===\n' +
       '- Do NOT use --- anywhere inside or between entries.\n' +
       '- Use Traditional Chinese written form (書面語) only.\n' +
-      '- When extracting 3+ words, keep each entry crisp: 3–4 sample sentences, 4–5 synonyms/antonyms, 3–4 table rows, 3–4 practice items. If approaching output limits, finish the current word completely and stop after a complete word rather than cutting off mid-entry.\n' +
-      '- Always include the CEFR English Level (A1, A2, B1, B2, C1, or C2) for each word (e.g., "English Level: B2" — like Feasible : B2).\n\n' +
+      '- Always include the UK IPA pronunciation with stress marks and syllable dots (e.g., Pronunciation: /ˈsteɪkˌhəʊl.dər/).\n' +
+      '- Always include the CEFR English Level (A1, A2, B1, B2, C1, or C2) for each word (e.g., "English Level: B2" — like Feasible : B2).\n' +
+      '- Always include Related Word Forms covering all available parts of speech (v., n., adj., adv., etc.).\n' +
+      '- Whenever the word is (or can be used as) a verb, ALWAYS include the Different Tenses of the Verb "Word" (動詞時態) table (Base Form, Present Simple, Past Simple, Future Simple, Present Continuous, Present Perfect, Past Perfect, Gerund / Participle). Omit the tenses table only if the word has no verb form.\n' +
+      '- Always include Common Collocations (常用搭配) and Common Mistakes (常見錯誤).\n' +
+      '- When extracting 3+ words, keep each entry crisp (3–4 sample sentences, 4–5 synonyms/antonyms, 3–4 table rows, 3–4 practice items), but DO NOT omit Pronunciation, Related Word Forms, Different Tenses (for verbs), Common Collocations, or Common Mistakes. If approaching output limits, finish the current word completely and stop after a complete word rather than cutting off mid-entry.\n\n' +
       'Template for EACH word:\n\n' +
       'Word (繁體中文釋義1 / 繁體中文釋義2)\n' +
+      'Pronunciation: /ˈsteɪkˌhəʊl.dər/\n' +
       'Part of Speech: Adjective\n' +
       'English Level: B2\n' +
       'Formality Level: Neutral to Formal (brief context note)\n' +
@@ -7097,7 +7229,21 @@
       'Related Word Forms\n' +
       '| Word | Part of Speech | Formality | Meaning | Chinese |\n' +
       '|---|---|---|---|---|\n' +
-      '| Word | Adjective | Neutral / Formal | Concise English meaning | 繁體中文 |\n' +
+      '| Word (v.) | Verb | Neutral / Formal | Concise English meaning | 繁體中文 |\n' +
+      '| Word (n.) | Noun | Neutral / Formal | Concise English meaning | 繁體中文 |\n' +
+      '| Word (adj.) | Adjective | Neutral / Formal | Concise English meaning | 繁體中文 |\n' +
+      '| Word (adv.) | Adverb | Neutral / Formal | Concise English meaning | 繁體中文 |\n' +
+      'Different Tenses of the Verb "Word" (動詞時態) (Include whenever the word is or can be used as a verb)\n' +
+      '| Tense | Form | Example Sentence |\n' +
+      '|---|---|---|\n' +
+      '| Base Form | word | Example sentence. |\n' +
+      '| Present Simple | words / word | Example sentence. |\n' +
+      '| Past Simple | worded | Example sentence. |\n' +
+      '| Future Simple | will word | Example sentence. |\n' +
+      '| Present Continuous | is/am/are wording | Example sentence. |\n' +
+      '| Present Perfect | have/has worded | Example sentence. |\n' +
+      '| Past Perfect | had worded | Example sentence. |\n' +
+      '| Gerund / Participle | wording | Example sentence. |\n' +
       'Key Grammar Rules (重要文法規則)\n' +
       '| Rule | Example |\n' +
       '|---|---|\n' +
@@ -7584,11 +7730,13 @@
       const s = String(text || '').trim();
       if (!s || s.startsWith('[') || s.startsWith('{')) return false;
       const markers = [
+        /^\s*(?:#{1,6}\s*)?\*{0,2}(?:Pronunciation(?:\s*(?:\([^)]+\)|Help|Guide|IPA))?|IPA)\s*[:：]/im,
         /^\s*(?:#{1,6}\s*)?\*{0,2}Part of Speech\s*[:：]/im,
         /^\s*(?:#{1,6}\s*)?\*{0,2}Formality(?:\s+Level)?\s*[:：]/im,
         /^\s*(?:#{1,6}\s*)?\*{0,2}Meaning\s*[:：]/im,
         /^\s*(?:#{1,6}\s*)?\*{0,2}Sample Sentences/im,
         /^\s*(?:#{1,6}\s*)?\*{0,2}Related Word Forms/im,
+        /^\s*(?:#{1,6}\s*)?\*{0,2}(?:Different\s+)?(?:Verb\s+)?Tenses\b/im,
         /^\s*(?:#{1,6}\s*)?\*{0,2}Key Grammar Rules/im,
         /^\s*(?:#{1,6}\s*)?\*{0,2}Common Collocations/im,
         /^\s*(?:#{1,6}\s*)?\*{0,2}Common Mistakes/im,
@@ -7613,18 +7761,19 @@
       const isBullet = (line) => /^\s*(?:[*•·\-]|\d+[.)])\s+/.test(String(line || ''));
       const isTableRow = (line) => /^\s*\|.*\|\s*$/.test(String(line || ''));
       const isTableSep = (line) => /^\s*\|?[\s:|-]+\|?\s*$/.test(String(line || '')) && /-/.test(String(line || ''));
-      const isMetaLine = (line) => /^(?:#{1,6}\s*)?\*{0,2}(?:Part of Speech|English Level|CEFR(?:\s+Level)?|Level|Formality(?:\s+Level)?|Meaning|Pronunciation|IPA)\s*[:：]/i.test(String(line || '').trim());
+      const isMetaLine = (line) => /^(?:#{1,6}\s*)?\*{0,2}(?:Part of Speech|English Level|CEFR(?:\s+Level)?|Level|Formality(?:\s+Level)?|Meaning|Pronunciation(?:\s*(?:\([^)]+\)|Help|Guide|IPA))?|IPA)\s*[:：]/i.test(String(line || '').trim());
       const hasCjk = (s) => /[\u4e00-\u9fff]/.test(String(s || ''));
 
       const detectSection = (line) => {
         const h = stripHeading(line).replace(/[:：]\s*$/, '').trim();
         if (!h) return null;
+        if (/^Pronunciation(?:\s*(?:Help|Guide|IPA|\([^)]+\)))?$/i.test(h)) return { key: 'pronunciation', title: h };
         if (/^Meaning$/i.test(h)) return { key: 'meaning', title: h };
         if (/^Sample Sentences$/i.test(h)) return { key: 'samples', title: h };
         if (/^Synonyms(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'synonyms', title: h };
         if (/^Antonyms(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'antonyms', title: h };
         if (/^(?:Related\s+)?Word Forms(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'word_forms', title: h };
-        if (/^Different Tenses\b/i.test(h)) return { key: 'tenses', title: h };
+        if (/^(?:Different\s+)?(?:Verb\s+)?Tenses\b/i.test(h)) return { key: 'tenses', title: h };
         if (/^(?:Key\s+)?Grammar Rules(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'grammar_rules', title: h };
         if (/^(?:Common\s+)?Collocations(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'collocations', title: h };
         if (/^Comparison\s*[:：]/i.test(h)) return { key: 'comparison', title: h };
@@ -7644,13 +7793,13 @@
         // Strip optional numbering / "Word 1:" / "Entry 2 —" prefixes
         s = s.replace(/^(?:(?:Word|Entry|Item|Vocab(?:ulary)?)\s*#?\d+\s*[:：.\-–—]\s*|#\d+\s*[:：.\-–—]?\s*|\d+[.)]\s+)/i, '').trim();
         if (!s) return null;
-        if (/^(?:Part of Speech|English Level|CEFR(?:\s+Level)?|Level|Formality(?:\s+Level)?|Pronunciation|IPA|Examples?|Fill in the blanks)\b/i.test(s) && /[:：]/.test(s)) return null;
+        if (/^(?:Part of Speech|English Level|CEFR(?:\s+Level)?|Level|Formality(?:\s+Level)?|Pronunciation(?:\s*(?:\([^)]+\)|Help|Guide|IPA))?|IPA|Examples?|Fill in the blanks)\b/i.test(s) && /[:：]/.test(s)) return null;
         if (/^(?:Examples?|Fill in the blanks)\b/i.test(s)) return null;
         if (detectSection(s)) return null;
 
         // Extract optional inline IPA /.../
         let ipa = '';
-        const ipaM = s.match(/\s*(\/[^\/\n]{1,40}\/)\s*/);
+        const ipaM = s.match(/\s*(\/[^\/\n]{1,80}\/)\s*/);
         if (ipaM) {
           ipa = ipaM[1].trim();
           s = (s.slice(0, ipaM.index) + ' ' + s.slice(ipaM.index + ipaM[0].length)).replace(/\s+/g, ' ').trim();
@@ -7899,9 +8048,9 @@
 
           // Inline metadata lines before/outside sections
           const cleanHead = stripHeading(trimmed);
-          const ipaLineM = cleanHead.match(/^(?:Pronunciation|IPA)\s*[:：]\s*(.+)$/i);
-          if (ipaLineM && (!section || !obj.ipa)) {
-            const im = ipaLineM[1].match(/\/[^\/\n]{1,40}\//);
+          const ipaLineM = cleanHead.match(/^(?:Pronunciation(?:\s*(?:\([^)]+\)|Help|Guide|IPA))?|IPA)\s*[:：]\s*(.+)$/i);
+          if (ipaLineM && (!section || section === 'pronunciation' || !obj.ipa)) {
+            const im = ipaLineM[1].match(/\/[^\/\n]{1,80}\//);
             obj.ipa = (im ? im[0] : ipaLineM[1]).trim();
             continue;
           }
@@ -7955,6 +8104,14 @@
 
           if (isTableRow(trimmed)) {
             tableBuf.push(trimmed);
+            continue;
+          }
+
+          if (section === 'pronunciation') {
+            if (!obj.ipa) {
+              const im = cleanInline(isBullet(trimmed) ? stripBullet(trimmed) : trimmed).match(/\/[^\/\n]{1,80}\//);
+              if (im) obj.ipa = im[0].trim();
+            }
             continue;
           }
 
@@ -8356,7 +8513,7 @@
             if (norm.chineseSummary) { updates.zhTW = norm.chineseSummary; updates.zhCN = norm.chineseSummary; updates.needsTranslation = false; }
             if (norm.firstDef) updates.def = norm.firstDef;
             if (norm.firstEx) { updates.ex = norm.firstEx; updates.exZhTW = norm.firstExZh; updates.exZhCN = norm.firstExZh; }
-            if (item.ipa) updates.ipa = String(item.ipa).trim();
+            if (item.ipa || item.pronunciation) updates.ipa = String(item.ipa || item.pronunciation).trim();
             if (norm.flatSynonyms.length) {
               updates.customSynonyms = norm.flatSynonyms.map(syn => ({
                 word: syn.word, zhTW: syn.zhTW || norm.chineseSummary || '', zhCN: syn.zhTW || norm.chineseSummary || '', diff: syn.diff || `Synonym for "${wordStr}" — check tone and context.`
@@ -8375,7 +8532,7 @@
         const reg = registerVocabularyWord({
           en: wordStr,
           pos: norm.shortPos,
-          ipa: String(item.ipa || '').trim(),
+          ipa: String(item.ipa || item.pronunciation || '').trim(),
           zhTW: zhVal,
           needsTranslation: !zhVal || isPlaceholderZh(zhVal),
           def: norm.firstDef,
@@ -8542,7 +8699,7 @@
       const target = String(word || '').trim();
       const idx = GEMINI_SCAN_PROMPT.indexOf('Template for EACH word:');
       const template = idx >= 0 ? GEMINI_SCAN_PROMPT.slice(idx) : GEMINI_SCAN_PROMPT;
-      return `Provide the complete vocabulary study guide for the English word/phrase "${target}" in this exact readable Markdown format (NO JSON, NO code fences, NO intro/outro commentary). Use Traditional Chinese written form (書面語) only and include the CEFR English Level (A1–C2).\n\n${template}`;
+      return `Provide the complete vocabulary study guide for the English word/phrase "${target}" in this exact readable Markdown format (NO JSON, NO code fences, NO intro/outro commentary). Use Traditional Chinese written form (書面語) only. Always include the UK IPA pronunciation with stress marks and syllable dots (e.g., Pronunciation: /ˈsteɪkˌhəʊl.dər/), CEFR English Level (A1–C2), Related Word Forms (v., n., adj., adv., etc.), Different Tenses whenever the word is or can be used as a verb, Common Collocations, and Common Mistakes.\n\n${template}`;
     }
 
     function buildLiveRichDictEntry(entry, existingLocal = null, opts = {}) {
@@ -8613,7 +8770,7 @@
       }
 
       const localZhFor = (term) => {
-        const lw = findWordByEn(term);
+        const lw = findWordByEnVariant(term);
         return (lw && !isPlaceholderZh(lw.zhTW)) ? lw.zhTW : '';
       };
 
@@ -8761,16 +8918,16 @@
           ${(d.synonyms.length || d.antonyms.length) ? `<div class="dict-section grid grid-cols-1 ${(d.synonyms.length && d.antonyms.length) ? 'sm:grid-cols-2' : ''} gap-4">
             ${d.synonyms.length ? `<div class="space-y-2"><h3 class="text-sm font-semibold">Synonyms (同義詞)</h3>
               ${d.synonyms.map(sg => `<div>${sg.group ? `<div class="text-xs font-medium text-[var(--muted-foreground)] mb-1">${esc(sg.group)}:</div>` : ''}<ul class="space-y-1">
-                ${sg.list.map(s => { const linked = findWordByEn(s.word); const z = s.zhTW || s.zhCN; return `<li class="text-xs sm:text-sm">· ${linked ? `<button type="button" data-open-dict="${esc(linked.id)}" class="font-medium underline" style="color: var(--primary);">${esc(s.word)}</button>` : `<button type="button" data-lookup-word="${esc(s.word)}" class="font-semibold underline hover:text-[var(--foreground)]">${esc(s.word)}</button>`}${z ? ` <span class="text-[var(--muted-foreground)]">(${esc(z)})</span>` : ''}${s.diff ? `<div class="text-xs text-[var(--muted-foreground)] pl-3 mt-0.5">${esc(s.diff)}</div>` : ''}</li>`; }).join('')}
+                ${sg.list.map(s => { const linked = findWordByEnVariant(s.word); const z = s.zhTW || s.zhCN; return `<li class="text-xs sm:text-sm">· ${linked ? `<button type="button" data-open-dict="${esc(linked.id)}" class="font-medium underline" style="color: var(--primary);">${esc(s.word)}</button>` : `<button type="button" data-lookup-word="${esc(s.word)}" class="font-semibold underline hover:text-[var(--foreground)]">${esc(s.word)}</button>`}${z ? ` <span class="text-[var(--muted-foreground)]">(${esc(z)})</span>` : ''}${s.diff ? `<div class="text-xs text-[var(--muted-foreground)] pl-3 mt-0.5">${esc(s.diff)}</div>` : ''}</li>`; }).join('')}
               </ul></div>`).join('')}</div>` : ''}
             ${d.antonyms.length ? `<div class="space-y-2"><h3 class="text-sm font-semibold">Antonyms (反義詞)</h3>
-              <ul class="space-y-1 text-xs sm:text-sm">${d.antonyms.map(a => { const linked = findWordByEn(a.word); const z = a.zhTW || a.zhCN; return `<li>· ${linked ? `<button type="button" data-open-dict="${esc(linked.id)}" class="font-medium underline" style="color: var(--primary);">${esc(a.word)}</button>` : `<button type="button" data-lookup-word="${esc(a.word)}" class="font-semibold underline hover:text-[var(--foreground)]">${esc(a.word)}</button>`}${z ? ` <span class="text-[var(--muted-foreground)]">(${esc(z)})</span>` : ''}</li>`; }).join('')}</ul></div>` : ''}
+              <ul class="space-y-1 text-xs sm:text-sm">${d.antonyms.map(a => { const linked = findWordByEnVariant(a.word); const z = a.zhTW || a.zhCN; return `<li>· ${linked ? `<button type="button" data-open-dict="${esc(linked.id)}" class="font-medium underline" style="color: var(--primary);">${esc(a.word)}</button>` : `<button type="button" data-lookup-word="${esc(a.word)}" class="font-semibold underline hover:text-[var(--foreground)]">${esc(a.word)}</button>`}${z ? ` <span class="text-[var(--muted-foreground)]">(${esc(z)})</span>` : ''}</li>`; }).join('')}</ul></div>` : ''}
           </div>` : ''}
           ${d.wordForms.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Related Word Forms</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Word</th><th>Part of Speech</th><th>Formality</th><th>Meaning</th><th>Chinese</th></tr></thead><tbody>${d.wordForms.map(f => `<tr><td class="font-semibold">${esc(f.word)}</td><td>${esc(f.pos)}</td><td>${esc(f.formality)}</td><td>${esc(f.meaning)}</td><td>${esc(f.zhTW || f.zhCN)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
           ${d.tenses.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Different Tenses of “${esc(displayWord)}” (動詞時態)</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Tense</th><th>Form</th><th>Example Sentence</th></tr></thead><tbody>${d.tenses.map(t => `<tr><td class="font-medium whitespace-nowrap">${esc(t.tense)}</td><td class="font-mono text-xs whitespace-nowrap">${esc(t.form)}</td><td>${esc(t.ex)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
           ${d.grammarRules.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Key Grammar Rules (重要文法規則)</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Rule</th><th>Example</th></tr></thead><tbody>${d.grammarRules.map(g => `<tr><td class="font-medium">${esc(g.rule)}</td><td>${esc(g.ex)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
           ${d.collocations.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Common Collocations (常用搭配)</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Collocation</th><th>Chinese</th><th>Example</th></tr></thead><tbody>${d.collocations.map(c => `<tr><td class="font-semibold whitespace-nowrap">${esc(c.phrase)}</td><td class="whitespace-nowrap">${esc(c.zhTW || c.zhCN)}</td><td>${esc(c.ex)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
-          ${d.comparison.length ? `<div class="dict-section space-y-2.5"><h3 class="text-sm font-semibold">Comparison: ${esc(d.comparisonTitle)}</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Word</th><th>Chinese</th><th>Nuance</th></tr></thead><tbody>${d.comparison.map(c => { const linked = findWordByEn(c.word); return `<tr><td class="font-semibold whitespace-nowrap">${linked && linked.id !== currentWordId ? `<button type="button" data-open-dict="${esc(linked.id)}" class="font-semibold underline" style="color: var(--primary);">${esc(c.word)}</button>` : esc(c.word)}</td><td class="whitespace-nowrap">${esc(c.zhTW || c.zhCN)}</td><td>${esc(c.nuance)}</td></tr>`; }).join('')}</tbody></table></div>${d.comparisonExamples.length ? `<div class="space-y-1"><div class="text-xs font-semibold text-[var(--muted-foreground)]">Example:</div><ul class="space-y-1 text-xs sm:text-sm">${d.comparisonExamples.map(ce => `<li>· ${esc(ce.en)}${ce.note ? ` <span class="text-[var(--muted-foreground)]">(${esc(ce.note)})</span>` : ''}</li>`).join('')}</ul></div>` : ''}</div>` : ''}
+          ${d.comparison.length ? `<div class="dict-section space-y-2.5"><h3 class="text-sm font-semibold">Comparison: ${esc(d.comparisonTitle)}</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Word</th><th>Chinese</th><th>Nuance</th></tr></thead><tbody>${d.comparison.map(c => { const linked = findWordByEnVariant(c.word); return `<tr><td class="font-semibold whitespace-nowrap">${linked && linked.id !== currentWordId ? `<button type="button" data-open-dict="${esc(linked.id)}" class="font-semibold underline" style="color: var(--primary);">${esc(c.word)}</button>` : esc(c.word)}</td><td class="whitespace-nowrap">${esc(c.zhTW || c.zhCN)}</td><td>${esc(c.nuance)}</td></tr>`; }).join('')}</tbody></table></div>${d.comparisonExamples.length ? `<div class="space-y-1"><div class="text-xs font-semibold text-[var(--muted-foreground)]">Example:</div><ul class="space-y-1 text-xs sm:text-sm">${d.comparisonExamples.map(ce => `<li>· ${esc(ce.en)}${ce.note ? ` <span class="text-[var(--muted-foreground)]">(${esc(ce.note)})</span>` : ''}</li>`).join('')}</ul></div>` : ''}</div>` : ''}
           ${d.mistakes.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Common Mistakes (常見錯誤)</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>❌ Incorrect</th><th>✓ Correct</th><th>Reason</th></tr></thead><tbody>${d.mistakes.map(m => `<tr><td class="tone-error-text">${esc(m.wrong)}</td><td class="tone-success-text font-medium">${esc(m.right)}</td><td>${esc(m.reason)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
           ${usageNotes.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Cultural &amp; Usage Note (文化與用法提示)</h3><ul class="space-y-1.5 text-sm leading-relaxed">${usageNotes.map(n => `<li>· ${esc(n)}</li>`).join('')}</ul></div>` : ''}
           ${d.etymology ? `<div class="dict-section space-y-2.5"><h3 class="text-sm font-semibold">Etymology (詞源)</h3>${d.etymology.parts?.length ? `<div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Component</th><th>Origin</th><th>Meaning</th></tr></thead><tbody>${d.etymology.parts.map(p => `<tr><td class="font-semibold font-mono text-xs">${esc(p.comp)}</td><td>${esc(p.origin)}</td><td>${esc(p.meaning)}</td></tr>`).join('')}</tbody></table></div>` : ''}${d.etymology.summary ? `<p class="text-sm leading-relaxed rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2">${esc(d.etymology.summary)}</p>` : ''}${d.etymology.cognates?.length ? `<ul class="space-y-0.5 text-xs sm:text-sm">${d.etymology.cognates.map(c => { const z = c.zhTW || c.zhCN; return `<li>· <strong>${esc(c.word)}</strong>${z ? ` <span class="text-[var(--muted-foreground)]">(${esc(z)})</span>` : ''}</li>`; }).join('')}</ul>` : ''}</div>` : ''}
@@ -8844,7 +9001,7 @@
           </div>` : ''}
         </div>`;
       }
-      const existingLocal = entry.localId ? getWordById(entry.localId) : findWordByEn(entry.word || word);
+      const existingLocal = entry.localId ? getWordById(entry.localId) : (findWordByEnVariant(entry.word || word) || findWordByEnVariant(word));
       const displayWord = entry.word || word;
       const d = normalizeDictRenderData(buildLiveRichDictEntry(entry, existingLocal));
       const shortLevel = extractShortCefrLevel(d.englishLevel || '');
@@ -8859,6 +9016,7 @@
                 : `<span class="text-xs align-middle font-medium px-2 py-0.5 rounded-full border tone-warning">Translation pending</span>`}</h2>
               <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-[var(--muted-foreground)]">
                 ${entry.ipa ? `<span class="font-mono text-sm">${esc(entry.ipa)}</span>` : ''}
+                ${(() => { const spPair = getUsUkSpellingPair(displayWord) || getUsUkSpellingPair(word); return spPair ? `<span class="px-2 py-0.5 rounded-full text-xs font-medium tone-muted-badge border border-[var(--border)]">UK: ${esc(spPair.uk)} · US: ${esc(spPair.us)}</span>` : ''; })()}
                 ${isCefrTag ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold tone-muted-badge border border-[var(--border)]">${esc(displayWord)} : ${esc(shortLevel)}</span>` : ''}
                 <span class="px-2 py-0.5 rounded-full tone-primary-soft border" style="color: var(--primary);">${entry.fromCache ? 'Cached' : 'Live API'} · ${esc(entry.accent || accent)}</span>
                 <button type="button" data-refresh-lookup="${esc(displayWord)}" class="underline text-xs hover:text-[var(--foreground)]">Refresh</button>
@@ -8900,7 +9058,14 @@
     function renderDictionaryView() {
       const all = getAllWords();
       const q = dictSearch.trim().toLowerCase();
-      const matches = q ? all.filter(x => `${x.en} ${x.zhTW} ${x.zhCN} ${x.def}`.toLowerCase().includes(q)).slice(0, 8) : [];
+      const matches = q ? all
+        .filter(x => matchesDictQuery(x, q))
+        .sort((a, b) => {
+          const aExact = a.en.toLowerCase() === q ? 0 : (isSpellingMatch(a.en, q) ? 1 : (a.en.toLowerCase().includes(q) ? 2 : 3));
+          const bExact = b.en.toLowerCase() === q ? 0 : (isSpellingMatch(b.en, q) ? 1 : (b.en.toLowerCase().includes(q) ? 2 : 3));
+          return aExact - bExact;
+        })
+        .slice(0, 8) : [];
       const importedRichIds = (state.customWords || [])
         .filter(cw => cw && cw.richDict && cw.richDict.source !== 'live_api')
         .sort((a, b) => (Number(b.updatedAt || b.createdAt || 0)) - (Number(a.updatedAt || a.createdAt || 0)))
@@ -8910,15 +9075,18 @@
       const searchHeader = `
         <div class="space-y-2.5">
           <form id="dictLookupForm" class="flex gap-2">
-            <input id="dictSearchInput" type="search" value="${esc(dictSearch)}" placeholder="Look up ANY English word (saved or not) or Chinese meaning..."
+            <input id="dictSearchInput" type="search" value="${esc(dictSearch)}" placeholder="Look up ANY English word (UK or US spelling, saved or not) or Chinese meaning..."
               class="flex-1 px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-sm" />
             <button type="submit" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shrink-0" style="background: var(--primary); color: var(--primary-foreground);">Look Up</button>
           </form>
           ${q && matches.length ? `<div class="rounded-xl border border-[var(--border)] bg-[var(--card)] divide-y divide-[var(--border)] overflow-hidden shadow-sm">
-            ${matches.map(m => `<button type="button" data-dict-pick="${esc(m.id)}" class="w-full text-left px-3.5 py-2 text-sm flex items-center justify-between gap-2">
-              <span><strong>${esc(m.en)}</strong> <span class="text-xs text-[var(--muted-foreground)]">(${esc(m.pos)})</span></span>
+            ${matches.map(m => {
+              const isAltMatch = !m.en.toLowerCase().includes(q) && isSpellingMatch(m.en, q);
+              return `<button type="button" data-dict-pick="${esc(m.id)}" class="w-full text-left px-3.5 py-2 text-sm flex items-center justify-between gap-2">
+              <span class="min-w-0 flex flex-wrap items-center gap-1.5"><strong>${esc(m.en)}</strong> <span class="text-xs text-[var(--muted-foreground)]">(${esc(m.pos)})</span>${isAltMatch ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium tone-muted-badge border border-[var(--border)]">UK/US match</span>` : ''}</span>
               <span class="text-xs truncate" style="color: var(--primary);">${esc(zh(m))}</span>
-            </button>`).join('')}
+            </button>`;
+            }).join('')}
           </div>` : ''}
           <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-xs">
             <span class="text-[var(--muted-foreground)] shrink-0 mr-1">Full guides:</span>
@@ -8989,6 +9157,7 @@
                 <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight">${esc(w.en)} <span class="font-medium text-lg sm:text-xl" style="color: var(--primary);">(${esc(zh(w))})</span></h2>
                 <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-[var(--muted-foreground)]">
                   ${w.ipa ? `<span class="font-mono text-sm">${esc(w.ipa)}</span>` : ''}
+                  ${(() => { const spPair = getUsUkSpellingPair(w.en); return spPair ? `<span class="px-2 py-0.5 rounded-full text-xs font-medium tone-muted-badge border border-[var(--border)]">UK: ${esc(spPair.uk)} · US: ${esc(spPair.us)}</span>` : ''; })()}
                   ${isCefrTag ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold tone-muted-badge border border-[var(--border)]">${esc(w.en)} : ${esc(shortLevel)}</span>` : ''}
                   ${isFull ? '<span class="px-2 py-0.5 rounded-full text-xs font-medium tone-primary-soft border" style="color: var(--primary);">Complete Guide</span>' : ''}
                   ${isLiveApiRich ? '<span class="px-2 py-0.5 rounded-full text-xs font-medium tone-primary-soft border" style="color: var(--primary);">Live API · Saved</span>' : ''}
@@ -9752,12 +9921,18 @@
         b.textContent = 'Retrying…'; b.disabled = true;
         const accent = state.accent || 'en-GB';
         const slot = dictCacheKey(w, accent);
+        const altSlot = activeLiveWord ? dictCacheKey(activeLiveWord, accent) : null;
         const res = await fetchTraditionalZhStatus(w, 4000);
         if (res.zhTW) {
-          const cur = liveDictCache[slot] || getCachedDictEntry(w, accent);
+          const cur = liveDictCache[slot] || (altSlot && liveDictCache[altSlot]) || getCachedDictEntry(w, accent) || (activeLiveWord && getCachedDictEntry(activeLiveWord, accent));
           if (cur) {
             const upd = setCachedDictEntry(w, accent, { ...cur, zhTW: res.zhTW });
-            liveDictCache[slot] = { ...upd, status: 'ok', fromCache: false, localId: cur.localId || null };
+            const nextRec = { ...upd, status: 'ok', fromCache: false, localId: cur.localId || null };
+            liveDictCache[slot] = nextRec;
+            if (altSlot && altSlot !== slot) {
+              setCachedDictEntry(activeLiveWord, accent, { ...cur, zhTW: res.zhTW });
+              liveDictCache[altSlot] = nextRec;
+            }
           }
           showToast('Traditional Chinese loaded ✓');
           render();
@@ -9775,7 +9950,8 @@
         const wStr = b.dataset.saveLiveWord;
         const accent = state.accent || 'en-GB';
         const slot = dictCacheKey(wStr, accent);
-        const entry = liveDictCache[slot] || getCachedDictEntry(wStr, accent);
+        const altSlot = activeLiveWord ? dictCacheKey(activeLiveWord, accent) : null;
+        const entry = liveDictCache[slot] || (altSlot && liveDictCache[altSlot]) || getCachedDictEntry(wStr, accent) || (activeLiveWord && getCachedDictEntry(activeLiveWord, accent));
         if (!entry) return openWordModalWithPrefill(wStr);
         const zhVal = entry.zhTW || '';
         const reg = registerVocabularyWord({
@@ -9793,6 +9969,7 @@
         }, { level: 'Custom', addToRecall: false });
         if (reg && reg.word) {
           if (liveDictCache[slot]) liveDictCache[slot].localId = reg.word.id;
+          if (altSlot && liveDictCache[altSlot]) liveDictCache[altSlot].localId = reg.word.id;
           saveState();
           showToast(reg.word.needsTranslation
             ? `Saved "${reg.word.en}" (Chinese translation queued for retry)`
@@ -10097,6 +10274,34 @@
       });
     }
 
+    const FS_OPTOUT_KEY = 'wordwise_fs_optout';
+    let mobileAutoFsListenersAttached = false;
+    function hasFullscreenOptOut() {
+      try { return localStorage.getItem(FS_OPTOUT_KEY) === '1'; } catch { return false; }
+    }
+    function setFullscreenOptOut(val) {
+      try {
+        if (val) localStorage.setItem(FS_OPTOUT_KEY, '1');
+        else localStorage.removeItem(FS_OPTOUT_KEY);
+      } catch {}
+    }
+    function isMobileAppContext() {
+      try {
+        const isPwa = !!(
+          (window.navigator && window.navigator.standalone === true) ||
+          (window.matchMedia && (
+            window.matchMedia('(display-mode: fullscreen)').matches ||
+            window.matchMedia('(display-mode: standalone)').matches ||
+            window.matchMedia('(display-mode: minimal-ui)').matches
+          ))
+        );
+        if (isPwa) return true;
+        const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+        if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+        if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth <= 900) return true;
+      } catch {}
+      return false;
+    }
     function isImmersiveFullscreenActive() {
       if (document.fullscreenElement || document.webkitFullscreenElement) return true;
       try { return !!(window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches); } catch { return false; }
@@ -10121,6 +10326,54 @@
         btn.style.color = '';
       }
     }
+    async function requestImmersiveFullscreen({ silent = false } = {}) {
+      if (isImmersiveFullscreenActive()) return true;
+      const el = document.documentElement;
+      if (!el || (!el.requestFullscreen && !el.webkitRequestFullscreen)) {
+        if (!silent) showToast('Fullscreen is not supported in this browser — reinstall PWA for fullscreen mode');
+        return false;
+      }
+      try {
+        if (el.requestFullscreen) {
+          try { await el.requestFullscreen({ navigationUI: 'hide' }); }
+          catch { await el.requestFullscreen(); }
+        } else if (el.webkitRequestFullscreen) {
+          el.webkitRequestFullscreen();
+        }
+        updateFullscreenBadge();
+        return isImmersiveFullscreenActive();
+      } catch {
+        if (!silent) showToast('Could not enter fullscreen — try tapping again or reinstall the app');
+        return false;
+      }
+    }
+    function handleMobileAutoFsGesture(e) {
+      const target = e && e.target;
+      if (target && typeof target.closest === 'function' && target.closest('#fullscreenToggleBtn, input, textarea, select, [contenteditable]')) {
+        return;
+      }
+      disarmMobileAutoFullscreen();
+      if (!hasFullscreenOptOut() && !isImmersiveFullscreenActive()) {
+        requestImmersiveFullscreen({ silent: true });
+      }
+    }
+    function disarmMobileAutoFullscreen() {
+      if (!mobileAutoFsListenersAttached) return;
+      document.removeEventListener('click', handleMobileAutoFsGesture, true);
+      document.removeEventListener('touchend', handleMobileAutoFsGesture, true);
+      mobileAutoFsListenersAttached = false;
+    }
+    function armMobileAutoFullscreen() {
+      const el = document.documentElement;
+      if (!el || (!el.requestFullscreen && !el.webkitRequestFullscreen)) return;
+      if (!isMobileAppContext() || hasFullscreenOptOut() || isImmersiveFullscreenActive()) return;
+      requestImmersiveFullscreen({ silent: true });
+      if (!mobileAutoFsListenersAttached && !hasFullscreenOptOut() && !isImmersiveFullscreenActive()) {
+        document.addEventListener('click', handleMobileAutoFsGesture, true);
+        document.addEventListener('touchend', handleMobileAutoFsGesture, true);
+        mobileAutoFsListenersAttached = true;
+      }
+    }
     async function toggleImmersiveFullscreen() {
       const sm = document.getElementById('settingsMenu');
       const sb = document.getElementById('settingsBtn');
@@ -10128,23 +10381,16 @@
       if (sb) sb.setAttribute('aria-expanded', 'false');
       try {
         if (document.fullscreenElement || document.webkitFullscreenElement) {
+          setFullscreenOptOut(true);
+          disarmMobileAutoFullscreen();
           if (document.exitFullscreen) await document.exitFullscreen();
           else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
           updateFullscreenBadge();
           return;
         }
-        const el = document.documentElement;
-        if (el.requestFullscreen) {
-          try { await el.requestFullscreen({ navigationUI: 'hide' }); }
-          catch { await el.requestFullscreen(); }
-        } else if (el.webkitRequestFullscreen) {
-          el.webkitRequestFullscreen();
-        } else {
-          showToast('Fullscreen is not supported in this browser — reinstall PWA for fullscreen mode');
-          return;
-        }
-        updateFullscreenBadge();
-        showToast('Fullscreen enabled — swipe edge to show bars');
+        setFullscreenOptOut(false);
+        const entered = await requestImmersiveFullscreen({ silent: false });
+        if (entered) showToast('Fullscreen enabled — swipe edge to show bars');
       } catch {
         showToast('Could not enter fullscreen — try tapping again or reinstall the app');
       }
@@ -10153,8 +10399,12 @@
     if (fsBtn) fsBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); toggleImmersiveFullscreen(); });
     document.addEventListener('fullscreenchange', updateFullscreenBadge);
     document.addEventListener('webkitfullscreenchange', updateFullscreenBadge);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') armMobileAutoFullscreen();
+    });
     try { window.matchMedia('(display-mode: fullscreen)').addEventListener('change', updateFullscreenBadge); } catch {}
     updateFullscreenBadge();
+    armMobileAutoFullscreen();
     
 
     const wordModal = document.getElementById('wordModal');
