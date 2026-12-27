@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#141311" />
+  <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -17,30 +17,51 @@
       --background: #f6f3ed;
       --card: #ffffff;
       --card-border: #e3ddd2;
-      --border: #dfd8cb;
+      --border: #ddd6c9;
       --foreground: #1e1b18;
       --muted-foreground: #665f54;
-      --primary: #1d5d4b;
+      --primary: #276354;
       --primary-foreground: #ffffff;
-      --accent: #2c7a64;
-      --success: #1f6b45;
-      --warning: #a4640f;
-      --error: #aa3f32;
+      --accent: #357a67;
+      --success: #276b49;
+      --warning: #9a6520;
+      --error: #a4463a;
+      --tone-teal: #246657;
+      --tone-olive: #4f6939;
+      --tone-amber: #8f6224;
+      --tone-rose: #8c4b59;
+      --tone-sky: #2c5d82;
+      --tone-copper: #8c5733;
+      --tone-indigo: #455585;
+      --tone-stone: #6e6243;
+      --tone-plum: #684d7d;
+      --tone-slate: #4e5968;
     }
     html[data-theme="dark"] {
-      --background: #141311;
-      --card: #1d1b18;
-      --card-border: #312d28;
-      --border: #34302a;
-      --foreground: #f0ece4;
-      --muted-foreground: #a39a8c;
-      --primary: #63c2a2;
-      --primary-foreground: #0f1b17;
-      --accent: #6ec9aa;
-      --success: #66c893;
-      --warning: #e0a74d;
-      --error: #e07b6d;
+      --background: #000000;
+      --card: #0c0d10;
+      --card-border: #1c1e24;
+      --border: #23262e;
+      --foreground: #e5e3de;
+      --muted-foreground: #8e929b;
+      --primary: #6aa393;
+      --primary-foreground: #06110e;
+      --accent: #74ad9d;
+      --success: #6da984;
+      --warning: #c29e67;
+      --error: #bf766d;
+      --tone-teal: #6aa393;
+      --tone-olive: #8aa376;
+      --tone-amber: #bda06c;
+      --tone-rose: #b5828e;
+      --tone-sky: #719ab8;
+      --tone-copper: #b88d6e;
+      --tone-indigo: #8491b8;
+      --tone-stone: #a3977b;
+      --tone-plum: #9d87b0;
+      --tone-slate: #8993a3;
     }
+    html { background: var(--background); }
     *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
@@ -311,6 +332,81 @@
       white-space: nowrap;
     }
     button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+    /* OLED dark polish & low-saturation semantic color system */
+    html[data-theme="dark"] .card-surface { box-shadow: none; }
+    html[data-theme="dark"] [role="dialog"] > .card-surface { box-shadow: 0 20px 56px rgba(0, 0, 0, 0.85); }
+    html[data-theme="dark"] .settings-popover { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8); }
+
+    [data-tab="quiz"],          #mobileNavToggle[data-active-tab="quiz"]          { --tab-accent: var(--tone-teal); }
+    [data-tab="practice"],      #mobileNavToggle[data-active-tab="practice"]      { --tab-accent: var(--tone-olive); }
+    [data-tab="recall"],        #mobileNavToggle[data-active-tab="recall"]        { --tab-accent: var(--tone-amber); }
+    [data-tab="pronunciation"], #mobileNavToggle[data-active-tab="pronunciation"] { --tab-accent: var(--tone-rose); }
+    [data-tab="dict"],          #mobileNavToggle[data-active-tab="dict"]          { --tab-accent: var(--tone-sky); }
+    [data-tab="saved"],         #mobileNavToggle[data-active-tab="saved"]         { --tab-accent: var(--tone-copper); }
+    [data-tab="bank"],          #mobileNavToggle[data-active-tab="bank"]          { --tab-accent: var(--tone-indigo); }
+    [data-tab="notes"],         #mobileNavToggle[data-active-tab="notes"]         { --tab-accent: var(--tone-stone); }
+    [data-tab="distinguish"],   #mobileNavToggle[data-active-tab="distinguish"]   { --tab-accent: var(--tone-plum); }
+
+    #mainNav .nav-tab {
+      color: var(--muted-foreground);
+      background: color-mix(in srgb, var(--tab-accent, var(--primary)) 4%, transparent);
+      border: 1px solid color-mix(in srgb, var(--tab-accent, var(--primary)) 18%, transparent);
+    }
+    #mainNav .nav-tab svg {
+      color: color-mix(in srgb, var(--tab-accent, var(--primary)) 82%, var(--muted-foreground));
+    }
+    #mainNav .nav-tab:hover:not(.is-active) {
+      color: var(--foreground);
+      background: color-mix(in srgb, var(--tab-accent, var(--primary)) 9%, var(--card));
+      border-color: color-mix(in srgb, var(--tab-accent, var(--primary)) 34%, var(--border));
+    }
+    #mainNav .nav-tab.is-active {
+      background: color-mix(in srgb, var(--tab-accent, var(--primary)) 14%, var(--card));
+      color: var(--tab-accent, var(--primary));
+      border-color: color-mix(in srgb, var(--tab-accent, var(--primary)) 46%, var(--border));
+      font-weight: 600;
+    }
+    #mainNav .nav-tab.is-active svg { color: var(--tab-accent, var(--primary)); }
+
+    #mobileNavMenu .mobile-nav-item {
+      background: color-mix(in srgb, var(--tab-accent, var(--primary)) 6%, var(--card));
+      border: 1px solid color-mix(in srgb, var(--tab-accent, var(--primary)) 24%, var(--border));
+      border-left: 3px solid color-mix(in srgb, var(--tab-accent, var(--primary)) 60%, var(--border));
+      color: var(--foreground);
+    }
+    #mobileNavMenu .mobile-nav-item.is-active {
+      background: color-mix(in srgb, var(--tab-accent, var(--primary)) 15%, var(--card));
+      border-color: color-mix(in srgb, var(--tab-accent, var(--primary)) 48%, var(--border));
+      border-left: 3px solid var(--tab-accent, var(--primary));
+      color: var(--tab-accent, var(--primary));
+      font-weight: 600;
+    }
+    #mobileNavToggle {
+      border-color: color-mix(in srgb, var(--tab-accent, var(--primary)) 34%, var(--border));
+      background: color-mix(in srgb, var(--tab-accent, var(--primary)) 6%, var(--card));
+    }
+
+    .btn-tone {
+      background: color-mix(in srgb, var(--btn-c) 9%, var(--card));
+      border-color: color-mix(in srgb, var(--btn-c) 32%, var(--border));
+      color: var(--btn-c);
+    }
+    .btn-tone:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--btn-c) 15%, var(--card));
+      border-color: color-mix(in srgb, var(--btn-c) 50%, var(--border));
+    }
+    .btn-tone-quiz     { --btn-c: var(--tone-teal); }
+    .btn-tone-practice { --btn-c: var(--tone-olive); }
+    .btn-tone-recall   { --btn-c: var(--tone-amber); }
+    .btn-tone-audio    { --btn-c: var(--tone-rose); }
+    .btn-tone-dict     { --btn-c: var(--tone-sky); }
+    .btn-tone-folder   { --btn-c: var(--tone-copper); }
+    .btn-tone-gemini   { --btn-c: var(--tone-plum); }
+    .btn-tone-indigo   { --btn-c: var(--tone-indigo); }
+    .btn-tone-stone    { --btn-c: var(--tone-stone); }
+    .btn-tone-slate    { --btn-c: var(--tone-slate); }
+    .btn-tone-danger   { --btn-c: var(--error); }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
@@ -332,10 +428,10 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-1.5">
-        <button id="themeToggle" type="button" title="Switch dark / light theme" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Dark</button>
+        <button id="themeToggle" type="button" title="Switch dark / light theme" class="px-2.5 py-1.5 rounded-lg border text-xs font-medium btn-tone btn-tone-slate">Dark</button>
         <div id="settingsMenuWrap" class="relative">
           <button id="settingsBtn" type="button" title="Settings (Accent &amp; Scan)" aria-label="Settings" aria-expanded="false" aria-controls="settingsMenu"
-            class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)] inline-flex items-center justify-center"
+            class="px-2.5 py-1.5 rounded-lg border text-xs font-medium btn-tone btn-tone-stone inline-flex items-center justify-center"
             style="min-width: 38px;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
@@ -363,7 +459,7 @@
           <span id="authStatusDot" class="auth-status-dot" style="background: var(--error);" aria-hidden="true"></span>
         </button>
         <button id="statsBtn" type="button" title="Stats, Streaks &amp; Ranking"
-          class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)] inline-flex items-center gap-1.5">
+          class="px-2.5 py-1.5 rounded-lg border text-xs font-medium btn-tone btn-tone-indigo inline-flex items-center gap-1.5">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
           <span>Stats</span>
         </button>
@@ -371,7 +467,7 @@
           class="px-2.5 py-1.5 rounded-lg text-xs font-medium"
           style="background: var(--primary); color: var(--primary-foreground);">+ Add Word</button>
         <button id="fullscreenToggleBtn" type="button" title="Enter Full Screen" aria-label="Enter Full Screen" aria-pressed="false"
-          class="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] inline-flex items-center justify-center">
+          class="px-2 py-1.5 rounded-lg border btn-tone btn-tone-dict inline-flex items-center justify-center">
           <svg id="fsEnterIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
           <svg id="fsExitIcon" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>
         </button>
@@ -380,11 +476,12 @@
 
     <!-- Navigation -->
     <div class="mobile-nav-wrap space-y-2">
-      <button id="mobileNavToggle" type="button" aria-expanded="false" aria-controls="mobileNavMenu"
+      <button id="mobileNavToggle" type="button" data-active-tab="quiz" aria-expanded="false" aria-controls="mobileNavMenu"
         class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-sm font-semibold flex items-center justify-between gap-2"
         style="min-height: 46px; touch-action: manipulation;">
         <span class="flex items-center gap-2">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          <span id="mobileNavDot" class="w-2 h-2 rounded-full shrink-0" style="background: var(--tab-accent, var(--primary));" aria-hidden="true"></span>
           <span id="mobileNavCurrentLabel">Quiz</span>
         </span>
         <span class="text-xs text-[var(--muted-foreground)] flex items-center gap-1.5">
@@ -4294,15 +4391,15 @@
     function geminiBtnHtml(wordEn, label = 'Ask Gemini') {
       const prompt = `Explain the English word or phrase "${wordEn}" in clear English and Traditional Chinese: meaning, tone/formality, synonyms & tiny differences, common mistakes, and 3 natural example sentences.`;
       return `<a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" data-gemini-prompt="${esc(prompt)}"
-        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)] transition-colors"
+        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-gemini transition-colors"
         title="Copy prompt &amp; open Gemini app">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="color: var(--primary);"><path d="M12 2C12 7.5 16.5 12 22 12C16.5 12 12 16.5 12 22C12 16.5 7.5 12 2 12C7.5 12 12 7.5 12 2Z"/></svg>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="color: var(--tone-plum);"><path d="M12 2C12 7.5 16.5 12 22 12C16.5 12 12 16.5 12 22C12 16.5 7.5 12 2 12C7.5 12 12 7.5 12 2Z"/></svg>
         <span>${esc(label)}</span>
       </a>`;
     }
 
     function speakBtnHtml(text, label = 'Listen') {
-      return `<button type="button" data-speak="${esc(text)}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)] transition-colors" title="Pronounce">
+      return `<button type="button" data-speak="${esc(text)}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-audio transition-colors" title="Pronounce">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
         <span>${esc(label)}</span>
       </button>`;
@@ -4310,8 +4407,8 @@
 
     function folderBtnHtml(wordId) {
       const cnt = getFolderCountForWord(wordId);
-      return `<button type="button" data-pick-folder="${esc(wordId)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors"
-        style="${cnt > 0 ? 'border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); background: color-mix(in srgb, var(--primary) 9%, var(--card)); color: var(--primary);' : 'border-color: var(--border); background: var(--background); color: var(--foreground);'}" title="Save to folders">
+      return `<button type="button" data-pick-folder="${esc(wordId)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-folder transition-colors"
+        style="${cnt > 0 ? 'background: color-mix(in srgb, var(--tone-copper) 15%, var(--card)); border-color: color-mix(in srgb, var(--tone-copper) 48%, var(--border)); font-weight: 600;' : ''}" title="Save to folders">
         <span>${cnt > 0 ? `★ ${cnt}` : '+ Folder'}</span>
       </button>`;
     }
@@ -4363,7 +4460,7 @@
     const WORD_SORT_OPTIONS = [
       { id: 'added',        label: 'Added Order',           ascLabel: '↑ Oldest',     descLabel: '↓ Newest' },
       { id: 'alpha',        label: 'Alphabet (A–Z)',        ascLabel: '↑ A → Z',      descLabel: '↓ Z → A' },
-      { id: 'familiarity',  label: '熟悉程度 (Familiarity)', ascLabel: '↑ 生疏→熟悉',   descLabel: '↓ 熟悉→生疏' },
+      { id: 'familiarity',  label: 'Familiarity',           ascLabel: '↑ Low → High', descLabel: '↓ High → Low' },
       { id: 'mastered',     label: 'Mastered Status',       ascLabel: '↑ Unmastered', descLabel: '↓ Mastered' },
       { id: 'latestRecall', label: 'Latest Recall',         ascLabel: '↑ Oldest',     descLabel: '↓ Newest' },
       { id: 'recallCount',  label: 'Recall Count',          ascLabel: '↑ Fewest',     descLabel: '↓ Most' }
@@ -5779,6 +5876,8 @@
       const tabNames = { quiz: 'Quiz', practice: 'Practice', distinguish: 'Synonyms Distinguish', recall: 'Active Recall', pronunciation: 'Pronunciation', dict: 'Dictionary', saved: 'Saved Words', bank: 'Word Bank', notes: 'Notes' };
       const mobLbl = document.getElementById('mobileNavCurrentLabel');
       if (mobLbl) mobLbl.textContent = tabNames[activeTab] || 'Quiz';
+      const mobToggle = document.getElementById('mobileNavToggle');
+      if (mobToggle) mobToggle.dataset.activeTab = activeTab;
 
       const accValEl = document.getElementById('accentToggleValue');
       if (accValEl) accValEl.textContent = state.accent === 'en-US' ? 'US (en-US)' : 'UK (en-GB)';
@@ -5788,15 +5887,10 @@
 
       document.querySelectorAll('.nav-tab').forEach(btn => {
         const isActive = btn.dataset.tab === activeTab;
-        if (isActive) {
-          btn.style.background = 'color-mix(in srgb, var(--primary) 13%, var(--card))';
-          btn.style.color = 'var(--primary)';
-          btn.style.border = '1px solid color-mix(in srgb, var(--primary) 35%, var(--border))';
-        } else {
-          btn.style.background = 'transparent';
-          btn.style.color = 'var(--muted-foreground)';
-          btn.style.border = '1px solid transparent';
-        }
+        btn.classList.toggle('is-active', isActive);
+        btn.style.background = '';
+        btn.style.color = '';
+        btn.style.border = '';
       });
 
       const bar = document.getElementById('shortcutBar');
@@ -6182,9 +6276,8 @@
           <div class="flex flex-wrap items-center gap-1.5">
             ${speakBtnHtml(w.en, 'Hear')}
             ${folderBtnHtml(w.id)}
-            <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Dictionary →</button>
-            <button type="button" data-save-recall="${esc(w.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium border"
-              style="${correctInRecall ? 'border-color: color-mix(in srgb, var(--success) 50%, var(--border)); background: color-mix(in srgb, var(--success) 10%, var(--card)); color: var(--success);' : 'border-color: var(--border); background: var(--card); color: var(--foreground);'}">${correctInRecall ? 'In Recall ✓' : '+ Recall'}</button>
+            <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-dict">Dictionary →</button>
+            <button type="button" data-save-recall="${esc(w.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium border ${correctInRecall ? 'tone-success tone-success-text' : 'btn-tone btn-tone-recall'}">${correctInRecall ? 'In Recall ✓' : '+ Recall'}</button>
             ${geminiBtnHtml(w.en, 'Ask Gemini')}
           </div>
           <div class="text-sm"><span class="font-medium">${esc(zh(w))}</span> <span class="text-[var(--muted-foreground)]">— ${esc(w.def)}</span></div>
@@ -6246,9 +6339,8 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
                   ${folderBtnHtml(opt.id)}
-                  <button type="button" data-open-dict="${esc(opt.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Dictionary →</button>
-                  <button type="button" data-save-recall="${esc(opt.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium border"
-                    style="${inRecall ? 'border-color: color-mix(in srgb, var(--success) 50%, var(--border)); background: color-mix(in srgb, var(--success) 10%, var(--card)); color: var(--success);' : 'border-color: var(--border); background: var(--card); color: var(--foreground);'}">
+                  <button type="button" data-open-dict="${esc(opt.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-dict">Dictionary →</button>
+                  <button type="button" data-save-recall="${esc(opt.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium border ${inRecall ? 'tone-success tone-success-text' : 'btn-tone btn-tone-recall'}">
                     ${inRecall ? 'In Recall ✓' : '+ Recall'}
                   </button>
                   ${geminiBtnHtml(opt.en, 'Ask Gemini')}
@@ -6756,11 +6848,10 @@
                 </div>` : ''}
               <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--border)]">
                 ${local
-                  ? `<button type="button" data-open-dict="${esc(local.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Dictionary →</button>
+                  ? `<button type="button" data-open-dict="${esc(local.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-dict">Dictionary →</button>
                      ${folderBtnHtml(local.id)}
-                     <button type="button" data-save-recall="${esc(local.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium border"
-                       style="${inRecall ? 'border-color: color-mix(in srgb, var(--success) 50%, var(--border)); background: color-mix(in srgb, var(--success) 10%, var(--card)); color: var(--success);' : 'border-color: var(--border); background: var(--card); color: var(--foreground);'}">${inRecall ? 'In Recall ✓' : '+ Recall'}</button>`
-                  : `<button type="button" data-lookup-word="${esc(side.word)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Dictionary →</button>`}
+                     <button type="button" data-save-recall="${esc(local.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium border ${inRecall ? 'tone-success tone-success-text' : 'btn-tone btn-tone-recall'}">${inRecall ? 'In Recall ✓' : '+ Recall'}</button>`
+                  : `<button type="button" data-lookup-word="${esc(side.word)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-dict">Dictionary →</button>`}
               </div>
             </div>`;
         }).join('');
@@ -7034,7 +7125,7 @@
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
                 ${folderBtnHtml(w.id)}
-                <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Dictionary →</button>
+                <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-dict">Dictionary →</button>
                 ${geminiBtnHtml(w.en, 'Ask Gemini')}
               </div>
             </div>
@@ -7213,10 +7304,10 @@
               <div class="text-xs text-[var(--muted-foreground)] tabular-nums">${activeIds.length} word(s) · Wrong 1st try: ${wrongFirstCount} · Recalled: ${recalledCount}</div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button id="quizFolderBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-semibold ${activeIds.length === 0 ? 'opacity-50' : 'hover:border-[var(--primary)]'}">${selectedFolderId === ALL_SAVED_ID ? 'Quiz all saved' : 'Quiz this folder'} (${activeIds.length})</button>
-              <button id="practiceFolderBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-semibold ${activeIds.length === 0 ? 'opacity-50' : 'hover:border-[var(--primary)]'}">${selectedFolderId === ALL_SAVED_ID ? 'Practice all saved' : 'Practice this folder'} (${activeIds.length})</button>
-              <button id="recallFolderBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl text-xs font-semibold ${activeIds.length === 0 ? 'opacity-50' : 'hover:opacity-95'}"
-                style="background: var(--primary); color: var(--primary-foreground);">Recall this folder (${activeIds.length})</button>
+              <button id="quizFolderBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border text-xs font-semibold btn-tone btn-tone-quiz ${activeIds.length === 0 ? 'opacity-50' : ''}">${selectedFolderId === ALL_SAVED_ID ? 'Quiz all saved' : 'Quiz this folder'} (${activeIds.length})</button>
+              <button id="practiceFolderBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border text-xs font-semibold btn-tone btn-tone-practice ${activeIds.length === 0 ? 'opacity-50' : ''}">${selectedFolderId === ALL_SAVED_ID ? 'Practice all saved' : 'Practice this folder'} (${activeIds.length})</button>
+              <button id="recallFolderBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border text-xs font-semibold ${activeIds.length === 0 ? 'opacity-50' : 'hover:opacity-95'}"
+                style="background: color-mix(in srgb, var(--tone-amber) 18%, var(--card)); border-color: color-mix(in srgb, var(--tone-amber) 50%, var(--border)); color: var(--tone-amber);">Recall this folder (${activeIds.length})</button>
             </div>
           </div>
           <div class="flex flex-col sm:flex-row gap-2">
@@ -7262,15 +7353,15 @@
                     <div class="text-sm font-medium" style="color: var(--primary);">${esc(zh(w))}</div>
                     <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
                       ${mastered ? '<span class="px-2 py-0.5 rounded-md border tone-success tone-success-text text-xs font-medium">✓ Mastered</span>' : ''}
-                      <span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs tabular-nums">熟悉度 ${famScore}%</span>
+                      <span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs tabular-nums">Familiarity ${famScore}%</span>
                       <span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs tabular-nums">Added: ${esc(fmtTime(m.addedAt || w.createdAt))}</span>
                       ${firstBadge}${recallSummary}
                     </div>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                     ${folderBtnHtml(w.id)}
-                    <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Dictionary →</button>
-                    <button type="button" data-quiz-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Quiz</button>
+                    <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-dict">Dictionary →</button>
+                    <button type="button" data-quiz-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-quiz">Quiz</button>
                     <button type="button" data-rm-from-folder="${esc(w.id)}" class="px-2 py-1 rounded-lg border border-[var(--border)] text-xs text-[var(--muted-foreground)] hover:text-[var(--error)]" title="Remove">✕</button>
                   </div>
                 </div>
@@ -9134,7 +9225,7 @@
               ${speakBtnHtml(displayWord, 'Pronounce')}
               ${entry.audio ? `<button type="button" data-play-url="${esc(entry.audio)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Native Audio</button>` : ''}
               ${existingLocal
-                ? `${folderBtnHtml(existingLocal.id)}<button type="button" data-quiz-word="${esc(existingLocal.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Quiz</button>`
+                ? `${folderBtnHtml(existingLocal.id)}<button type="button" data-quiz-word="${esc(existingLocal.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-quiz">Quiz</button>`
                 : `<button type="button" data-save-live-word="${esc(displayWord)}" class="px-3 py-1 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Save Word</button>
                    <button type="button" data-prefill-new="${esc(displayWord)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Edit</button>`}
               ${geminiBtnHtml(displayWord, 'Ask Gemini')}
@@ -9273,7 +9364,7 @@
               <div class="flex flex-wrap items-center gap-1.5">
                 ${speakBtnHtml(w.en, 'Pronounce')}
                 ${folderBtnHtml(w.id)}
-                <button type="button" data-quiz-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Quiz</button>
+                <button type="button" data-quiz-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-quiz">Quiz</button>
                 ${geminiBtnHtml(w.en, 'Ask Gemini')}
               </div>
             </div>
@@ -9315,11 +9406,11 @@
         </div>
         <div class="flex flex-wrap gap-2">
           <input id="bankSearchInput" type="search" value="${esc(bankSearch)}" placeholder="Search English, Chinese, or definition..." class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-sm" />
-          <button id="resetProgressBtn" type="button" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--error)]">Reset progress</button>
+          <button id="resetProgressBtn" type="button" class="px-3 py-2 rounded-xl border text-xs font-medium btn-tone btn-tone-danger">Reset progress</button>
         </div>
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           ${filters.map(f => `<button type="button" data-bank-filter="${f.id}" class="px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap"
-            style="${bankFilter === f.id ? 'background: color-mix(in srgb, var(--primary) 13%, var(--card)); border-color: var(--primary); color: var(--primary);' : 'background: var(--card); border-color: var(--border); color: var(--muted-foreground);'}">${esc(f.label)}</button>`).join('')}
+            style="${bankFilter === f.id ? 'background: color-mix(in srgb, var(--tone-indigo) 14%, var(--card)); border-color: color-mix(in srgb, var(--tone-indigo) 46%, var(--border)); color: var(--tone-indigo);' : 'background: var(--card); border-color: var(--border); color: var(--muted-foreground);'}">${esc(f.label)}</button>`).join('')}
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="text-xs text-[var(--muted-foreground)] tabular-nums">Showing ${filtered.length} word(s)</div>
@@ -9349,15 +9440,15 @@
                 <div class="text-xs text-[var(--muted-foreground)]">${esc(w.def)}</div>
                 <div class="flex flex-wrap items-center gap-1.5 pt-1">
                   ${mastered ? '<span class="px-2 py-0.5 rounded-md border tone-success tone-success-text text-xs font-medium">✓ Mastered</span>' : ''}
-                  <span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs tabular-nums">熟悉度 ${famScore}%</span>
+                  <span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs tabular-nums">Familiarity ${famScore}%</span>
                   ${hist.length > 0 ? `<span class="px-2 py-0.5 rounded-md border tone-primary-soft text-xs font-medium tabular-nums" style="color: var(--primary);">Recalled ${hist.length}× · Last: ${esc(fmtTime(lastRecallTs))}</span>` : ''}
                   ${bankSortBy === 'added' && addedTs > 0 ? `<span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs tabular-nums">Added: ${esc(fmtTime(addedTs))}</span>` : ''}
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                 ${folderBtnHtml(w.id)}
-                <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Dictionary →</button>
-                <button type="button" data-quiz-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Quiz</button>
+                <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-dict">Dictionary →</button>
+                <button type="button" data-quiz-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-quiz">Quiz</button>
                 ${w.deck === 'custom' ? `<button type="button" data-delete-custom="${esc(w.id)}" class="px-2 py-1 rounded-lg border border-[var(--border)] text-xs text-[var(--muted-foreground)] hover:text-[var(--error)]">✕</button>` : ''}
               </div>
             </div>`;
@@ -10390,7 +10481,7 @@
     
     function syncThemeColorMeta(theme) {
       const m = document.querySelector('meta[name="theme-color"]');
-      if (m) m.setAttribute('content', theme === 'dark' ? '#141311' : '#f6f3ed');
+      if (m) m.setAttribute('content', theme === 'dark' ? '#000000' : '#f6f3ed');
     }
     let savedTheme = 'dark';
     try { savedTheme = localStorage.getItem('wordwise_theme') || 'dark'; } catch {}
@@ -10453,12 +10544,13 @@
       btn.setAttribute('aria-label', label);
       btn.setAttribute('title', label);
       if (active) {
-        btn.classList.add('tone-primary-soft');
-        btn.style.color = 'var(--primary)';
+        btn.classList.remove('btn-tone-dict');
+        btn.classList.add('btn-tone-quiz');
       } else {
-        btn.classList.remove('tone-primary-soft');
-        btn.style.color = '';
+        btn.classList.remove('btn-tone-quiz');
+        btn.classList.add('btn-tone-dict');
       }
+      btn.style.color = '';
     }
     async function requestImmersiveFullscreen({ silent = false } = {}) {
       if (isImmersiveFullscreenActive()) return true;
