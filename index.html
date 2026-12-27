@@ -36,6 +36,7 @@
       --tone-stone: #6e6243;
       --tone-plum: #684d7d;
       --tone-slate: #4e5968;
+      --tone-cyan: #26636d;
     }
     html[data-theme="dark"] {
       --background: #000000;
@@ -60,6 +61,7 @@
       --tone-stone: #a3977b;
       --tone-plum: #9d87b0;
       --tone-slate: #8993a3;
+      --tone-cyan: #659ba3;
     }
     html { background: var(--background); }
     *, *::before, *::after { box-sizing: border-box; }
@@ -347,6 +349,7 @@
     [data-tab="bank"],          #mobileNavToggle[data-active-tab="bank"]          { --tab-accent: var(--tone-indigo); }
     [data-tab="notes"],         #mobileNavToggle[data-active-tab="notes"]         { --tab-accent: var(--tone-stone); }
     [data-tab="distinguish"],   #mobileNavToggle[data-active-tab="distinguish"]   { --tab-accent: var(--tone-plum); }
+    [data-tab="antonyms"],      #mobileNavToggle[data-active-tab="antonyms"]      { --tab-accent: var(--tone-cyan); }
 
     #mainNav .nav-tab {
       color: var(--muted-foreground);
@@ -406,7 +409,62 @@
     .btn-tone-indigo   { --btn-c: var(--tone-indigo); }
     .btn-tone-stone    { --btn-c: var(--tone-stone); }
     .btn-tone-slate    { --btn-c: var(--tone-slate); }
+    .btn-tone-antonyms { --btn-c: var(--tone-cyan); }
     .btn-tone-danger   { --btn-c: var(--error); }
+
+    .study-mode-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--background);
+    }
+    .study-mode-btn {
+      padding: 5px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid transparent;
+      color: var(--muted-foreground);
+      min-height: 30px;
+    }
+    .study-mode-btn:hover:not(.is-active) {
+      color: var(--foreground);
+      background: color-mix(in srgb, var(--mode-c, var(--primary)) 8%, var(--card));
+    }
+    .study-mode-btn.is-active {
+      background: color-mix(in srgb, var(--mode-c, var(--primary)) 15%, var(--card));
+      border-color: color-mix(in srgb, var(--mode-c, var(--primary)) 46%, var(--border));
+      color: var(--mode-c, var(--primary));
+      font-weight: 600;
+    }
+    .study-mode-quiz { --mode-c: var(--tone-teal); }
+    .study-mode-recall { --mode-c: var(--tone-amber); }
+    .study-mode-practice { --mode-c: var(--tone-olive); }
+
+    .pair-tile {
+      transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+      background: var(--background);
+      border: 1px solid var(--border);
+    }
+    .pair-tile:hover:not(:disabled):not(.is-matched):not(.is-selected) {
+      border-color: color-mix(in srgb, var(--tone-cyan) 55%, var(--border));
+    }
+    .pair-tile.is-selected {
+      border-color: var(--tone-cyan);
+      background: color-mix(in srgb, var(--tone-cyan) 14%, var(--card));
+      color: var(--foreground);
+    }
+    .pair-tile.is-matched {
+      pointer-events: none;
+      opacity: 0.85;
+    }
+    .pair-tile.is-wrong {
+      border-color: var(--error);
+      background: color-mix(in srgb, var(--error) 12%, var(--card));
+    }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
@@ -423,7 +481,7 @@
         </div>
         <div class="min-w-0">
           <h1 class="text-base sm:text-lg font-semibold tracking-tight leading-tight">WordWise</h1>
-          <p class="text-xs text-[var(--muted-foreground)] truncate">Quiz · Practice · Active Recall · Pronunciation · Dictionary · Notes · Synonyms Distinguish</p>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">Quiz · Practice · Active Recall · Pronunciation · Dictionary · Notes · Synonyms Distinguish · Antonyms Testing</p>
         </div>
       </div>
 
@@ -500,6 +558,7 @@
           <button data-tab="bank" type="button" class="nav-tab mobile-nav-item"><span>Word Bank</span></button>
           <button data-tab="notes" type="button" class="nav-tab mobile-nav-item"><span>Notes</span><span id="notesBadgeMob" class="hidden px-1.5 py-0.5 rounded-full text-xs font-semibold tabular-nums tone-muted-badge">0</span></button>
           <button data-tab="distinguish" type="button" class="nav-tab mobile-nav-item"><span>Synonyms Distinguish</span></button>
+          <button data-tab="antonyms" type="button" class="nav-tab mobile-nav-item"><span>Antonyms Testing</span></button>
         </div>
       </div>
     </div>
@@ -543,6 +602,10 @@
       <button data-tab="distinguish" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg>
         <span>Synonyms Distinguish</span>
+      </button>
+      <button data-tab="antonyms" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16V4m0 0L3 8m4-4 4 4"/><path d="M17 8v12m0 0 4-4m-4 4-4-4"/></svg>
+        <span>Antonyms Testing</span>
       </button>
       <div class="ml-auto hidden sm:flex items-center gap-3 text-xs text-[var(--muted-foreground)] shrink-0 pl-2">
         <span id="headerStreak" class="tabular-nums">Streak: 0</span>
@@ -2443,6 +2506,576 @@
       }
     ];
 
+    const ANTONYM_PAIRS = [
+      {
+        id: 'deteriorate|ameliorate',
+        category: 'academic',
+        contrast: '"Deteriorate" means to become progressively worse; "ameliorate" means to make a bad situation better or more tolerable.',
+        contrastZh: 'deteriorate 指「惡化、轉差」；ameliorate 指「改善、紓緩不良狀況」。',
+        a: {
+          word: 'deteriorate', pos: 'v.', ipa: '/dɪˈtɪə.ri.ə.reɪt/', zhTW: '惡化；變壞；退化',
+          def: 'To become progressively worse in quality, condition, or value.',
+          ex: 'Air quality can {{deteriorate}} rapidly during dry winter months.',
+          exZhTW: '在乾燥的冬季月份，空氣質素可能會迅速惡化。',
+          contrastClue: 'Without urgent maintenance, the historic bridge continued to {{deteriorate}} rather than improve.'
+        },
+        b: {
+          word: 'ameliorate', pos: 'v.', ipa: '/əˈmiː.li.ə.reɪt/', zhTW: '改善；緩解（惡劣情況）',
+          def: 'To make something bad, painful, or unsatisfactory better.',
+          ex: 'New housing subsidies helped {{ameliorate}} living conditions in the district.',
+          exZhTW: '新的房屋津貼有助於改善該區的居住環境。',
+          contrastClue: 'The emergency relief fund was designed to {{ameliorate}} the severe crisis instead of letting it worsen.'
+        }
+      },
+      {
+        id: 'alleviate|aggravate',
+        category: 'academic',
+        contrast: '"Alleviate" relieves pain or hardship; "aggravate" makes a problem, injury, or annoyance worse.',
+        contrastZh: 'alleviate 指「減輕、緩和」；aggravate 指「加劇、使惡化」。',
+        a: {
+          word: 'alleviate', pos: 'v.', ipa: '/əˈliː.vi.eɪt/', zhTW: '減輕；緩和',
+          def: 'To make suffering, deficiency, or a problem less severe.',
+          ex: 'A warm compress can {{alleviate}} stiffness in the shoulders.',
+          exZhTW: '熱敷可以紓緩肩膀僵硬。',
+          contrastClue: 'Adding evening shuttle buses should {{alleviate}} congestion instead of worsening queues.'
+        },
+        b: {
+          word: 'aggravate', pos: 'v.', ipa: '/ˈæɡ.rə.veɪt/', zhTW: '加劇；惡化；惹怒',
+          def: 'To make a problem, injury, or offence worse or more serious.',
+          ex: 'Ignoring a minor leak will only {{aggravate}} water damage later.',
+          exZhTW: '忽視輕微漏水只會令日後的水損進一步惡化。',
+          contrastClue: 'Loud late-night construction will {{aggravate}} residents’ fatigue rather than ease it.'
+        }
+      },
+      {
+        id: 'abundant|scarce',
+        category: 'academic',
+        contrast: '"Abundant" means existing in large quantities; "scarce" means insufficient for demand or hard to find.',
+        contrastZh: 'abundant 指「豐富的、充裕的」；scarce 指「稀缺的、不足的」。',
+        a: {
+          word: 'abundant', pos: 'adj.', ipa: '/əˈbʌn.dənt/', zhTW: '豐富的；充裕的',
+          def: 'Existing or available in large quantities; plentiful.',
+          ex: 'Coastal plains often enjoy {{abundant}} sunlight for solar power.',
+          exZhTW: '沿海平原通常擁有充裕的日照可供太陽能發電。',
+          contrastClue: 'After heavy monsoon rains, fresh reservoir water became {{abundant}} rather than hard to find.'
+        },
+        b: {
+          word: 'scarce', pos: 'adj.', ipa: '/skeəs/', zhTW: '缺乏的；稀有的',
+          def: 'Insufficient for the demand; occurring in small numbers or quantities.',
+          ex: 'Clean drinking water grew {{scarce}} during the prolonged drought.',
+          exZhTW: '在長期乾旱期間，潔淨飲用水變得稀缺。',
+          contrastClue: 'Affordable apartments are {{scarce}} in the city centre compared with plentiful suburban houses.'
+        }
+      },
+      {
+        id: 'optimistic|pessimistic',
+        category: 'descriptive',
+        contrast: '"Optimistic" expects favourable outcomes; "pessimistic" expects the worst possible outcome.',
+        contrastZh: 'optimistic 指「樂觀的」；pessimistic 指「悲觀的」。',
+        a: {
+          word: 'optimistic', pos: 'adj.', ipa: '/ˌɒp.tɪˈmɪs.tɪk/', zhTW: '樂觀的',
+          def: 'Hopeful and confident about the future or the success of something.',
+          ex: 'The coach remained {{optimistic}} about the team’s recovery before the final.',
+          exZhTW: '教練對球隊在決賽前的恢復情況仍持樂觀態度。',
+          contrastClue: 'Strong pre-orders left analysts {{optimistic}} about annual sales rather than expecting a slump.'
+        },
+        b: {
+          word: 'pessimistic', pos: 'adj.', ipa: '/ˌpes.ɪˈmɪs.tɪk/', zhTW: '悲觀的',
+          def: 'Tending to see the worst aspect of things or believe the worst will happen.',
+          ex: 'He was {{pessimistic}} about finding a quiet seat on the holiday train.',
+          exZhTW: '他對在假期火車上找到安靜座位不抱希望。',
+          contrastClue: 'Slow hiring figures made economists {{pessimistic}} about growth instead of hopeful.'
+        }
+      },
+      {
+        id: 'ambiguous|explicit',
+        category: 'academic',
+        contrast: '"Ambiguous" is open to multiple interpretations; "explicit" is stated clearly and directly with no room for doubt.',
+        contrastZh: 'ambiguous 指「模稜兩可的、含糊的」；explicit 指「明確的、直白的」。',
+        a: {
+          word: 'ambiguous', pos: 'adj.', ipa: '/æmˈbɪɡ.ju.əs/', zhTW: '含糊的；模稜兩可的',
+          def: 'Open to more than one interpretation; not having one obvious meaning.',
+          ex: 'The memo gave an {{ambiguous}} deadline that confused both teams.',
+          exZhTW: '該備忘錄給出的截止日期模稜兩可，令兩組人員都感到困惑。',
+          contrastClue: 'Contract clauses must not stay {{ambiguous}} when clear terms are legally required.'
+        },
+        b: {
+          word: 'explicit', pos: 'adj.', ipa: '/ɪkˈsplɪs.ɪt/', zhTW: '明確的；清楚說明的',
+          def: 'Stated clearly and in detail, leaving no room for confusion or doubt.',
+          ex: 'The lab manual gives {{explicit}} safety instructions for handling acids.',
+          exZhTW: '實驗室手冊就處理酸類物質提供了明確的安全指示。',
+          contrastClue: 'Give {{explicit}} consent on the form rather than an unclear verbal nod.'
+        }
+      },
+      {
+        id: 'transparent|opaque',
+        category: 'business',
+        contrast: '"Transparent" means clear, open, and easy to see through or understand; "opaque" means cloudy, secretive, or hard to understand.',
+        contrastZh: 'transparent 指「透明的、公開清晰的」；opaque 指「不透明的、晦澀難懂的」。',
+        a: {
+          word: 'transparent', pos: 'adj.', ipa: '/trænsˈpær.ənt/', zhTW: '透明的；公開透明的',
+          def: 'Easy to perceive or detect; open and honest about decisions and fees.',
+          ex: 'Customers appreciate {{transparent}} pricing with no surprise charges.',
+          exZhTW: '顧客欣賞公開透明且沒有隱藏收費的定價。',
+          contrastClue: 'Keep the audit process {{transparent}} so stakeholders do not face hidden rules.'
+        },
+        b: {
+          word: 'opaque', pos: 'adj.', ipa: '/əʊˈpeɪk/', zhTW: '不透明的；晦澀的',
+          def: 'Not able to be seen through; difficult to understand or lacking openness.',
+          ex: 'The legal jargon felt {{opaque}} to readers without formal training.',
+          exZhTW: '對於沒有受過正式訓練的讀者來說，這些法律術語晦澀難懂。',
+          contrastClue: 'Investors complained about the company’s {{opaque}} accounting instead of clear disclosures.'
+        }
+      },
+      {
+        id: 'ephemeral|permanent',
+        category: 'academic',
+        contrast: '"Ephemeral" lasts for a very short time; "permanent" lasts indefinitely without changing.',
+        contrastZh: 'ephemeral 指「短暫的、轉瞬即逝的」；permanent 指「永久的、長期的」。',
+        a: {
+          word: 'ephemeral', pos: 'adj.', ipa: '/ɪˈfem.ər.əl/', zhTW: '短暫的；轉瞬即逝的',
+          def: 'Lasting for a very short time.',
+          ex: 'Viral dance trends on social media are often {{ephemeral}}.',
+          exZhTW: '社交媒體上的爆紅舞蹈潮流往往只是轉瞬即逝。',
+          contrastClue: 'Morning dew is {{ephemeral}}, vanishing soon after sunrise rather than lasting all year.'
+        },
+        b: {
+          word: 'permanent', pos: 'adj.', ipa: '/ˈpɜː.mə.nənt/', zhTW: '永久的；長久的',
+          def: 'Lasting or intended to last or remain unchanged indefinitely.',
+          ex: 'She accepted a {{permanent}} engineering role after her internship.',
+          exZhTW: '實習結束後，她接受了永久工程師職位。',
+          contrastClue: 'The exhibition was converted into a {{permanent}} gallery instead of a brief pop-up.'
+        }
+      },
+      {
+        id: 'reluctant|eager',
+        category: 'descriptive',
+        contrast: '"Reluctant" means hesitant and unwilling; "eager" means enthusiastic and keen.',
+        contrastZh: 'reluctant 指「不情願的、勉強的」；eager 指「熱切的、渴望的」。',
+        a: {
+          word: 'reluctant', pos: 'adj.', ipa: '/rɪˈlʌk.tənt/', zhTW: '不情願的；勉強的',
+          def: 'Unwilling and hesitant; disinclined to act.',
+          ex: 'He was {{reluctant}} to share the draft before proofreading it.',
+          exZhTW: '在校對之前，他不情願分享草稿。',
+          contrastClue: 'Residents were {{reluctant}} to adopt the new app rather than jumping at the chance.'
+        },
+        b: {
+          word: 'eager', pos: 'adj.', ipa: '/ˈiː.ɡər/', zhTW: '渴望的；熱切的',
+          def: 'Strongly wanting to do or have something; keenly enthusiastic.',
+          ex: 'First-year students were {{eager}} to join the robotics club.',
+          exZhTW: '一年級學生熱切希望加入機械人學會。',
+          contrastClue: 'The intern was {{eager}} to volunteer for the client pitch instead of holding back.'
+        }
+      },
+      {
+        id: 'coherent|incoherent',
+        category: 'academic',
+        contrast: '"Coherent" is logical, structured, and easy to follow; "incoherent" is muddled and hard to understand.',
+        contrastZh: 'coherent 指「連貫的、條理分明的」；incoherent 指「缺乏條理的、語無倫次的」。',
+        a: {
+          word: 'coherent', pos: 'adj.', ipa: '/kəʊˈhɪə.rənt/', zhTW: '連貫的；條理清晰的',
+          def: 'Logical and consistent; clear and easy to follow.',
+          ex: 'Her presentation laid out a {{coherent}} roadmap for the next quarter.',
+          exZhTW: '她的簡報為下一季度提出了條理清晰的路線圖。',
+          contrastClue: 'Strong topic sentences keep an essay {{coherent}} rather than fragmented.'
+        },
+        b: {
+          word: 'incoherent', pos: 'adj.', ipa: '/ˌɪn.kəʊˈhɪə.rənt/', zhTW: '不連貫的；語無倫次的',
+          def: 'Expressed in an incomprehensible or confusing way; lacking logical connection.',
+          ex: 'Exhaustion left his late-night notes largely {{incoherent}}.',
+          exZhTW: '過度疲倦令他深夜寫下的筆記大部分雜亂無章。',
+          contrastClue: 'Without structure, the debate summary turned {{incoherent}} instead of unified.'
+        }
+      },
+      {
+        id: 'redundant|essential',
+        category: 'business',
+        contrast: '"Redundant" means unnecessary or repetitive; "essential" means absolutely necessary and indispensable.',
+        contrastZh: 'redundant 指「多餘的、重複的」；essential 指「不可或缺的、極為重要的」。',
+        a: {
+          word: 'redundant', pos: 'adj.', ipa: '/rɪˈdʌn.dənt/', zhTW: '多餘的；重複的',
+          def: 'No longer needed or useful; unnecessarily repetitive.',
+          ex: 'Editing trimmed three {{redundant}} paragraphs from the policy brief.',
+          exZhTW: '編輯刪減了政策簡報中三個重複冗餘的段落。',
+          contrastClue: 'That backup checkbox became {{redundant}} once auto-save shipped, unlike core features.'
+        },
+        b: {
+          word: 'essential', pos: 'adj.', ipa: '/ɪˈsen.ʃəl/', zhTW: '必要的；不可或缺的',
+          def: 'Absolutely necessary; extremely important.',
+          ex: 'Regular sleep is {{essential}} for long-term memory consolidation.',
+          exZhTW: '規律睡眠對鞏固長期記憶至關重要。',
+          contrastClue: 'Wearing goggles is {{essential}} in the chemistry lab, never optional.'
+        }
+      },
+      {
+        id: 'skeptical|credulous',
+        category: 'academic',
+        contrast: '"Skeptical" (UK: sceptical) doubts claims until proven; "credulous" believes things too easily without enough proof.',
+        contrastZh: 'skeptical（英式 sceptical）指「持懷疑態度的」；credulous 指「輕信的、容易受騙的」。',
+        a: {
+          word: 'skeptical', pos: 'adj.', ipa: '/ˈskep.tɪ.kəl/', zhTW: '懷疑的；不輕信的',
+          def: 'Not easily convinced; having doubts or reservations without solid evidence.',
+          ex: 'Journalists remained {{skeptical}} of the unverified press release.',
+          exZhTW: '記者對這份未經證實的新聞稿仍持懷疑態度。',
+          contrastClue: 'Peer reviewers stay {{skeptical}} of extraordinary claims instead of trusting them blindly.'
+        },
+        b: {
+          word: 'credulous', pos: 'adj.', ipa: '/ˈkred.jʊ.ləs/', zhTW: '輕信的；易受騙的',
+          def: 'Having or showing too great a readiness to believe things.',
+          ex: 'Phishing scams often target {{credulous}} readers with urgent headlines.',
+          exZhTW: '網絡釣魚騙局常以緊急標題針對輕信的讀者。',
+          contrastClue: 'Only a {{credulous}} buyer would accept a miraculous refund promise with no contract.'
+        }
+      },
+      {
+        id: 'resilient|fragile',
+        category: 'academic',
+        contrast: '"Resilient" recovers quickly from shocks or difficulties; "fragile" breaks or weakens easily under stress.',
+        contrastZh: 'resilient 指「有韌性的、能迅速復原的」；fragile 指「脆弱的、易碎的」。',
+        a: {
+          word: 'resilient', pos: 'adj.', ipa: '/rɪˈzɪl.jənt/', zhTW: '有韌性的；能迅速恢復的',
+          def: 'Able to withstand or recover quickly from difficult conditions.',
+          ex: 'Diverse supply chains proved far more {{resilient}} during the disruption.',
+          exZhTW: '多元化的供應鏈在干擾期間顯得更具韌性。',
+          contrastClue: 'The community stayed {{resilient}} after the typhoon rather than collapsing under stress.'
+        },
+        b: {
+          word: 'fragile', pos: 'adj.', ipa: '/ˈfrædʒ.aɪl/', zhTW: '脆弱的；易損壞的',
+          def: 'Easily broken, damaged, or disrupted.',
+          ex: 'Wrap the {{fragile}} ceramic bowls in thick paper before shipping.',
+          exZhTW: '運送前請用厚紙包裹易碎的陶瓷碗。',
+          contrastClue: 'The truce remains {{fragile}}, easily shattered by even a minor setback.'
+        }
+      },
+      {
+        id: 'lucid|obscure',
+        category: 'academic',
+        contrast: '"Lucid" means crystal clear and easy to understand; "obscure" means unclear, hidden, or hard to grasp.',
+        contrastZh: 'lucid 指「清晰易懂的」；obscure 指「晦澀難懂的、鮮為人知的」。',
+        a: {
+          word: 'lucid', pos: 'adj.', ipa: '/ˈluː.sɪd/', zhTW: '清晰的；明瞭的',
+          def: 'Expressed clearly; easy to understand.',
+          ex: 'The lecturer gave a {{lucid}} overview of quantum tunnelling.',
+          exZhTW: '講師對量子穿隧效應作了清晰易懂的概述。',
+          contrastClue: 'Readers praised the textbook’s {{lucid}} diagrams instead of confusing jargon.'
+        },
+        b: {
+          word: 'obscure', pos: 'adj.', ipa: '/əbˈskjʊər/', zhTW: '晦澀的；模糊的',
+          def: 'Not clearly expressed or easily understood; not well known.',
+          ex: 'He cited an {{obscure}} footnote that few scholars had noticed.',
+          exZhTW: '他引用了一個少有學者注意到的冷僻註腳。',
+          contrastClue: 'Dense phrasing made the main argument {{obscure}} rather than transparent.'
+        }
+      },
+      {
+        id: 'pragmatic|idealistic',
+        category: 'business',
+        contrast: '"Pragmatic" focuses on realistic, practical results; "idealistic" pursues noble perfection even if unrealistic.',
+        contrastZh: 'pragmatic 指「務實的、注重實效的」；idealistic 指「理想主義的、追求完美的」。',
+        a: {
+          word: 'pragmatic', pos: 'adj.', ipa: '/præɡˈmæt.ɪk/', zhTW: '務實的；實事求是的',
+          def: 'Dealing with things sensibly and realistically based on practical considerations.',
+          ex: 'The committee adopted a {{pragmatic}} budget that met immediate needs.',
+          exZhTW: '委員會採納了一份切合即時需要的務實預算。',
+          contrastClue: 'Take a {{pragmatic}} rollout schedule based on real staff capacity rather than wishful dreams.'
+        },
+        b: {
+          word: 'idealistic', pos: 'adj.', ipa: '/ˌaɪ.dɪəˈlɪs.tɪk/', zhTW: '理想主義的；空想的',
+          def: 'Characterised by aiming for perfection, often unrealistically.',
+          ex: 'Her {{idealistic}} vision overlooked the steep maintenance costs.',
+          exZhTW: '她理想化的願景忽略了高昂的維護成本。',
+          contrastClue: 'Young reformers can be deeply {{idealistic}}, overlooking practical constraints.'
+        }
+      },
+      {
+        id: 'mitigate|exacerbate',
+        category: 'academic',
+        contrast: '"Mitigate" reduces harm, risk, or severity; "exacerbate" makes a bad situation sharper and worse.',
+        contrastZh: 'mitigate 指「減輕、緩解（風險／損害）」；exacerbate 指「使加劇、使惡化」。',
+        a: {
+          word: 'mitigate', pos: 'v.', ipa: '/ˈmɪt.ɪ.ɡeɪt/', zhTW: '緩解；減低（風險）',
+          def: 'To make less severe, serious, or painful.',
+          ex: 'Flood barriers help {{mitigate}} storm damage along the waterfront.',
+          exZhTW: '防洪屏障有助減低海濱的風暴損害。',
+          contrastClue: 'Early diversification can {{mitigate}} financial shocks instead of amplifying them.'
+        },
+        b: {
+          word: 'exacerbate', pos: 'v.', ipa: '/ɪɡˈzæs.ə.beɪt/', zhTW: '加劇；惡化',
+          def: 'To make a problem, bad situation, or negative feeling worse.',
+          ex: 'Delayed communication will only {{exacerbate}} customer frustration.',
+          exZhTW: '延誤溝通只會加劇顧客的不滿。',
+          contrastClue: 'Raising fares during service outages would {{exacerbate}} public anger rather than calm it.'
+        }
+      },
+      {
+        id: 'frugal|extravagant',
+        category: 'descriptive',
+        contrast: '"Frugal" spends carefully and avoids waste; "extravagant" spends excessively without restraint.',
+        contrastZh: 'frugal 指「節儉的」；extravagant 指「奢侈的、揮霍無度的」。',
+        a: {
+          word: 'frugal', pos: 'adj.', ipa: '/ˈfruː.ɡəl/', zhTW: '節儉的；樸素的',
+          def: 'Sparing or economical with money, food, or resources.',
+          ex: 'His {{frugal}} habits helped him save a deposit in three years.',
+          exZhTW: '他節儉的習慣讓他在三年內存夠了首期。',
+          contrastClue: 'Cooking at home keeps the trip {{frugal}} instead of blowing the budget.'
+        },
+        b: {
+          word: 'extravagant', pos: 'adj.', ipa: '/ɪkˈstræv.ə.ɡənt/', zhTW: '奢侈的；揮霍的',
+          def: 'Lacking restraint in spending money or using resources.',
+          ex: 'They threw an {{extravagant}} gala with imported orchids and fireworks.',
+          exZhTW: '他們舉辦了一場配有進口蘭花和煙花的奢華晚宴。',
+          contrastClue: 'Chartering a private jet for a short flight seemed {{extravagant}} rather than thrifty.'
+        }
+      },
+      {
+        id: 'benign|malicious',
+        category: 'academic',
+        contrast: '"Benign" is gentle, kind, or harmless; "malicious" intends to cause harm or damage.',
+        contrastZh: 'benign 指「良性的、無害的、溫和的」；malicious 指「惡意的、蓄意傷害的」。',
+        a: {
+          word: 'benign', pos: 'adj.', ipa: '/bɪˈnaɪn/', zhTW: '良性的；無害的；溫和的',
+          def: 'Gentle and kindly; not harmful in effect.',
+          ex: 'Tests confirmed the small skin growth was completely {{benign}}.',
+          exZhTW: '檢查證實該細小皮膚增生完全屬於良性。',
+          contrastClue: 'The alert turned out to be a {{benign}} script update rather than a harmful attack.'
+        },
+        b: {
+          word: 'malicious', pos: 'adj.', ipa: '/məˈlɪʃ.əs/', zhTW: '惡意的；懷有敵意的',
+          def: 'Characterised by malice; intending or intended to do harm.',
+          ex: 'The firewall blocked a {{malicious}} file attached to the invoice.',
+          exZhTW: '防火牆攔截了發票附件中的惡意檔案。',
+          contrastClue: 'Spreaders of {{malicious}} rumours aim to hurt reputations rather than help.'
+        }
+      },
+      {
+        id: 'concise|verbose',
+        category: 'academic',
+        contrast: '"Concise" gives maximum information in few words; "verbose" uses far more words than necessary.',
+        contrastZh: 'concise 指「簡潔的、言簡意賅的」；verbose 指「冗長的、囉嗦的」。',
+        a: {
+          word: 'concise', pos: 'adj.', ipa: '/kənˈsaɪs/', zhTW: '簡潔的；精煉的',
+          def: 'Giving a lot of information clearly and in a few words.',
+          ex: 'Write a {{concise}} executive summary that fits on a single page.',
+          exZhTW: '請撰寫一份能放在單頁內的簡潔執行摘要。',
+          contrastClue: 'Keep bullet points {{concise}} so busy readers do not wade through wordy prose.'
+        },
+        b: {
+          word: 'verbose', pos: 'adj.', ipa: '/vɜːˈbəʊs/', zhTW: '冗長的；囉嗦的',
+          def: 'Using or expressed in more words than are needed.',
+          ex: 'The draft was too {{verbose}} and lost the reader’s attention.',
+          exZhTW: '草稿過於冗長，令讀者失去耐性。',
+          contrastClue: 'Replace {{verbose}} legal clauses with crisp, direct sentences.'
+        }
+      },
+      {
+        id: 'meticulous|careless',
+        category: 'business',
+        contrast: '"Meticulous" pays extreme attention to tiny details; "careless" acts without sufficient care or precision.',
+        contrastZh: 'meticulous 指「一絲不苟的、細緻入微的」；careless 指「粗心的、草率的」。',
+        a: {
+          word: 'meticulous', pos: 'adj.', ipa: '/məˈtɪk.jʊ.ləs/', zhTW: '一絲不苟的；細緻的',
+          def: 'Showing great attention to detail; very careful and precise.',
+          ex: 'Watchmakers rely on {{meticulous}} calibration to ensure accuracy.',
+          exZhTW: '鐘錶師依靠一絲不苟的校準以確保精準度。',
+          contrastClue: 'Her {{meticulous}} lab records caught every tiny anomaly that sloppy work would miss.'
+        },
+        b: {
+          word: 'careless', pos: 'adj.', ipa: '/ˈkeə.ləs/', zhTW: '粗心的；疏忽的',
+          def: 'Not giving sufficient attention or thought to avoiding harm or errors.',
+          ex: 'A {{careless}} typo altered the dosage unit on the chart.',
+          exZhTW: '一個粗心的打字錯誤更改了圖表上的劑量單位。',
+          contrastClue: '{{careless}} proofreading left broken links throughout the report.'
+        }
+      },
+      {
+        id: 'profound|superficial',
+        category: 'academic',
+        contrast: '"Profound" is deep, insightful, or far-reaching; "superficial" stays only on the surface with little depth.',
+        contrastZh: 'profound 指「深刻的、深遠的」；superficial 指「表面的、膚淺的」。',
+        a: {
+          word: 'profound', pos: 'adj.', ipa: '/prəˈfaʊnd/', zhTW: '深刻的；深遠的',
+          def: 'Very great or intense; having or showing deep knowledge or insight.',
+          ex: 'Clean water access has a {{profound}} effect on public health.',
+          exZhTW: '潔淨食水對公共衛生具有深遠影響。',
+          contrastClue: 'Her essay offered a {{profound}} critique rather than a shallow summary.'
+        },
+        b: {
+          word: 'superficial', pos: 'adj.', ipa: '/ˌsuː.pəˈfɪʃ.əl/', zhTW: '表面的；膚淺的',
+          def: 'Existing or occurring at or on the surface; lacking depth of understanding.',
+          ex: 'The article gave only a {{superficial}} look at the economic causes.',
+          exZhTW: '該文章僅對經濟成因作了表面探討。',
+          contrastClue: 'Memorising headlines produces only {{superficial}} knowledge, not deep mastery.'
+        }
+      },
+      {
+        id: 'volatile|stable',
+        category: 'business',
+        contrast: '"Volatile" shifts rapidly and unpredictably; "stable" remains steady and unlikely to swing wildly.',
+        contrastZh: 'volatile 指「波動劇烈的、不穩定的」；stable 指「穩定的、平穩的」。',
+        a: {
+          word: 'volatile', pos: 'adj.', ipa: '/ˈvɒl.ə.taɪl/', zhTW: '波動劇烈的；易變的',
+          def: 'Liable to change rapidly and unpredictably, especially for the worse.',
+          ex: 'Commodity prices remained {{volatile}} ahead of the policy meeting.',
+          exZhTW: '在政策會議前，大宗商品價格持續大幅波動。',
+          contrastClue: 'Currency markets turned {{volatile}} overnight instead of holding steady.'
+        },
+        b: {
+          word: 'stable', pos: 'adj.', ipa: '/ˈsteɪ.bəl/', zhTW: '穩定的；穩固的',
+          def: 'Not likely to give way, change wildly, or overturn; firmly fixed.',
+          ex: 'The patient’s vitals stayed {{stable}} throughout the night.',
+          exZhTW: '病人的生命體徵在整晚保持穩定。',
+          contrastClue: 'Long-term bonds appeal to investors seeking {{stable}} returns over risky swings.'
+        }
+      },
+      {
+        id: 'affluent|impoverished',
+        category: 'academic',
+        contrast: '"Affluent" describes having abundant wealth; "impoverished" describes being extremely poor or depleted.',
+        contrastZh: 'affluent 指「富裕的」；impoverished 指「貧困的、匱乏的」。',
+        a: {
+          word: 'affluent', pos: 'adj.', ipa: '/ˈæf.lu.ənt/', zhTW: '富裕的；富足的',
+          def: 'Having a great deal of money; wealthy.',
+          ex: 'The museum expanded with donations from {{affluent}} patrons.',
+          exZhTW: '博物館在富裕贊助人的捐助下進行了擴建。',
+          contrastClue: 'The survey compared transit access across {{affluent}} districts and low-income towns.'
+        },
+        b: {
+          word: 'impoverished', pos: 'adj.', ipa: '/ɪmˈpɒv.ər.ɪʃt/', zhTW: '貧困的；枯竭的',
+          def: 'Made poor; deprived of strength, resources, or richness.',
+          ex: 'Community clinics bring essential care to {{impoverished}} regions.',
+          exZhTW: '社區診所為貧困地區提供基本醫療服務。',
+          contrastClue: 'Decades of drought left the soil {{impoverished}} rather than rich.'
+        }
+      },
+      {
+        id: 'complacent|vigilant',
+        category: 'business',
+        contrast: '"Complacent" is overly satisfied and unconcerned about risks; "vigilant" stays alert for possible danger.',
+        contrastZh: 'complacent 指「自滿的、鬆懈的」；vigilant 指「警惕的、密切留意的」。',
+        a: {
+          word: 'complacent', pos: 'adj.', ipa: '/kəmˈpleɪ.sənt/', zhTW: '自滿的；安於現狀的',
+          def: 'Showing smug or uncritical satisfaction with oneself or one’s achievements.',
+          ex: 'Teams that grow {{complacent}} after one win often miss new rivals.',
+          exZhTW: '在一次勝利後變得自滿的團隊往往會忽視新對手。',
+          contrastClue: 'Do not become {{complacent}} about cybersecurity when threats keep evolving.'
+        },
+        b: {
+          word: 'vigilant', pos: 'adj.', ipa: '/ˈvɪdʒ.ɪ.lənt/', zhTW: '警惕的；戒備的',
+          def: 'Keeping careful watch for possible danger or difficulties.',
+          ex: 'Lifeguards stay {{vigilant}} even when the surf looks calm.',
+          exZhTW: '即使海面看似平靜，救生員仍保持高度警惕。',
+          contrastClue: 'Stay {{vigilant}} for unusual account logins instead of ignoring alerts.'
+        }
+      },
+      {
+        id: 'autonomous|dependent',
+        category: 'business',
+        contrast: '"Autonomous" acts independently with self-governance; "dependent" relies on another person or system.',
+        contrastZh: 'autonomous 指「自主的、獨立的」；dependent 指「依賴的、依靠他人的」。',
+        a: {
+          word: 'autonomous', pos: 'adj.', ipa: '/ɔːˈtɒn.ə.məs/', zhTW: '自主的；獨立運作的',
+          def: 'Having the freedom to govern itself or control its own affairs.',
+          ex: 'Each regional branch operates as an {{autonomous}} unit.',
+          exZhTW: '每個地區分部都作為一個自主單位運作。',
+          contrastClue: 'Graduates aim to become {{autonomous}} thinkers rather than relying on constant cues.'
+        },
+        b: {
+          word: 'dependent', pos: 'adj.', ipa: '/dɪˈpen.dənt/', zhTW: '依賴的；取決於…的',
+          def: 'Requiring someone or something else for support, survival, or functioning.',
+          ex: 'Remote islands remain heavily {{dependent}} on ferry deliveries.',
+          exZhTW: '偏遠島嶼仍高度依賴渡輪運送物資。',
+          contrastClue: 'The town stayed {{dependent}} on a single factory instead of building self-reliance.'
+        }
+      },
+      {
+        id: 'cordial|hostile',
+        category: 'descriptive',
+        contrast: '"Cordial" means warm, polite, and friendly; "hostile" means unfriendly, antagonistic, or opposed.',
+        contrastZh: 'cordial 指「親切友好的、熱誠的」；hostile 指「敵對的、不友善的」。',
+        a: {
+          word: 'cordial', pos: 'adj.', ipa: '/ˈkɔː.di.əl/', zhTW: '熱誠友好的；親切的',
+          def: 'Warm and friendly, yet often politely composed.',
+          ex: 'Both delegations maintained a {{cordial}} tone during the dinner.',
+          exZhTW: '雙方代表團在晚宴期間都保持友好親切的語氣。',
+          contrastClue: 'Despite differing views, their emails stayed {{cordial}} instead of antagonistic.'
+        },
+        b: {
+          word: 'hostile', pos: 'adj.', ipa: '/ˈhɒs.taɪl/', zhTW: '敵對的；不友好的',
+          def: 'Showing or feeling opposition or dislike; unfriendly.',
+          ex: 'The speaker fielded several {{hostile}} questions calmly.',
+          exZhTW: '講者冷靜地回應了幾個充滿敵意的提問。',
+          contrastClue: 'A {{hostile}} crowd booed the decision rather than welcoming it.'
+        }
+      },
+      {
+        id: 'expand|contract',
+        category: 'business',
+        contrast: '"Expand" increases in size, scope, or volume; "contract" shrinks, narrows, or decreases.',
+        contrastZh: 'expand 指「擴張、擴大」；contract 指「收縮、縮小」。',
+        a: {
+          word: 'expand', pos: 'v.', ipa: '/ɪkˈspænd/', zhTW: '擴展；膨脹',
+          def: 'To become or make larger or more extensive.',
+          ex: 'Metals {{expand}} slightly when exposed to intense heat.',
+          exZhTW: '金屬受高熱時會輕微膨脹。',
+          contrastClue: 'The firm plans to {{expand}} overseas rather than shrink its footprint.'
+        },
+        b: {
+          word: 'contract', pos: 'v.', ipa: '/kənˈtrækt/', zhTW: '收縮；縮減',
+          def: 'To decrease in size, number, or range.',
+          ex: 'Spending may {{contract}} sharply during a credit crunch.',
+          exZhTW: '在信貸緊縮期間，開支可能會大幅收縮。',
+          contrastClue: 'Cold air causes rubber seals to {{contract}} instead of stretching outward.'
+        }
+      }
+    ];
+
+    const CURATED_ANTONYM_LEXICON = [
+      ['deteriorate', 'improve'], ['worsen', 'ameliorate'], ['worsen', 'improve'], ['deteriorate', 'ameliorate'],
+      ['alleviate', 'aggravate'], ['alleviate', 'exacerbate'], ['mitigate', 'aggravate'], ['mitigate', 'exacerbate'],
+      ['increase', 'decrease'], ['accept', 'reject'], ['ancient', 'modern'], ['artificial', 'natural'],
+      ['ascend', 'descend'], ['benefit', 'harm'], ['broad', 'narrow'], ['complex', 'simple'],
+      ['confirm', 'deny'], ['create', 'destroy'], ['crucial', 'trivial'], ['defend', 'attack'],
+      ['dense', 'sparse'], ['domestic', 'foreign'], ['durable', 'fragile'], ['encourage', 'discourage'],
+      ['enhance', 'diminish'], ['flexible', 'rigid'], ['generous', 'stingy'], ['genuine', 'fake'],
+      ['harmony', 'conflict'], ['humble', 'arrogant'], ['include', 'exclude'], ['innocent', 'guilty'],
+      ['internal', 'external'], ['lenient', 'strict'], ['mandatory', 'optional'], ['maximum', 'minimum'],
+      ['minor', 'major'], ['novice', 'expert'], ['objective', 'subjective'], ['obvious', 'subtle'],
+      ['passive', 'active'], ['temporary', 'permanent'], ['positive', 'negative'], ['precise', 'vague'],
+      ['private', 'public'], ['profit', 'loss'], ['prosperity', 'poverty'], ['rational', 'irrational'],
+      ['reveal', 'conceal'], ['rural', 'urban'], ['safe', 'hazardous'], ['shallow', 'deep'],
+      ['shrink', 'expand'], ['smooth', 'rough'], ['spontaneous', 'planned'], ['static', 'dynamic'],
+      ['strength', 'weakness'], ['succeed', 'fail'], ['sufficient', 'insufficient'], ['superior', 'inferior'],
+      ['support', 'oppose'], ['surplus', 'deficit'], ['swift', 'sluggish'], ['tangible', 'intangible'],
+      ['tense', 'relaxed'], ['timid', 'bold'], ['tolerant', 'intolerant'], ['unite', 'divide'],
+      ['vacant', 'occupied'], ['valid', 'invalid'], ['vast', 'tiny'], ['victory', 'defeat'],
+      ['visible', 'invisible'], ['voluntary', 'compulsory'], ['wealth', 'poverty'], ['ample', 'scarce'],
+      ['abundant', 'scarce'], ['optimistic', 'pessimistic'], ['ambiguous', 'explicit'], ['ambiguous', 'clear'],
+      ['transparent', 'opaque'], ['ephemeral', 'permanent'], ['reluctant', 'eager'], ['coherent', 'incoherent'],
+      ['redundant', 'essential'], ['skeptical', 'credulous'], ['skeptical', 'trusting'], ['resilient', 'fragile'],
+      ['lucid', 'obscure'], ['pragmatic', 'idealistic'], ['frugal', 'extravagant'], ['benign', 'malicious'],
+      ['concise', 'verbose'], ['meticulous', 'careless'], ['profound', 'superficial'], ['volatile', 'stable'],
+      ['affluent', 'impoverished'], ['complacent', 'vigilant'], ['autonomous', 'dependent'], ['cordial', 'hostile'],
+      ['expand', 'contract'], ['accelerate', 'decelerate'], ['advance', 'retreat'], ['calm', 'anxious'],
+      ['cautious', 'reckless'], ['certain', 'uncertain'], ['cheerful', 'gloomy'], ['clever', 'foolish'],
+      ['common', 'rare'], ['comply', 'resist'], ['conceal', 'disclose'], ['confident', 'hesitant'],
+      ['construct', 'demolish'], ['continuous', 'intermittent'], ['conventional', 'unconventional'], ['definite', 'indefinite'],
+      ['deny', 'admit'], ['diligent', 'lazy'], ['dim', 'bright'], ['doubt', 'trust'],
+      ['efficient', 'inefficient'], ['elevate', 'lower'], ['eloquent', 'inarticulate'], ['emerge', 'vanish'],
+      ['exclude', 'admit'], ['feasible', 'impossible'], ['flourish', 'decline'], ['forbid', 'permit'],
+      ['frequent', 'infrequent'], ['harsh', 'gentle'], ['hesitate', 'proceed'], ['ignite', 'extinguish'],
+      ['ignore', 'acknowledge'], ['impartial', 'biased'], ['legal', 'illegal'], ['liberty', 'captivity'],
+      ['logical', 'illogical'], ['loyal', 'disloyal'], ['mature', 'immature'], ['moderate', 'extreme'],
+      ['modest', 'boastful'], ['monotonous', 'varied'], ['negligent', 'attentive'], ['optimism', 'pessimism'],
+      ['ordinary', 'extraordinary'], ['patient', 'impatient'], ['peak', 'trough'], ['plausible', 'implausible'],
+      ['polite', 'rude'], ['praise', 'criticize'], ['prevent', 'allow'], ['probable', 'unlikely'],
+      ['promote', 'hinder'], ['punctual', 'tardy'], ['rapid', 'gradual'], ['refine', 'corrupt'],
+      ['relieve', 'worsen'], ['retain', 'discard'], ['reward', 'punish'], ['scarce', 'plentiful'],
+      ['severe', 'mild'], ['significant', 'insignificant'], ['sincere', 'insincere'], ['solitary', 'sociable'],
+      ['spare', 'lavish'], ['stable', 'unstable'], ['subtle', 'blatant'], ['suppress', 'express'],
+      ['temporary', 'lasting'], ['thrive', 'wither'], ['trivial', 'vital'], ['urban', 'suburban'],
+      ['vivid', 'dull'], ['vulnerable', 'invulnerable'], ['weaken', 'strengthen'], ['worthwhile', 'futile']
+    ];
+
     /* ================================================================
        SCHEDULE ENGINE (7 steps: 1m, 10m, 20m, 1h, 4h, Good, Easy)
     ================================================================ */
@@ -2490,6 +3123,7 @@
       recallStyle: 'type',
       recallRandomize: false,
       customWords: [],
+      customAntonymPairs: [],
       srs: {},
       folders: [
         { id: 'incorrect', name: 'Incorrect Words', createdAt: 0, updatedAt: 0, wordIds: [] },
@@ -2634,6 +3268,9 @@
         })(),
         srs: (p.srs && typeof p.srs === 'object') ? p.srs : {},
         customWords: Array.isArray(p.customWords) ? p.customWords : [],
+        customAntonymPairs: Array.isArray(p.customAntonymPairs)
+          ? p.customAntonymPairs.filter(x => x && typeof x.a === 'string' && typeof x.b === 'string' && x.a.trim() && x.b.trim()).slice(0, 500)
+          : [],
         wordMeta: (p.wordMeta && typeof p.wordMeta === 'object') ? p.wordMeta : {},
         notes: Array.isArray(p.notes) ? p.notes.filter(n => n && n.id) : [],
         studyDays: Array.isArray(p.studyDays) ? p.studyDays : [],
@@ -2706,7 +3343,7 @@
 
     function hasMeaningfulProgress(st) {
       const s = summarizeProgress(st);
-      return s.answered > 0 || s.totalCorrect > 0 || s.totalWrong > 0 || s.customWords > 0 || s.savedWords > 0 || s.customFolders > 0 || s.srsCount > 0 || s.studyDays > 0 || s.metaCount > 0 || s.notesCount > 0;
+      return s.answered > 0 || s.totalCorrect > 0 || s.totalWrong > 0 || s.customWords > 0 || s.savedWords > 0 || s.customFolders > 0 || s.srsCount > 0 || s.studyDays > 0 || s.metaCount > 0 || s.notesCount > 0 || (Array.isArray(st.customAntonymPairs) && st.customAntonymPairs.length > 0);
     }
 
     const SYNC_META_KEY = 'wordwise_sync_meta_v5';
@@ -3248,7 +3885,18 @@
         return !isDeleted;
       }).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 
-      // 7. Study days, account age, streakRestore & stats
+      // 7. Study days, custom antonym pairs, account age, streakRestore & stats
+      const apMap = new Map();
+      [...(Array.isArray(local.customAntonymPairs) ? local.customAntonymPairs : []), ...(Array.isArray(incRaw.customAntonymPairs) ? incRaw.customAntonymPairs : [])].forEach(p => {
+        if (!p || typeof p.a !== 'string' || typeof p.b !== 'string' || !p.a.trim() || !p.b.trim()) return;
+        const k = canonicalAntonymPairKey(p.a, p.b);
+        if (!k) return;
+        const prev = apMap.get(k);
+        if (!prev || (Number(p.createdAt) || 0) < (Number(prev.createdAt) || Infinity)) {
+          apMap.set(k, { a: p.a.trim(), b: p.b.trim(), createdAt: Number(p.createdAt) || Date.now() });
+        }
+      });
+      out.customAntonymPairs = [...apMap.values()].slice(0, 500);
       out.studyDays = [...new Set([...(incRaw.studyDays || []), ...(local.studyDays || [])])].sort();
       out.accountCreatedAt = Math.min(local.accountCreatedAt || Date.now(), incRaw.accountCreatedAt || Date.now());
       out.stateUpdatedAt = Math.max(Number(local.stateUpdatedAt) || 0, Number(incRaw.stateUpdatedAt) || 0, Date.now());
@@ -3885,6 +4533,7 @@
     };
 
     let distinguish = {
+      studyMode: 'practice',
       pair: null,
       question: null,
       order: ['a', 'b'],
@@ -3893,11 +4542,41 @@
       showComparison: true,
       deckFilter: 'all',
       modeFilter: 'mixed',
+      recallRevealed: false,
+      recallTyped: '',
+      recallCheckResult: null,
+      recallHintLevel: 0,
+      recallAltSpelling: false,
+      recallRatedStepId: null,
       sessionCorrect: 0,
       sessionTotal: 0,
       sessionStreak: 0,
       recentPairIds: [],
       recentQKeys: []
+    };
+
+    let antonyms = {
+      studyMode: 'practice',
+      questionType: 'mixed',
+      deckFilter: 'all',
+      question: null,
+      selectedIdx: null,
+      solved: false,
+      isCorrect: null,
+      showHint: false,
+      recallRevealed: false,
+      recallTyped: '',
+      recallCheckResult: null,
+      recallHintLevel: 0,
+      recallAltSpelling: false,
+      recallRatedStepId: null,
+      pairing: null,
+      pairCheck: { wordA: '', wordB: '', loading: false, result: null, remember: true, history: [] },
+      sessionCorrect: 0,
+      sessionTotal: 0,
+      sessionStreak: 0,
+      recentIds: [],
+      lastMixedType: ''
     };
 
     let recall = {
@@ -5873,7 +6552,7 @@
       if (nBadge) { nBadge.textContent = notesCount; nBadge.classList.toggle('hidden', notesCount === 0); }
       const nMob = document.getElementById('notesBadgeMob');
       if (nMob) { nMob.textContent = notesCount; nMob.classList.toggle('hidden', notesCount === 0); }
-      const tabNames = { quiz: 'Quiz', practice: 'Practice', distinguish: 'Synonyms Distinguish', recall: 'Active Recall', pronunciation: 'Pronunciation', dict: 'Dictionary', saved: 'Saved Words', bank: 'Word Bank', notes: 'Notes' };
+      const tabNames = { quiz: 'Quiz', practice: 'Practice', distinguish: 'Synonyms Distinguish', antonyms: 'Antonyms Testing', recall: 'Active Recall', pronunciation: 'Pronunciation', dict: 'Dictionary', saved: 'Saved Words', bank: 'Word Bank', notes: 'Notes' };
       const mobLbl = document.getElementById('mobileNavCurrentLabel');
       if (mobLbl) mobLbl.textContent = tabNames[activeTab] || 'Quiz';
       const mobToggle = document.getElementById('mobileNavToggle');
@@ -5895,8 +6574,15 @@
 
       const bar = document.getElementById('shortcutBar');
       if (activeTab === 'quiz' || activeTab === 'practice') bar.innerHTML = '<span><kbd class="kbd">1</kbd>–<kbd class="kbd">4</kbd> choose</span><span><kbd class="kbd">Space</kbd> reveal</span><span><kbd class="kbd">E</kbd> expand wrong options</span><span><kbd class="kbd">Enter</kbd> next</span>';
-      else if (activeTab === 'distinguish') bar.innerHTML = '<span><kbd class="kbd">1</kbd> / <kbd class="kbd">2</kbd> choose</span><span><kbd class="kbd">C</kbd> toggle comparison</span><span><kbd class="kbd">Enter</kbd> next pair</span>';
-      else if (activeTab === 'recall') bar.innerHTML = '<span><kbd class="kbd">Space</kbd> reveal</span><span><kbd class="kbd">1</kbd>–<kbd class="kbd">7</kbd> schedule (1m · 10m · 20m · 1h · 4h · Good · Easy)</span>';
+      else if (activeTab === 'distinguish') {
+        bar.innerHTML = distinguish.studyMode === 'recall'
+          ? '<span><kbd class="kbd">Space</kbd> reveal</span><span><kbd class="kbd">1</kbd>–<kbd class="kbd">7</kbd> schedule</span><span><kbd class="kbd">C</kbd> toggle comparison</span><span><kbd class="kbd">Enter</kbd> next pair</span>'
+          : '<span><kbd class="kbd">1</kbd> / <kbd class="kbd">2</kbd> choose</span><span><kbd class="kbd">C</kbd> toggle comparison</span><span><kbd class="kbd">Enter</kbd> next pair</span>';
+      } else if (activeTab === 'antonyms') {
+        bar.innerHTML = antonyms.studyMode === 'recall'
+          ? '<span><kbd class="kbd">Space</kbd> reveal</span><span><kbd class="kbd">1</kbd>–<kbd class="kbd">7</kbd> schedule</span><span><kbd class="kbd">Enter</kbd> next question</span>'
+          : '<span><kbd class="kbd">1</kbd>–<kbd class="kbd">4</kbd> choose</span><span><kbd class="kbd">Enter</kbd> next question · Check your own antonym pairs anytime</span>';
+      } else if (activeTab === 'recall') bar.innerHTML = '<span><kbd class="kbd">Space</kbd> reveal</span><span><kbd class="kbd">1</kbd>–<kbd class="kbd">7</kbd> schedule (1m · 10m · 20m · 1h · 4h · Good · Easy)</span>';
       else if (activeTab === 'pronunciation') bar.innerHTML = '<span>Type any word or pick from the list · Speed, US/UK, Record &amp; Speak Test.</span>';
       else if (activeTab === 'saved') bar.innerHTML = '<span>Folders auto-sync into All Saved Words · Full per-attempt recall logs.</span>';
       else if (activeTab === 'dict') bar.innerHTML = '<span>Look up any word (saved or not) with audio, IPA &amp; full grammar guides.</span>';
@@ -6459,6 +7145,198 @@
     }
 
     /* ================================================================
+       SHARED STUDY MODE ENGINE (Quiz / Recall / Practice)
+    ================================================================ */
+    const STUDY_MODE_META = {
+      quiz:     { label: 'Quiz',     badge: 'Quiz · Stats On',         cls: 'study-mode-quiz',     colorVar: '--tone-teal' },
+      recall:   { label: 'Recall',   badge: 'Recall · Type/Reveal + SRS', cls: 'study-mode-recall', colorVar: '--tone-amber' },
+      practice: { label: 'Practice', badge: 'Practice · Stats Off',    cls: 'study-mode-practice', colorVar: '--tone-olive' }
+    };
+
+    function canonicalAntonymPairKey(a, b) {
+      const na = typeof normalizeUsUkSpelling === 'function' ? normalizeUsUkSpelling(a) : String(a || '').toLowerCase().trim();
+      const nb = typeof normalizeUsUkSpelling === 'function' ? normalizeUsUkSpelling(b) : String(b || '').toLowerCase().trim();
+      if (!na || !nb) return '';
+      return [na, nb].sort().join('|');
+    }
+
+    function renderStudyModeSwitcher(prefix, currentMode) {
+      const mode = STUDY_MODE_META[currentMode] ? currentMode : 'practice';
+      const buttons = ['quiz', 'recall', 'practice'].map(id => {
+        const m = STUDY_MODE_META[id];
+        const active = id === mode;
+        return `<button type="button" data-${prefix}-study-mode="${id}" aria-pressed="${active ? 'true' : 'false'}" class="study-mode-btn ${m.cls} ${active ? 'is-active' : ''}">${esc(m.label)}</button>`;
+      }).join('');
+      return `<div class="study-mode-bar" role="group" aria-label="Study mode">${buttons}</div>`;
+    }
+
+    function renderStudyModeBadge(currentMode) {
+      const m = STUDY_MODE_META[currentMode] || STUDY_MODE_META.practice;
+      return `<span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold" style="color: var(${m.colorVar}); border-color: color-mix(in srgb, var(${m.colorVar}) 42%, var(--border)); background: color-mix(in srgb, var(${m.colorVar}) 10%, var(--card));">${esc(m.badge)}</span>`;
+    }
+
+    function renderAcceptBtnHtml(btnId, label = 'Accept') {
+      return `<button id="${esc(btnId)}" type="button" title="Count as correct" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 hover:opacity-90" style="background: var(--success); color: #ffffff;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg><span>${esc(label)}</span></button>`;
+    }
+
+    function renderInlineRestoreBanner(btnId) {
+      if (!canRestoreAnswerStreak()) return '';
+      const broken = Math.floor(Number(state.streakRestore.lastBrokenAnswerStreak) || 0);
+      const tokens = getStreakRestorerCount();
+      return `<div class="mt-3 rounded-xl border tone-warning px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs anim-pop">
+        <span>Answer Streak (Quiz) of <strong>${broken}</strong> broke — you have <strong>${tokens}</strong> restorer${tokens === 1 ? '' : 's'}.</span>
+        <button id="${esc(btnId)}" type="button" class="px-3 py-1.5 rounded-lg font-semibold hover:opacity-90" style="background: var(--warning); color: #ffffff;">Restore Streak (${broken})</button>
+      </div>`;
+    }
+
+    function renderModeScheduleGrid(dataAttr, targetWordEn) {
+      const local = targetWordEn ? findWordByEnVariant(targetWordEn) : null;
+      const buttons = SCHEDULE_STEPS.map(step => {
+        const disp = local ? getStepLabel(local.id, step) : (step.sm2 === 'good' ? '1d' : (step.sm2 === 'easy' ? '4d' : step.sub));
+        let cls = 'tone-neutral-btn', txt = '', styleTxt = '';
+        if (step.tone === 'error') { cls = 'tone-error'; txt = 'tone-error-text'; }
+        else if (step.tone === 'warning') { cls = 'tone-warning'; txt = 'tone-warning-text'; }
+        else if (step.tone === 'primary') { cls = 'tone-primary-soft'; styleTxt = 'style="color: var(--primary);"'; }
+        else if (step.tone === 'success') { cls = 'tone-success'; txt = 'tone-success-text'; }
+        return `<button type="button" data-${dataAttr}="${step.id}" class="px-2 py-2 rounded-xl border ${cls} text-center hover:opacity-90">
+          <div class="text-xs sm:text-sm font-semibold ${txt}" ${styleTxt}>${esc(step.label)}</div>
+          <div class="text-[11px] text-[var(--muted-foreground)] tabular-nums mt-0.5">${esc(disp)} · ${step.key}</div>
+        </button>`;
+      }).join('');
+      return `<div class="pt-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[var(--muted-foreground)] mb-2">
+          <span>${local ? `Schedule next review for “${esc(local.en)}”` : 'Rate your recall & record progress'}</span>
+          <span class="tabular-nums">Keys 1–7</span>
+        </div>
+        <div class="rate-grid">${buttons}</div>
+      </div>`;
+    }
+
+    function applyModeQuizStats({ isCorrect, targetWordEn } = {}) {
+      recordStudyActivityToday();
+      const local = targetWordEn ? findWordByEnVariant(targetWordEn) : null;
+      const meta = local ? ensureMeta(local.id) : null;
+      const prevStreak = state.stats.streak || 0;
+      const prevBrokenAnswerStreak = state.streakRestore.lastBrokenAnswerStreak || 0;
+      const prevBrokenAnswerAt = state.streakRestore.lastBrokenAnswerAt || null;
+      const prevMissedHad = local ? state.stats.missedIds.includes(local.id) : true;
+      const incFolder = local ? ensureIncorrectFolder() : null;
+      const prevIncHad = (local && incFolder) ? incFolder.wordIds.includes(local.id) : true;
+      const now = Date.now();
+
+      state.stats.answered = (state.stats.answered || 0) + 1;
+      recordQuestionResult(isCorrect);
+      if (isCorrect) {
+        state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
+        state.stats.correctFirstTry = (state.stats.correctFirstTry || 0) + 1;
+        state.stats.streak = prevStreak + 1;
+        state.stats.bestStreak = Math.max(state.stats.bestStreak || 0, state.stats.streak);
+        if (state.stats.streak >= (state.streakRestore.lastBrokenAnswerStreak || 0)) {
+          state.streakRestore.lastBrokenAnswerStreak = 0;
+          state.streakRestore.lastBrokenAnswerAt = null;
+        }
+        if (state.stats.streak > 0 && state.stats.streak % STREAK_RESTORER_MILESTONE === 0) {
+          grantStreakRestorer(1, `${state.stats.streak} Quiz Answer Streak`);
+        }
+        if (meta) {
+          meta.quizAttempts = (meta.quizAttempts || 0) + 1;
+          meta.quizCorrectCount = (meta.quizCorrectCount || 0) + 1;
+          if (meta.firstAttemptCorrect === null) meta.firstAttemptCorrect = true;
+          meta.u = now;
+        }
+      } else {
+        state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
+        if (prevStreak > 0) {
+          state.streakRestore.lastBrokenAnswerStreak = prevStreak;
+          state.streakRestore.lastBrokenAnswerAt = now;
+        }
+        state.stats.streak = 0;
+        if (meta) {
+          meta.quizAttempts = (meta.quizAttempts || 0) + 1;
+          meta.quizWrongCount = (meta.quizWrongCount || 0) + 1;
+          if (meta.firstAttemptCorrect === null) meta.firstAttemptCorrect = false;
+          meta.lastWrongAt = now;
+          meta.u = now;
+        }
+        if (local) {
+          if (!state.stats.missedIds.includes(local.id)) state.stats.missedIds.push(local.id);
+          if (incFolder && !incFolder.wordIds.includes(local.id)) incFolder.wordIds.push(local.id);
+          enqueueForRecall(local.id, false);
+        }
+      }
+      saveState();
+      return { prevStreak, prevBrokenAnswerStreak, prevBrokenAnswerAt, wordId: local ? local.id : null, prevMissedHad, prevIncHad };
+    }
+
+    function reverseModeQuizMiss(snap) {
+      if (!snap) return;
+      state.stats.totalWrong = Math.max(0, (state.stats.totalWrong || 0) - 1);
+      state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
+      state.stats.correctFirstTry = (state.stats.correctFirstTry || 0) + 1;
+      if (Array.isArray(state.stats.recentResults) && state.stats.recentResults.length) {
+        for (let i = state.stats.recentResults.length - 1; i >= 0; i--) {
+          if (state.stats.recentResults[i] && !state.stats.recentResults[i].ok) {
+            state.stats.recentResults[i] = { ...state.stats.recentResults[i], ok: 1 };
+            break;
+          }
+        }
+      }
+      state.stats.streak = Math.max(0, snap.prevStreak || 0) + 1;
+      state.stats.bestStreak = Math.max(state.stats.bestStreak || 0, state.stats.streak);
+      state.streakRestore.lastBrokenAnswerStreak = snap.prevBrokenAnswerStreak || 0;
+      state.streakRestore.lastBrokenAnswerAt = snap.prevBrokenAnswerAt || null;
+      if (state.stats.streak >= (state.streakRestore.lastBrokenAnswerStreak || 0)) {
+        state.streakRestore.lastBrokenAnswerStreak = 0;
+        state.streakRestore.lastBrokenAnswerAt = null;
+      }
+      if (state.stats.streak > 0 && state.stats.streak % STREAK_RESTORER_MILESTONE === 0) {
+        grantStreakRestorer(1, `${state.stats.streak} Quiz Answer Streak`);
+      }
+      if (snap.wordId) {
+        const meta = state.wordMeta[snap.wordId];
+        if (meta) {
+          meta.quizWrongCount = Math.max(0, (meta.quizWrongCount || 0) - 1);
+          meta.quizCorrectCount = (meta.quizCorrectCount || 0) + 1;
+          meta.u = Date.now();
+        }
+        if (!snap.prevMissedHad) {
+          state.stats.missedIds = (state.stats.missedIds || []).filter(id => id !== snap.wordId);
+        }
+        if (!snap.prevIncHad) {
+          const inc = state.folders.find(f => f.id === 'incorrect');
+          if (inc) inc.wordIds = inc.wordIds.filter(id => id !== snap.wordId);
+        }
+      }
+      saveState();
+    }
+
+    function applyModeRecallRating({ stepId, checkResult, targetWordEn, typed = '', modeTag = 'type' }) {
+      const step = SCHEDULE_STEPS.find(s => s.id === stepId) || SCHEDULE_STEPS[0];
+      recordStudyActivityToday();
+      const recallOk = !(checkResult === 'miss' || step.id === 'again');
+      recordQuestionResult(recallOk);
+      if (recallOk) state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
+      else state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
+      const local = targetWordEn ? findWordByEnVariant(targetWordEn) : null;
+      let stepLabel = step.sm2 === 'good' ? '1d' : (step.sm2 === 'easy' ? '4d' : step.sub);
+      if (local) {
+        applyScheduleStep(local.id, step.id);
+        stepLabel = getStepLabel(local.id, step);
+        const meta = ensureMeta(local.id);
+        meta.u = Date.now();
+        const attemptResult = checkResult === 'accepted' ? 'accepted' : (checkResult === 'exact' ? 'exact' : (checkResult === 'close' ? 'close' : (step.id === 'again' ? 'miss' : (step.id === 'hard' ? 'hard' : 'correct'))));
+        meta.recallHistory.unshift({ ts: meta.u, mode: modeTag, result: attemptResult, typed: String(typed || '').trim(), stepId: step.id, stepLabel });
+        if (meta.recallHistory.length > 50) meta.recallHistory = meta.recallHistory.slice(0, 50);
+        if (!recallOk) {
+          const inc = ensureIncorrectFolder();
+          if (!inc.wordIds.includes(local.id)) inc.wordIds.push(local.id);
+        }
+      }
+      saveState();
+      return { recallOk, local, step, stepLabel };
+    }
+
+    /* ================================================================
        VIEW 1B: SYNONYMS DISTINGUISH (Side-by-Side Confusable Pairs)
     ================================================================ */
     function parseMarkedCloze(markedEx) {
@@ -6618,6 +7496,25 @@
       return qs;
     }
 
+    function resetDistinguishAttemptState() {
+      distinguish.selectedSlot = null;
+      distinguish.showHint = false;
+      distinguish.showComparison = true;
+      distinguish.recallRevealed = false;
+      distinguish.recallTyped = '';
+      distinguish.recallCheckResult = null;
+      distinguish.recallHintLevel = 0;
+      distinguish.recallAltSpelling = false;
+      distinguish.recallRatedStepId = null;
+    }
+
+    function setDistinguishStudyMode(mode) {
+      if (!['quiz', 'recall', 'practice'].includes(mode)) return;
+      distinguish.studyMode = mode;
+      resetDistinguishAttemptState();
+      render();
+    }
+
     function buildDistinguishQuestion({ pairId = null, samePair = false, initial = false } = {}) {
       const allPairs = getDistinguishPairs();
       if (!allPairs.length) return null;
@@ -6675,23 +7572,95 @@
           .slice(0, Math.max(1, qPool.length - 1));
       }
       distinguish.order = Math.random() < 0.5 ? ['a', 'b'] : ['b', 'a'];
-      distinguish.selectedSlot = null;
-      distinguish.showHint = false;
-      distinguish.showComparison = true;
+      resetDistinguishAttemptState();
       return chosen;
     }
 
     function selectDistinguishChoice(slot) {
+      if (distinguish.studyMode === 'recall') return;
       if (distinguish.selectedSlot !== null || !distinguish.question || !['a', 'b'].includes(slot)) return;
+      const isRight = slot === distinguish.question.answer;
       distinguish.selectedSlot = slot;
       distinguish.sessionTotal += 1;
-      if (slot === distinguish.question.answer) {
+      if (isRight) {
         distinguish.sessionCorrect += 1;
         distinguish.sessionStreak += 1;
       } else {
         distinguish.sessionStreak = 0;
       }
+      if (distinguish.studyMode === 'quiz') {
+        const ansWord = distinguish.pair?.[distinguish.question.answer]?.word || '';
+        applyModeQuizStats({ isCorrect: isRight, targetWordEn: ansWord });
+      }
       distinguish.showComparison = true;
+      render();
+    }
+
+    function checkDistinguishRecall(inputVal) {
+      if (!distinguish.pair || !distinguish.question) return;
+      const ansSide = distinguish.pair[distinguish.question.answer];
+      const otherSide = distinguish.pair[distinguish.question.answer === 'a' ? 'b' : 'a'];
+      const guess = normalizeGuess(inputVal);
+      const target = normalizeGuess(ansSide.word);
+      const guessCanon = normalizeUsUkSpelling(guess);
+      const targetCanon = normalizeUsUkSpelling(target);
+      distinguish.recallTyped = inputVal;
+      distinguish.recallRevealed = true;
+      distinguish.recallAltSpelling = false;
+      distinguish.recallRatedStepId = null;
+      if (!guess) {
+        distinguish.recallCheckResult = 'miss';
+      } else if (guess === target || guessCanon === targetCanon) {
+        distinguish.recallCheckResult = 'exact';
+        distinguish.recallAltSpelling = (guess !== target);
+      } else if (isSpellingMatch(guess, otherSide.word)) {
+        distinguish.recallCheckResult = 'miss';
+      } else if (levenshtein(guessCanon, targetCanon) <= Math.max(1, Math.floor(targetCanon.length * 0.28))) {
+        distinguish.recallCheckResult = 'close';
+      } else {
+        distinguish.recallCheckResult = 'miss';
+      }
+      distinguish.showComparison = true;
+      render();
+    }
+
+    function revealDistinguishRecall() {
+      const inp = document.getElementById('distinguishRecallInput');
+      if (inp) distinguish.recallTyped = inp.value;
+      distinguish.recallRevealed = true;
+      distinguish.recallCheckResult = 'flip';
+      distinguish.showComparison = true;
+      render();
+    }
+
+    function acceptDistinguishRecall() {
+      if (!distinguish.recallRevealed) return;
+      if (distinguish.recallCheckResult !== 'miss' && distinguish.recallCheckResult !== 'close') return;
+      distinguish.recallCheckResult = 'accepted';
+      showToast('Counted as correct ✓ — pick your next review interval');
+      render();
+    }
+
+    function rateDistinguishRecall(stepId) {
+      if (!distinguish.pair || !distinguish.question || !distinguish.recallRevealed) return;
+      const ansWord = distinguish.pair[distinguish.question.answer].word;
+      const res = applyModeRecallRating({
+        stepId,
+        checkResult: distinguish.recallCheckResult,
+        targetWordEn: ansWord,
+        typed: distinguish.recallTyped,
+        modeTag: 'distinguish-recall'
+      });
+      distinguish.sessionTotal += 1;
+      if (res.recallOk) {
+        distinguish.sessionCorrect += 1;
+        distinguish.sessionStreak += 1;
+      } else {
+        distinguish.sessionStreak = 0;
+      }
+      distinguish.recallRatedStepId = stepId;
+      showToast(res.local ? `Scheduled “${res.local.en}” in ${res.stepLabel}` : `Rated ${res.step.label}`);
+      buildDistinguishQuestion();
       render();
     }
 
@@ -6707,9 +7676,14 @@
       const pairSelectList = filteredPairs.length ? filteredPairs : allPairs;
       const pair = distinguish.pair;
       const q = distinguish.question;
-      const solved = distinguish.selectedSlot !== null;
-      const isRight = solved && distinguish.selectedSlot === q.answer;
+      const isRecallMode = distinguish.studyMode === 'recall';
+      const isQuizMode = distinguish.studyMode === 'quiz';
+      const solved = isRecallMode ? distinguish.recallRevealed : (distinguish.selectedSlot !== null);
+      const isRight = isRecallMode
+        ? (distinguish.recallCheckResult === 'exact' || distinguish.recallCheckResult === 'accepted')
+        : (solved && distinguish.selectedSlot === q.answer);
       const ansSide = pair[q.answer];
+      const otherSide = pair[q.answer === 'a' ? 'b' : 'a'];
       const catLabels = { academic: 'Academic', business: 'Business', nuance: 'Nuance & Idioms', custom: 'Imported Pair' };
       const typeLabels = { context: 'Context Cloze', trait: 'Nuance & Characteristic', collocation: 'Collocation & Pattern' };
 
@@ -6734,19 +7708,19 @@
           ? (isRight ? 'tone-success tone-success-text border-solid' : 'tone-error tone-error-text border-solid')
           : 'border-dashed border-[var(--primary)] text-[var(--primary)]';
         promptBody = `
-          <div class="text-xs font-medium text-[var(--muted-foreground)]">${esc(q.prompt)}</div>
+          <div class="text-xs font-medium text-[var(--muted-foreground)]">${esc(isRecallMode ? 'Type the word that best fits this sentence:' : q.prompt)}</div>
           <p class="text-lg sm:text-xl leading-relaxed font-medium text-[var(--foreground)]">
             ${esc(q.cloze.before)}<span class="inline-block px-2.5 py-0.5 mx-0.5 rounded-lg border ${blankCls} font-semibold align-baseline">${blankDisplay}</span>${esc(q.cloze.after)}
           </p>`;
       } else if (q.type === 'trait') {
         promptBody = `
-          <div class="text-xs font-medium text-[var(--muted-foreground)]">${esc(q.prompt)}</div>
+          <div class="text-xs font-medium text-[var(--muted-foreground)]">${esc(isRecallMode ? 'Type the word matching this characteristic:' : q.prompt)}</div>
           <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3.5 text-base sm:text-lg font-medium leading-relaxed text-[var(--foreground)]">
             ${esc(q.traitText)}
           </div>`;
       } else {
         promptBody = `
-          <div class="text-xs font-medium text-[var(--muted-foreground)]">${esc(q.prompt)}</div>
+          <div class="text-xs font-medium text-[var(--muted-foreground)]">${esc(isRecallMode ? 'Type the word that fits these collocations:' : q.prompt)}</div>
           <div class="flex flex-wrap gap-2 pt-0.5">
             ${(q.collocations || []).map(pat => {
               const filled = solved ? fillCollocationBlank(pat, ansSide.word) : pat;
@@ -6761,47 +7735,76 @@
           : `<div><button id="distinguishHintBtn" type="button" class="text-xs font-medium underline hover:opacity-80" style="color: var(--primary);">Show Chinese hint</button></div>`)
         : '';
 
-      const choicesHtml = distinguish.order.map((slot, idx) => {
-        const side = pair[slot];
-        const isAnswer = slot === q.answer;
-        const isPicked = distinguish.selectedSlot === slot;
-        let wrapCls = 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]';
-        let statusTag = '';
-        if (solved) {
-          if (isAnswer) {
-            wrapCls = 'tone-success';
-            statusTag = `<span class="text-xs font-semibold tone-success-text shrink-0">✓ Correct</span>`;
-          } else if (isPicked) {
-            wrapCls = 'tone-error';
-            statusTag = `<span class="text-xs font-semibold tone-error-text shrink-0">✗ Chosen</span>`;
-          } else {
-            wrapCls = 'border-[var(--border)] bg-[var(--card)] opacity-75';
+      let interactionHtml = '';
+      if (isRecallMode) {
+        if (!solved) {
+          const hintLines = [];
+          if (distinguish.recallHintLevel >= 1) {
+            hintLines.push(`Starts with <strong>${esc(ansSide.word[0])}</strong> · ${ansSide.word.length} letter(s)`);
           }
-        }
-        return `
-          <div class="choice-wrap rounded-xl border overflow-hidden transition-colors ${wrapCls}">
-            <div class="flex items-stretch">
-              <button type="button" data-distinguish-choice="${slot}" ${solved ? 'disabled' : ''}
-                class="flex-1 min-w-0 text-left px-3.5 sm:px-4 py-3.5 flex items-start gap-3">
-                <kbd class="kbd mt-0.5 shrink-0">${idx + 1}</kbd>
-                <div class="flex-1 min-w-0 space-y-1">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-xl sm:text-2xl font-semibold tracking-tight">${esc(side.word)}</span>
-                    ${statusTag}
-                  </div>
-                  <div class="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
-                    ${side.pos ? `<span class="px-1.5 py-0.5 rounded tone-muted-badge font-medium">${esc(side.pos)}</span>` : ''}
-                    ${side.ipa ? `<span class="font-mono">${esc(side.ipa)}</span>` : ''}
-                  </div>
-                  ${solved && side.zhTW ? `<div class="text-xs sm:text-sm font-medium pt-0.5" style="color: var(--primary);">${esc(side.zhTW)}</div>` : ''}
-                </div>
-              </button>
-              <div class="flex items-center pr-2.5 pl-1 shrink-0">
-                ${speakBtnHtml(side.word, 'Hear')}
+          if (distinguish.recallHintLevel >= 2) {
+            hintLines.push(`Confusable pair: <strong>${esc(pair.a.word)}</strong> vs. <strong>${esc(pair.b.word)}</strong>`);
+          }
+          interactionHtml = `
+            <div class="mt-5 space-y-2.5">
+              ${hintLines.length ? `<div class="rounded-lg border tone-primary-soft px-3 py-2 text-xs space-y-1">${hintLines.map(l => `<div>${l}</div>`).join('')}</div>` : ''}
+              <form id="distinguishRecallForm" class="flex flex-wrap gap-2">
+                <input id="distinguishRecallInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+                  value="${esc(distinguish.recallTyped)}"
+                  placeholder="Type the fitting English word..."
+                  class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm sm:text-base" />
+                <button type="submit" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold hover:opacity-90" style="background: var(--tone-amber); color: #161108;">Check</button>
+              </form>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="distinguishRecallHintBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)]">Hint ${distinguish.recallHintLevel}/2</button>
+                <button id="distinguishRecallRevealBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)]">Reveal Answer</button>
               </div>
-            </div>
-          </div>`;
-      }).join('');
+            </div>`;
+        }
+      } else {
+        const choicesHtml = distinguish.order.map((slot, idx) => {
+          const side = pair[slot];
+          const isAnswer = slot === q.answer;
+          const isPicked = distinguish.selectedSlot === slot;
+          let wrapCls = 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]';
+          let statusTag = '';
+          if (solved) {
+            if (isAnswer) {
+              wrapCls = 'tone-success';
+              statusTag = `<span class="text-xs font-semibold tone-success-text shrink-0">✓ Correct</span>`;
+            } else if (isPicked) {
+              wrapCls = 'tone-error';
+              statusTag = `<span class="text-xs font-semibold tone-error-text shrink-0">✗ Chosen</span>`;
+            } else {
+              wrapCls = 'border-[var(--border)] bg-[var(--card)] opacity-75';
+            }
+          }
+          return `
+            <div class="choice-wrap rounded-xl border overflow-hidden transition-colors ${wrapCls}">
+              <div class="flex items-stretch">
+                <button type="button" data-distinguish-choice="${slot}" ${solved ? 'disabled' : ''}
+                  class="flex-1 min-w-0 text-left px-3.5 sm:px-4 py-3.5 flex items-start gap-3">
+                  <kbd class="kbd mt-0.5 shrink-0">${idx + 1}</kbd>
+                  <div class="flex-1 min-w-0 space-y-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-xl sm:text-2xl font-semibold tracking-tight">${esc(side.word)}</span>
+                      ${statusTag}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+                      ${side.pos ? `<span class="px-1.5 py-0.5 rounded tone-muted-badge font-medium">${esc(side.pos)}</span>` : ''}
+                      ${side.ipa ? `<span class="font-mono">${esc(side.ipa)}</span>` : ''}
+                    </div>
+                    ${solved && side.zhTW ? `<div class="text-xs sm:text-sm font-medium pt-0.5" style="color: var(--primary);">${esc(side.zhTW)}</div>` : ''}
+                  </div>
+                </button>
+                <div class="flex items-center pr-2.5 pl-1 shrink-0">
+                  ${speakBtnHtml(side.word, 'Hear')}
+                </div>
+              </div>
+            </div>`;
+        }).join('');
+        interactionHtml = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">${choicesHtml}</div>`;
+      }
 
       let postAnswerHtml = '';
       if (solved) {
@@ -6856,15 +7859,41 @@
             </div>`;
         }).join('');
 
+        let feedbackBanner = '';
+        if (isRecallMode) {
+          const rRes = distinguish.recallCheckResult;
+          const typedPairSwap = rRes === 'miss' && distinguish.recallTyped.trim() && isSpellingMatch(distinguish.recallTyped, otherSide.word);
+          if (rRes === 'exact') {
+            feedbackBanner = `<div class="rounded-xl border tone-success px-3.5 py-2.5 text-sm space-y-1"><div class="font-semibold tone-success-text">${distinguish.recallAltSpelling ? `✓ Exact match (US/UK accepted): “${esc(distinguish.recallTyped.trim())}” = “${esc(ansSide.word)}”` : `✓ Exact match — “${esc(ansSide.word)}”`}</div><p class="text-xs text-[var(--foreground)] leading-relaxed">${esc(q.explain)}</p></div>`;
+          } else if (rRes === 'accepted') {
+            feedbackBanner = `<div class="rounded-xl border tone-success px-3.5 py-2.5 text-sm space-y-1"><div class="font-semibold tone-success-text">✓ Counted as correct! Accepted ${distinguish.recallTyped.trim() ? `“${esc(distinguish.recallTyped.trim())}”` : 'your answer'} for “${esc(ansSide.word)}”.</div><p class="text-xs text-[var(--foreground)] leading-relaxed">${esc(q.explain)}</p></div>`;
+          } else if (rRes === 'close') {
+            feedbackBanner = `<div class="rounded-xl border tone-warning px-3.5 py-2.5 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2.5">
+              <div class="min-w-0"><strong class="tone-warning-text">Very close!</strong> You typed <code class="font-mono">${esc(distinguish.recallTyped)}</code> — target is <strong>“${esc(ansSide.word)}”</strong>.</div>
+              ${renderAcceptBtnHtml('distinguishRecallAcceptBtn')}
+            </div>`;
+          } else if (rRes === 'miss') {
+            feedbackBanner = `<div class="rounded-xl border tone-error px-3.5 py-2.5 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2.5">
+              <div class="min-w-0"><strong class="tone-error-text">${typedPairSwap ? 'Confusable swapped!' : 'Not quite.'}</strong> ${distinguish.recallTyped.trim() ? `You typed <code class="font-mono">${esc(distinguish.recallTyped)}</code> — answer is <strong>“${esc(ansSide.word)}”</strong>.` : `Answer is <strong>“${esc(ansSide.word)}”</strong>.`}</div>
+              ${renderAcceptBtnHtml('distinguishRecallAcceptBtn')}
+            </div>`;
+          } else {
+            feedbackBanner = `<div class="rounded-xl border tone-primary-soft px-3.5 py-2.5 text-sm space-y-1"><div class="font-semibold" style="color: var(--primary);">Answer: “${esc(ansSide.word)}”</div><p class="text-xs text-[var(--foreground)] leading-relaxed">${esc(q.explain)}</p></div>`;
+          }
+        } else {
+          feedbackBanner = `<div class="rounded-xl border ${isRight ? 'tone-success' : 'tone-error'} px-3.5 py-2.5 text-sm space-y-1">
+            <div class="font-semibold ${isRight ? 'tone-success-text' : 'tone-error-text'}">
+              ${isRight ? `✓ Correct — “${esc(ansSide.word)}”` : `✗ Not quite — the answer is “${esc(ansSide.word)}”`}
+            </div>
+            <p class="text-xs text-[var(--foreground)] leading-relaxed">${esc(q.explain)}</p>
+          </div>`;
+        }
+
         const compPrompt = buildCompareGeminiPrompt(pair.a.word, pair.b.word);
         postAnswerHtml = `
           <div class="mt-5 pt-4 border-t border-[var(--border)] space-y-3.5 anim-enter">
-            <div class="rounded-xl border ${isRight ? 'tone-success' : 'tone-error'} px-3.5 py-2.5 text-sm space-y-1">
-              <div class="font-semibold ${isRight ? 'tone-success-text' : 'tone-error-text'}">
-                ${isRight ? `✓ Correct — “${esc(ansSide.word)}”` : `✗ Not quite — the answer is “${esc(ansSide.word)}”`}
-              </div>
-              <p class="text-xs text-[var(--foreground)] leading-relaxed">${esc(q.explain)}</p>
-            </div>
+            ${feedbackBanner}
+            ${isRecallMode ? renderModeScheduleGrid('distinguish-rate-step', ansSide.word) : ''}
             <div class="flex flex-wrap items-center gap-2">
               <button id="distinguishDrillBtn" type="button" class="flex-1 min-w-[130px] px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm font-medium hover:border-[var(--primary)]">Drill this pair</button>
               <button id="distinguishToggleCompBtn" type="button" class="flex-1 min-w-[150px] px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm font-medium hover:border-[var(--primary)]">${distinguish.showComparison ? 'Hide comparison ▲' : 'Show comparison ▼'}</button>
@@ -6889,41 +7918,1159 @@
           </div>`;
       }
 
+      const restoreBanner = isQuizMode ? renderInlineRestoreBanner('distinguishRestoreStreakBtn') : '';
       return `
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <select id="distinguishDeckSelect" aria-label="Synonym pair deck" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium">
-              ${decks.map(d => `<option value="${esc(d.id)}" ${distinguish.deckFilter === d.id ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}
-            </select>
-            <select id="distinguishModeSelect" aria-label="Question type" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium">
-              ${modes.map(m => `<option value="${esc(m.id)}" ${distinguish.modeFilter === m.id ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
-            </select>
-            <select id="distinguishPairSelect" aria-label="Jump to word pair" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium max-w-[200px] sm:max-w-none">
-              ${pairSelectList.map(p => `<option value="${esc(p.id)}" ${pair.id === p.id ? 'selected' : ''}>${esc(p.a.word)} vs. ${esc(p.b.word)}</option>`).join('')}
-            </select>
-          </div>
+          ${renderStudyModeSwitcher('distinguish', distinguish.studyMode)}
           <span class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] tabular-nums font-medium">
-            Score: ${distinguish.sessionCorrect}/${distinguish.sessionTotal} · Streak: ${distinguish.sessionStreak}
+            ${isQuizMode ? `Quiz Streak: ${state.stats.streak || 0} · ` : ''}Score: ${distinguish.sessionCorrect}/${distinguish.sessionTotal} · Streak: ${distinguish.sessionStreak}
           </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <select id="distinguishDeckSelect" aria-label="Synonym pair deck" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium">
+            ${decks.map(d => `<option value="${esc(d.id)}" ${distinguish.deckFilter === d.id ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}
+          </select>
+          <select id="distinguishModeSelect" aria-label="Question type" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium">
+            ${modes.map(m => `<option value="${esc(m.id)}" ${distinguish.modeFilter === m.id ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
+          </select>
+          <select id="distinguishPairSelect" aria-label="Jump to word pair" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium max-w-[200px] sm:max-w-none">
+            ${pairSelectList.map(p => `<option value="${esc(p.id)}" ${pair.id === p.id ? 'selected' : ''}>${esc(p.a.word)} vs. ${esc(p.b.word)}</option>`).join('')}
+          </select>
         </div>
         <section class="card-surface rounded-2xl p-4 sm:p-6 anim-enter">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-[var(--border)] text-xs text-[var(--muted-foreground)]">
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="px-2 py-0.5 rounded-full tone-primary-soft border font-semibold" style="color: var(--primary);">${esc(typeLabels[q.type] || 'Distinguish')}</span>
               <span class="px-2 py-0.5 rounded-full tone-muted-badge font-medium">${esc(catLabels[pair.category] || 'Pair')}</span>
-              <span class="font-medium text-[var(--foreground)]">${esc(pair.a.word)} vs. ${esc(pair.b.word)}</span>
+              <span class="font-medium text-[var(--foreground)]">${isRecallMode && !solved ? 'Active Recall · Recall the fitting word' : `${esc(pair.a.word)} vs. ${esc(pair.b.word)}`}</span>
             </div>
-            <span>Practice · Stats Off</span>
+            ${renderStudyModeBadge(distinguish.studyMode)}
           </div>
           <div class="space-y-3">
             ${promptBody}
             ${hintHtml}
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
-            ${choicesHtml}
-          </div>
+          ${interactionHtml}
+          ${restoreBanner}
           ${postAnswerHtml}
         </section>`;
+    }
+
+    /* ================================================================
+       VIEW 1C: ANTONYMS TESTING (Pairing, Blank Fill, Pick, True Pair, Pair Checker)
+    ================================================================ */
+    function extractAntonymStrings(rawList) {
+      if (!Array.isArray(rawList)) return [];
+      return rawList
+        .map(item => (typeof item === 'string' ? item : (item && item.word ? item.word : '')))
+        .map(s => String(s || '').trim())
+        .filter(Boolean);
+    }
+
+    function getAntonymPairInfo(word) {
+      const local = findWordByEnVariant(word);
+      if (local) {
+        return {
+          word: local.en,
+          pos: local.pos || '',
+          ipa: local.ipa || '',
+          zhTW: zh(local) || '',
+          def: local.def || '',
+          ex: local.ex || '',
+          exZhTW: exZh(local) || '',
+          localId: local.id
+        };
+      }
+      const lower = String(word || '').toLowerCase().trim();
+      for (const p of ANTONYM_PAIRS) {
+        if (isSpellingMatch(p.a.word, lower)) return { ...p.a, localId: null };
+        if (isSpellingMatch(p.b.word, lower)) return { ...p.b, localId: null };
+      }
+      const cached = getCachedDictEntry(lower, state.accent || 'en-GB') || getCachedDictEntry(lower, 'en-GB') || getCachedDictEntry(lower, 'en-US');
+      if (cached) {
+        return {
+          word: cached.word || word,
+          pos: cached.pos || '',
+          ipa: cached.ipa || '',
+          zhTW: cached.zhTW || '',
+          def: cached.def || '',
+          ex: cached.ex || '',
+          exZhTW: cached.exZhTW || '',
+          localId: null
+        };
+      }
+      return { word: String(word || '').trim(), pos: '', ipa: '', zhTW: '', def: '', ex: '', exZhTW: '', localId: null };
+    }
+
+    function getAntonymPairs() {
+      const seen = new Set(ANTONYM_PAIRS.map(p => canonicalAntonymPairKey(p.a.word, p.b.word)).filter(Boolean));
+      const derived = [];
+
+      const pushPair = (wordA, wordB, category = 'custom', contrast = '') => {
+        const wa = String(wordA || '').trim();
+        const wb = String(wordB || '').trim();
+        if (!wa || !wb || isSpellingMatch(wa, wb)) return;
+        const k = canonicalAntonymPairKey(wa, wb);
+        if (!k || seen.has(k)) return;
+        seen.add(k);
+        const infoA = getAntonymPairInfo(wa);
+        const infoB = getAntonymPairInfo(wb);
+        derived.push({
+          id: `${category}::${k}`,
+          category,
+          contrast: contrast || `"${infoA.word}" and "${infoB.word}" are antonyms (opposite in meaning).`,
+          contrastZh: (infoA.zhTW && infoB.zhTW) ? `${infoA.word}（${infoA.zhTW}）與 ${infoB.word}（${infoB.zhTW}）互為反義詞。` : '',
+          a: {
+            word: infoA.word, pos: infoA.pos, ipa: infoA.ipa, zhTW: infoA.zhTW, def: infoA.def,
+            ex: infoA.ex ? infoA.ex.replace(new RegExp(`\\b(${infoA.word.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')})\\b`, 'i'), '{{$1}}') : '',
+            exZhTW: infoA.exZhTW,
+            contrastClue: ''
+          },
+          b: {
+            word: infoB.word, pos: infoB.pos, ipa: infoB.ipa, zhTW: infoB.zhTW, def: infoB.def,
+            ex: infoB.ex ? infoB.ex.replace(new RegExp(`\\b(${infoB.word.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')})\\b`, 'i'), '{{$1}}') : '',
+            exZhTW: infoB.exZhTW,
+            contrastClue: ''
+          }
+        });
+      };
+
+      // User-accepted custom antonym pairs
+      (state.customAntonymPairs || []).forEach(cp => {
+        if (cp && cp.a && cp.b) pushPair(cp.a, cp.b, 'custom', `"${cp.a}" and "${cp.b}" were added from your accepted antonym pairs.`);
+      });
+
+      // Local customWords antonyms
+      (state.customWords || []).forEach(cw => {
+        if (!cw || !cw.en) return;
+        const ants = [
+          ...extractAntonymStrings(cw.customAntonyms),
+          ...extractAntonymStrings(cw.richDict?.antonyms)
+        ];
+        ants.forEach(ant => pushPair(cw.en, ant, 'custom'));
+      });
+
+      // Built-in FULL_DICTIONARY antonyms
+      Object.entries(FULL_DICTIONARY || {}).forEach(([id, entry]) => {
+        const w = getWordById(id);
+        const base = w ? w.en : id;
+        extractAntonymStrings(entry?.antonyms).forEach(ant => pushPair(base, ant, 'academic'));
+      });
+
+      return [...ANTONYM_PAIRS, ...derived];
+    }
+
+    function getCachedAntonymsList(word) {
+      const out = [];
+      const seen = new Set();
+      const addAll = (arr) => {
+        (arr || []).forEach(s => {
+          const clean = String(s || '').trim();
+          const low = clean.toLowerCase();
+          if (clean && !seen.has(low)) { seen.add(low); out.push(clean); }
+        });
+      };
+      const variants = [word];
+      const sp = getUsUkSpellingPair(word);
+      if (sp) { variants.push(sp.uk, sp.us); }
+      const accents = [...new Set([state.accent || 'en-GB', 'en-GB', 'en-US'])];
+      variants.forEach(v => {
+        accents.forEach(acc => {
+          const c = getCachedDictEntry(v, acc);
+          if (!c) return;
+          addAll(c.antonyms);
+          if (Array.isArray(c.meanings)) c.meanings.forEach(m => addAll(m?.antonyms));
+        });
+      });
+      return out;
+    }
+
+    function checkAntonymRelationLocal(rawA, rawB) {
+      const a = String(rawA || '').trim();
+      const b = String(rawB || '').trim();
+      if (!a || !b || isSpellingMatch(a, b)) return { matched: false, direction: '', source: '', pairObj: null, aInfo: null, bInfo: null };
+
+      const aInfo = getAntonymPairInfo(a);
+      const bInfo = getAntonymPairInfo(b);
+
+      // 1. Curated ANTONYM_PAIRS
+      for (const p of ANTONYM_PAIRS) {
+        if (isSpellingMatch(p.a.word, a) && isSpellingMatch(p.b.word, b)) {
+          return { matched: true, direction: 'both', source: 'Curated Antonym Pairs', pairObj: p, aInfo: p.a, bInfo: p.b };
+        }
+        if (isSpellingMatch(p.b.word, a) && isSpellingMatch(p.a.word, b)) {
+          return { matched: true, direction: 'both', source: 'Curated Antonym Pairs', pairObj: p, aInfo: p.b, bInfo: p.a };
+        }
+      }
+
+      // 2. User-accepted custom pairs
+      for (const cp of (state.customAntonymPairs || [])) {
+        if ((isSpellingMatch(cp.a, a) && isSpellingMatch(cp.b, b)) || (isSpellingMatch(cp.b, a) && isSpellingMatch(cp.a, b))) {
+          return { matched: true, direction: 'both', source: 'Your Accepted Antonym Pairs', pairObj: null, aInfo, bInfo };
+        }
+      }
+
+      // 3. Built-in FULL_DICTIONARY entries
+      let fdAB = false, fdBA = false;
+      Object.entries(FULL_DICTIONARY || {}).forEach(([id, entry]) => {
+        const w = getWordById(id);
+        const head = w ? w.en : id;
+        const ants = extractAntonymStrings(entry?.antonyms);
+        if (isSpellingMatch(head, a) && ants.some(x => isSpellingMatch(x, b))) fdAB = true;
+        if (isSpellingMatch(head, b) && ants.some(x => isSpellingMatch(x, a))) fdBA = true;
+      });
+      if (fdAB || fdBA) {
+        return { matched: true, direction: (fdAB && fdBA) ? 'both' : (fdAB ? 'A → B' : 'B → A'), source: 'WordWise Dictionary', pairObj: null, aInfo, bInfo };
+      }
+
+      // 4. Local vocabulary (WORDS + customWords)
+      let locAB = false, locBA = false;
+      getAllWords().forEach(w => {
+        const ants = [...extractAntonymStrings(w.customAntonyms), ...extractAntonymStrings(w.richDict?.antonyms)];
+        if (!ants.length) return;
+        if (isSpellingMatch(w.en, a) && ants.some(x => isSpellingMatch(x, b))) locAB = true;
+        if (isSpellingMatch(w.en, b) && ants.some(x => isSpellingMatch(x, a))) locBA = true;
+      });
+      if (locAB || locBA) {
+        return { matched: true, direction: (locAB && locBA) ? 'both' : (locAB ? 'A → B' : 'B → A'), source: 'Your Saved Vocabulary', pairObj: null, aInfo, bInfo };
+      }
+
+      // 5. Curated offline antonym lexicon
+      for (const [x, y] of CURATED_ANTONYM_LEXICON) {
+        if ((isSpellingMatch(x, a) && isSpellingMatch(y, b)) || (isSpellingMatch(y, a) && isSpellingMatch(x, b))) {
+          return { matched: true, direction: 'both', source: 'Built-in Antonym Lexicon', pairObj: null, aInfo, bInfo };
+        }
+      }
+
+      // 6. Cached online dictionary responses
+      const cachedA = getCachedAntonymsList(a);
+      const cachedB = getCachedAntonymsList(b);
+      const cAB = cachedA.some(x => isSpellingMatch(x, b));
+      const cBA = cachedB.some(x => isSpellingMatch(x, a));
+      if (cAB || cBA) {
+        return { matched: true, direction: (cAB && cBA) ? 'both' : (cAB ? 'A → B' : 'B → A'), source: 'Cached Dictionary API', pairObj: null, aInfo, bInfo };
+      }
+
+      return { matched: false, direction: '', source: '', pairObj: null, aInfo, bInfo };
+    }
+
+    async function fetchOnlineAntonymsForWord(word, timeoutMs = 4500) {
+      const clean = String(word || '').toLowerCase().trim();
+      if (!clean) return { ok: false, antonyms: [], source: '', info: null };
+      const antSet = new Set();
+      const sources = [];
+      let info = null;
+      const accent = state.accent || 'en-GB';
+
+      const dictPromise = (async () => {
+        try {
+          let res = await fetchEnglishDictEntry(clean, accent, timeoutMs);
+          if ((!res || !res.ok)) {
+            const pair = getUsUkSpellingPair(clean);
+            const alt = pair ? (pair.isUk ? pair.us : pair.uk) : '';
+            if (alt && alt !== clean) res = await fetchEnglishDictEntry(alt, accent, timeoutMs);
+          }
+          if (res && res.ok) {
+            info = res;
+            extractAntonymStrings(res.antonyms).forEach(x => antSet.add(x));
+            if (Array.isArray(res.meanings)) {
+              res.meanings.forEach(m => extractAntonymStrings(m?.antonyms).forEach(x => antSet.add(x)));
+            }
+            if (antSet.size) sources.push('Free Dictionary API');
+          }
+        } catch {}
+      })();
+
+      const datamusePromise = (async () => {
+        try {
+          const arr = await fetchJsonWithMeta('https://api.datamuse.com/words?rel_ant=' + encodeURIComponent(clean) + '&max=40', timeoutMs);
+          if (Array.isArray(arr) && arr.length) {
+            let found = false;
+            arr.forEach(item => {
+              const w = String(item?.word || '').trim();
+              if (w && !isSpellingMatch(w, clean)) { antSet.add(w); found = true; }
+            });
+            if (found) sources.push('Datamuse Antonyms');
+          }
+        } catch {}
+      })();
+
+      await Promise.all([dictPromise, datamusePromise]);
+      return { ok: antSet.size > 0 || !!info, antonyms: [...antSet], source: sources.join(' + '), info };
+    }
+
+    function recordAntonymPairHistory(entry) {
+      const hist = antonyms.pairCheck.history || [];
+      hist.unshift({ ...entry, ts: Date.now() });
+      antonyms.pairCheck.history = hist.slice(0, 10);
+    }
+
+    async function checkUserAntonymPair(rawA, rawB) {
+      const a = String(rawA || '').trim();
+      const b = String(rawB || '').trim();
+      antonyms.pairCheck.wordA = a;
+      antonyms.pairCheck.wordB = b;
+      if (!a || !b) {
+        showToast('Enter two English words to check');
+        return;
+      }
+      if (isSpellingMatch(a, b)) {
+        antonyms.pairCheck.result = {
+          status: 'error', wordA: a, wordB: b,
+          message: 'Please enter two different words (they have the same spelling).'
+        };
+        render();
+        return;
+      }
+
+      const modeAtCheck = antonyms.studyMode;
+      const localMatch = checkAntonymRelationLocal(a, b);
+      if (localMatch.matched) {
+        antonyms.pairCheck.loading = false;
+        antonyms.sessionTotal += 1;
+        antonyms.sessionCorrect += 1;
+        antonyms.sessionStreak += 1;
+        if (modeAtCheck === 'quiz') {
+          applyModeQuizStats({ isCorrect: true, targetWordEn: a });
+        }
+        antonyms.pairCheck.result = {
+          status: 'correct',
+          wordA: a, wordB: b,
+          direction: localMatch.direction,
+          source: localMatch.source,
+          contrast: localMatch.pairObj?.contrast || '',
+          contrastZh: localMatch.pairObj?.contrastZh || '',
+          aInfo: localMatch.aInfo,
+          bInfo: localMatch.bInfo,
+          studyModeAtCheck: modeAtCheck,
+          ratedStepId: null
+        };
+        recordAntonymPairHistory({ wordA: a, wordB: b, status: 'correct', source: localMatch.source });
+        render();
+        return;
+      }
+
+      // Online fallback (Free Dictionary API + Datamuse rel_ant)
+      antonyms.pairCheck.loading = true;
+      antonyms.pairCheck.result = null;
+      render();
+      let resA = { ok: false, antonyms: [], source: '', info: null };
+      let resB = { ok: false, antonyms: [], source: '', info: null };
+      try {
+        [resA, resB] = await Promise.all([
+          fetchOnlineAntonymsForWord(a, 4500),
+          fetchOnlineAntonymsForWord(b, 4500)
+        ]);
+      } catch {}
+      antonyms.pairCheck.loading = false;
+
+      const onlineAB = (resA.antonyms || []).some(x => isSpellingMatch(x, b));
+      const onlineBA = (resB.antonyms || []).some(x => isSpellingMatch(x, a));
+      const aInfo = localMatch.aInfo?.def ? localMatch.aInfo : (resA.info ? { word: resA.info.word || a, pos: resA.info.pos || '', ipa: resA.info.ipa || '', zhTW: '', def: resA.info.def || '' } : localMatch.aInfo);
+      const bInfo = localMatch.bInfo?.def ? localMatch.bInfo : (resB.info ? { word: resB.info.word || b, pos: resB.info.pos || '', ipa: resB.info.ipa || '', zhTW: '', def: resB.info.def || '' } : localMatch.bInfo);
+
+      if (onlineAB || onlineBA) {
+        const src = [...new Set([onlineAB ? resA.source : '', onlineBA ? resB.source : ''].filter(Boolean))].join(' + ') || 'Online Dictionary API';
+        antonyms.sessionTotal += 1;
+        antonyms.sessionCorrect += 1;
+        antonyms.sessionStreak += 1;
+        if (modeAtCheck === 'quiz') {
+          applyModeQuizStats({ isCorrect: true, targetWordEn: a });
+        }
+        antonyms.pairCheck.result = {
+          status: 'correct',
+          wordA: a, wordB: b,
+          direction: (onlineAB && onlineBA) ? 'both' : (onlineAB ? 'A → B' : 'B → A'),
+          source: src,
+          contrast: '',
+          contrastZh: '',
+          aInfo, bInfo,
+          studyModeAtCheck: modeAtCheck,
+          ratedStepId: null
+        };
+        recordAntonymPairHistory({ wordA: a, wordB: b, status: 'correct', source: src });
+      } else {
+        const prevSessionStreak = antonyms.sessionStreak;
+        antonyms.sessionTotal += 1;
+        antonyms.sessionStreak = 0;
+        let quizMissSnapshot = null;
+        if (modeAtCheck === 'quiz') {
+          quizMissSnapshot = applyModeQuizStats({ isCorrect: false, targetWordEn: a });
+        }
+        antonyms.pairCheck.result = {
+          status: 'not_found',
+          wordA: a, wordB: b,
+          aInfo, bInfo,
+          aAntHints: (resA.antonyms || []).slice(0, 5),
+          bAntHints: (resB.antonyms || []).slice(0, 5),
+          studyModeAtCheck: modeAtCheck,
+          prevSessionStreak,
+          quizMissSnapshot,
+          savedPair: false,
+          ratedStepId: null
+        };
+        recordAntonymPairHistory({ wordA: a, wordB: b, status: 'not_found', source: 'Not listed' });
+      }
+      render();
+    }
+
+    function acceptUserAntonymPair() {
+      const r = antonyms.pairCheck.result;
+      if (!r || r.status !== 'not_found') return;
+      r.status = 'accepted';
+      antonyms.sessionCorrect += 1;
+      antonyms.sessionStreak = (r.prevSessionStreak || 0) + 1;
+      if (r.studyModeAtCheck === 'quiz' && r.quizMissSnapshot) {
+        reverseModeQuizMiss(r.quizMissSnapshot);
+        r.quizMissSnapshot = null;
+      }
+      if (antonyms.pairCheck.remember) {
+        if (!Array.isArray(state.customAntonymPairs)) state.customAntonymPairs = [];
+        const key = canonicalAntonymPairKey(r.wordA, r.wordB);
+        if (!state.customAntonymPairs.some(p => canonicalAntonymPairKey(p.a, p.b) === key)) {
+          state.customAntonymPairs.unshift({ a: r.wordA, b: r.wordB, createdAt: Date.now() });
+          if (state.customAntonymPairs.length > 500) state.customAntonymPairs = state.customAntonymPairs.slice(0, 500);
+          r.savedPair = true;
+          saveState();
+        }
+      }
+      const histItem = (antonyms.pairCheck.history || []).find(h => isSpellingMatch(h.wordA, r.wordA) && isSpellingMatch(h.wordB, r.wordB));
+      if (histItem) histItem.status = 'accepted';
+      showToast(r.savedPair ? `Accepted & saved “${r.wordA}” ↔ “${r.wordB}” ✓` : `Accepted “${r.wordA}” ↔ “${r.wordB}” as correct ✓`);
+      render();
+    }
+
+    function rateAntonymPairCheckRecall(stepId) {
+      const r = antonyms.pairCheck.result;
+      if (!r || r.status === 'error') return;
+      const res = applyModeRecallRating({
+        stepId,
+        checkResult: r.status === 'not_found' ? 'miss' : (r.status === 'accepted' ? 'accepted' : 'exact'),
+        targetWordEn: r.wordA,
+        typed: `${r.wordA} ↔ ${r.wordB}`,
+        modeTag: 'antonym-pair-check'
+      });
+      r.ratedStepId = stepId;
+      showToast(res.local ? `Scheduled “${res.local.en}” in ${res.stepLabel}` : `Rated ${res.step.label}`);
+      render();
+    }
+
+    function getFilteredAntonymPool() {
+      const all = getAntonymPairs();
+      if (antonyms.deckFilter === 'all') return all;
+      const sub = all.filter(p => p.category === antonyms.deckFilter);
+      return sub.length ? sub : all;
+    }
+
+    function resetAntonymAttemptState() {
+      antonyms.selectedIdx = null;
+      antonyms.solved = false;
+      antonyms.isCorrect = null;
+      antonyms.showHint = false;
+      antonyms.recallRevealed = false;
+      antonyms.recallTyped = '';
+      antonyms.recallCheckResult = null;
+      antonyms.recallHintLevel = 0;
+      antonyms.recallAltSpelling = false;
+      antonyms.recallRatedStepId = null;
+    }
+
+    function setAntonymsStudyMode(mode) {
+      if (!['quiz', 'recall', 'practice'].includes(mode)) return;
+      antonyms.studyMode = mode;
+      if (antonyms.questionType !== 'pair_check') {
+        buildAntonymQuestion({ keepType: true });
+      }
+      render();
+    }
+
+    function pickAntonymDistractors(allPairs, excludedWords, count) {
+      const excludedKeys = new Set(excludedWords.map(w => normalizeUsUkSpelling(w)));
+      const candidates = [];
+      allPairs.forEach(p => {
+        [p.a, p.b].forEach(side => {
+          if (!side || !side.word) return;
+          const k = normalizeUsUkSpelling(side.word);
+          if (!excludedKeys.has(k)) {
+            excludedKeys.add(k);
+            candidates.push({ word: side.word, pos: side.pos || '', ipa: side.ipa || '', zhTW: side.zhTW || '' });
+          }
+        });
+      });
+      return shuffle(candidates).slice(0, count);
+    }
+
+    function buildAntonymQuestion({ forceType = null, keepType = false } = {}) {
+      const allPairs = getAntonymPairs();
+      const pool = getFilteredAntonymPool();
+      if (!pool.length) return null;
+
+      let type = forceType || (keepType && antonyms.question ? antonyms.question.type : antonyms.questionType);
+      if (type === 'pair_check') {
+        resetAntonymAttemptState();
+        antonyms.question = null;
+        antonyms.pairing = null;
+        return null;
+      }
+      if (type === 'mixed') {
+        const order = ['pairing', 'blank', 'pick', 'odd'];
+        const choices = order.filter(t => t !== antonyms.lastMixedType);
+        type = choices[Math.floor(Math.random() * choices.length)] || 'blank';
+        antonyms.lastMixedType = type;
+      }
+
+      resetAntonymAttemptState();
+
+      if (type === 'pairing') {
+        const chosenPairs = shuffle(pool).slice(0, Math.min(4, pool.length));
+        const leftItems = chosenPairs.map((p, idx) => ({
+          pairKey: p.id, idx, word: p.a.word, pos: p.a.pos || '', zhTW: p.a.zhTW || '', matched: false
+        }));
+        const rightItems = shuffle(chosenPairs.map((p, idx) => ({
+          pairKey: p.id, idx, word: p.b.word, pos: p.b.pos || '', zhTW: p.b.zhTW || '', matched: false
+        })));
+        antonyms.pairing = {
+          pairs: chosenPairs,
+          leftItems,
+          rightItems,
+          selectedLeft: null,
+          selectedRight: null,
+          mistakes: 0,
+          matchedCount: 0,
+          wrongFlash: null,
+          completed: false,
+          revealedByUser: false,
+          acceptedOverride: false
+        };
+        antonyms.question = { type: 'pairing', pair: chosenPairs[0] };
+        return antonyms.question;
+      }
+
+      // Single-pair question types: blank / pick / odd
+      const fresh = pool.filter(p => !antonyms.recentIds.includes(p.id));
+      const pickFrom = fresh.length ? fresh : pool;
+      const pair = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+      antonyms.recentIds = [pair.id, ...antonyms.recentIds.filter(id => id !== pair.id)].slice(0, Math.min(10, Math.max(0, pool.length - 1)));
+      const ansSlot = Math.random() < 0.5 ? 'a' : 'b';
+      const promptSlot = ansSlot === 'a' ? 'b' : 'a';
+      const ansSide = pair[ansSlot];
+      const promptSide = pair[promptSlot];
+      antonyms.pairing = null;
+
+      if (type === 'blank') {
+        const rawSent = ansSide.contrastClue || ansSide.ex || `${ansSide.word} is the opposite of ${promptSide.word}.`;
+        let cloze = parseMarkedCloze(rawSent);
+        if (!cloze.hasBlank) {
+          cloze = parseMarkedCloze(`The opposite of ${promptSide.word} is {{${ansSide.word}}}.`);
+        }
+        const extras = pickAntonymDistractors(allPairs, [ansSide.word, promptSide.word], 2);
+        const options = shuffle([
+          { word: ansSide.word, pos: ansSide.pos || '', ipa: ansSide.ipa || '', zhTW: ansSide.zhTW || '', isAnswer: true },
+          { word: promptSide.word, pos: promptSide.pos || '', ipa: promptSide.ipa || '', zhTW: promptSide.zhTW || '', isAnswer: false, isTrap: true },
+          ...extras.map(d => ({ ...d, isAnswer: false }))
+        ]);
+        antonyms.question = { type: 'blank', pair, ansSlot, promptSlot, ansSide, promptSide, cloze, options, zhHint: ansSide.exZhTW || ansSide.zhTW || '' };
+      } else if (type === 'odd') {
+        const otherPairs = shuffle(allPairs.filter(p => p.id !== pair.id));
+        const fakeOpts = [];
+        for (let i = 0; i < otherPairs.length && fakeOpts.length < 3; i++) {
+          const p1 = otherPairs[i];
+          const p2 = otherPairs[(i + 1) % otherPairs.length];
+          if (!p1 || !p2 || p1.id === p2.id) continue;
+          const w1 = p1.a.word, w2 = p2.a.word;
+          if (checkAntonymRelationLocal(w1, w2).matched) continue;
+          fakeOpts.push({ label: `${w1} ↔ ${w2}`, wordA: w1, wordB: w2, zhHint: `${p1.a.zhTW || ''} / ${p2.a.zhTW || ''}`.trim(), isAnswer: false });
+        }
+        const options = shuffle([
+          { label: `${pair.a.word} ↔ ${pair.b.word}`, wordA: pair.a.word, wordB: pair.b.word, zhHint: `${pair.a.zhTW || ''} ↔ ${pair.b.zhTW || ''}`.trim(), isAnswer: true },
+          ...fakeOpts
+        ]);
+        antonyms.question = { type: 'odd', pair, ansSlot, promptSlot, ansSide, promptSide, options, zhHint: promptSide.zhTW || '' };
+      } else {
+        const extras = pickAntonymDistractors(allPairs, [ansSide.word, promptSide.word], 3);
+        const options = shuffle([
+          { word: ansSide.word, pos: ansSide.pos || '', ipa: ansSide.ipa || '', zhTW: ansSide.zhTW || '', isAnswer: true },
+          ...extras.map(d => ({ ...d, isAnswer: false }))
+        ]);
+        antonyms.question = { type: 'pick', pair, ansSlot, promptSlot, ansSide, promptSide, options, zhHint: promptSide.zhTW || '' };
+      }
+      return antonyms.question;
+    }
+
+    function selectAntonymPairTile(side, idx) {
+      const pg = antonyms.pairing;
+      if (!pg || pg.completed) return;
+      const list = side === 'left' ? pg.leftItems : pg.rightItems;
+      const item = list[idx];
+      if (!item || item.matched) return;
+      pg.wrongFlash = null;
+      if (side === 'left') {
+        pg.selectedLeft = pg.selectedLeft === idx ? null : idx;
+      } else {
+        pg.selectedRight = pg.selectedRight === idx ? null : idx;
+      }
+      if (pg.selectedLeft !== null && pg.selectedRight !== null) {
+        const lItem = pg.leftItems[pg.selectedLeft];
+        const rItem = pg.rightItems[pg.selectedRight];
+        if (lItem.pairKey === rItem.pairKey || checkAntonymRelationLocal(lItem.word, rItem.word).matched) {
+          lItem.matched = true;
+          rItem.matched = true;
+          pg.matchedCount += 1;
+          pg.selectedLeft = null;
+          pg.selectedRight = null;
+          if (pg.matchedCount >= pg.leftItems.length) {
+            pg.completed = true;
+            antonyms.solved = true;
+            const perfect = pg.mistakes === 0;
+            antonyms.isCorrect = perfect;
+            antonyms.recallRevealed = true;
+            antonyms.recallCheckResult = perfect ? 'exact' : 'miss';
+            if (antonyms.studyMode !== 'recall') {
+              antonyms.sessionTotal += 1;
+              if (perfect) {
+                antonyms.sessionCorrect += 1;
+                antonyms.sessionStreak += 1;
+              } else {
+                antonyms.sessionStreak = 0;
+              }
+              if (antonyms.studyMode === 'quiz') {
+                applyModeQuizStats({ isCorrect: perfect, targetWordEn: pg.leftItems[0]?.word || '' });
+              }
+            }
+          }
+        } else {
+          pg.mistakes += 1;
+          pg.wrongFlash = { leftIdx: pg.selectedLeft, rightIdx: pg.selectedRight };
+          pg.selectedLeft = null;
+          pg.selectedRight = null;
+          setTimeout(() => {
+            if (antonyms.pairing === pg && pg.wrongFlash) {
+              pg.wrongFlash = null;
+              if (activeTab === 'antonyms') render();
+            }
+          }, 550);
+        }
+      }
+      render();
+    }
+
+    function revealAntonymPairing() {
+      const pg = antonyms.pairing;
+      if (!pg || pg.completed) return;
+      pg.leftItems.forEach(x => { x.matched = true; });
+      pg.rightItems.forEach(x => { x.matched = true; });
+      pg.matchedCount = pg.leftItems.length;
+      pg.completed = true;
+      pg.revealedByUser = true;
+      antonyms.solved = true;
+      antonyms.isCorrect = false;
+      antonyms.recallRevealed = true;
+      antonyms.recallCheckResult = 'flip';
+      render();
+    }
+
+    function acceptAntonymPairing() {
+      const pg = antonyms.pairing;
+      if (!pg || !pg.completed) return;
+      pg.acceptedOverride = true;
+      antonyms.isCorrect = true;
+      antonyms.recallCheckResult = 'accepted';
+      showToast('Counted as correct ✓ — pick your next review interval');
+      render();
+    }
+
+    function selectAntonymChoice(idx) {
+      if (antonyms.studyMode === 'recall' || antonyms.solved) return;
+      const q = antonyms.question;
+      if (!q || !Array.isArray(q.options) || !q.options[idx]) return;
+      antonyms.selectedIdx = idx;
+      antonyms.solved = true;
+      const isRight = !!q.options[idx].isAnswer;
+      antonyms.isCorrect = isRight;
+      antonyms.sessionTotal += 1;
+      if (isRight) {
+        antonyms.sessionCorrect += 1;
+        antonyms.sessionStreak += 1;
+      } else {
+        antonyms.sessionStreak = 0;
+      }
+      if (antonyms.studyMode === 'quiz') {
+        applyModeQuizStats({ isCorrect: isRight, targetWordEn: q.ansSide?.word || '' });
+      }
+      render();
+    }
+
+    function checkAntonymRecall(inputVal) {
+      const q = antonyms.question;
+      if (!q || !q.ansSide) return;
+      const guess = normalizeGuess(inputVal);
+      const target = normalizeGuess(q.ansSide.word);
+      const guessCanon = normalizeUsUkSpelling(guess);
+      const targetCanon = normalizeUsUkSpelling(target);
+      antonyms.recallTyped = inputVal;
+      antonyms.recallRevealed = true;
+      antonyms.solved = true;
+      antonyms.recallAltSpelling = false;
+      antonyms.recallRatedStepId = null;
+      if (!guess) {
+        antonyms.recallCheckResult = 'miss';
+        antonyms.isCorrect = false;
+      } else if (guess === target || guessCanon === targetCanon) {
+        antonyms.recallCheckResult = 'exact';
+        antonyms.recallAltSpelling = (guess !== target);
+        antonyms.isCorrect = true;
+      } else if (q.promptSide && checkAntonymRelationLocal(q.promptSide.word, guess).matched) {
+        antonyms.recallCheckResult = 'exact';
+        antonyms.recallAltSpelling = true;
+        antonyms.isCorrect = true;
+      } else if (levenshtein(guessCanon, targetCanon) <= Math.max(1, Math.floor(targetCanon.length * 0.28))) {
+        antonyms.recallCheckResult = 'close';
+        antonyms.isCorrect = false;
+      } else {
+        antonyms.recallCheckResult = 'miss';
+        antonyms.isCorrect = false;
+      }
+      render();
+    }
+
+    function revealAntonymRecall() {
+      const inp = document.getElementById('antonymRecallInput');
+      if (inp) antonyms.recallTyped = inp.value;
+      antonyms.recallRevealed = true;
+      antonyms.solved = true;
+      antonyms.recallCheckResult = 'flip';
+      render();
+    }
+
+    function acceptAntonymRecall() {
+      if (!antonyms.recallRevealed) return;
+      if (antonyms.recallCheckResult !== 'miss' && antonyms.recallCheckResult !== 'close') return;
+      antonyms.recallCheckResult = 'accepted';
+      antonyms.isCorrect = true;
+      showToast('Counted as correct ✓ — pick your next review interval');
+      render();
+    }
+
+    function rateAntonymRecall(stepId) {
+      if (!antonyms.question || !antonyms.recallRevealed) return;
+      const targetWordEn = antonyms.question.type === 'pairing'
+        ? (antonyms.pairing?.pairs?.[0]?.a?.word || '')
+        : (antonyms.question.ansSide?.word || '');
+      const res = applyModeRecallRating({
+        stepId,
+        checkResult: antonyms.recallCheckResult,
+        targetWordEn,
+        typed: antonyms.recallTyped,
+        modeTag: 'antonym-recall'
+      });
+      antonyms.sessionTotal += 1;
+      if (res.recallOk) {
+        antonyms.sessionCorrect += 1;
+        antonyms.sessionStreak += 1;
+      } else {
+        antonyms.sessionStreak = 0;
+      }
+      antonyms.recallRatedStepId = stepId;
+      showToast(res.local ? `Scheduled “${res.local.en}” in ${res.stepLabel}` : `Rated ${res.step.label}`);
+      buildAntonymQuestion();
+      render();
+    }
+
+    function renderAntonymPairDetailsCard(pair) {
+      if (!pair || !pair.a || !pair.b) return '';
+      const cards = ['a', 'b'].map(slot => {
+        const side = pair[slot];
+        const local = findWordByEnVariant(side.word);
+        const inRecall = !!(local && state.srs[local.id] && state.srs[local.id].due <= Date.now());
+        const exParsed = side.ex ? parseMarkedCloze(side.ex) : null;
+        return `
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-base font-semibold">${esc(side.word)}</span>
+              ${speakBtnHtml(side.word, 'Hear')}
+              ${side.pos ? `<span class="px-1.5 py-0.5 rounded tone-muted-badge text-[11px] font-medium">${esc(side.pos)}</span>` : ''}
+              ${side.ipa ? `<span class="text-xs font-mono text-[var(--muted-foreground)]">${esc(side.ipa)}</span>` : ''}
+            </div>
+            ${side.zhTW ? `<div class="text-xs sm:text-sm font-medium" style="color: var(--tone-cyan);">${esc(side.zhTW)}</div>` : ''}
+            ${side.def ? `<p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${esc(side.def)}</p>` : ''}
+            ${exParsed && exParsed.plain ? `<p class="text-xs italic text-[var(--foreground)]">“${esc(exParsed.before)}${exParsed.target ? `<strong>${esc(exParsed.target)}</strong>` : ''}${esc(exParsed.after)}”</p>` : ''}
+            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+              ${local
+                ? `<button type="button" data-open-dict="${esc(local.id)}" class="px-2 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-dict">Dictionary →</button>
+                   ${folderBtnHtml(local.id)}
+                   <button type="button" data-save-recall="${esc(local.id)}" class="px-2 py-1 rounded-lg text-xs font-medium border ${inRecall ? 'tone-success tone-success-text' : 'btn-tone btn-tone-recall'}">${inRecall ? 'In Recall ✓' : '+ Recall'}</button>`
+                : `<button type="button" data-lookup-word="${esc(side.word)}" class="px-2 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-dict">Dictionary →</button>`}
+            </div>
+          </div>`;
+      }).join('');
+      return `
+        <div class="space-y-2.5 pt-1">
+          <div class="rounded-xl border tone-warning px-3.5 py-2.5 text-xs space-y-1">
+            <div class="font-semibold text-[var(--foreground)]">Contrast: ${esc(pair.a.word)} ↔ ${esc(pair.b.word)}</div>
+            <p class="leading-relaxed">${esc(pair.contrast || '')}</p>
+            ${pair.contrastZh ? `<p class="text-[var(--muted-foreground)]">${esc(pair.contrastZh)}</p>` : ''}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${cards}</div>
+        </div>`;
+    }
+
+    function renderAntonymPairCheckerCard() {
+      const pc = antonyms.pairCheck;
+      const r = pc.result;
+      const isRecallMode = antonyms.studyMode === 'recall';
+      const isQuizMode = antonyms.studyMode === 'quiz';
+      let resultHtml = '';
+
+      if (pc.loading) {
+        resultHtml = `<div id="antPairResult" class="rounded-xl border border-[var(--border)] bg-[var(--background)] px-3.5 py-3 text-xs text-[var(--muted-foreground)]">Checking local &amp; online dictionaries for “${esc(pc.wordA)}” ↔ “${esc(pc.wordB)}”...</div>`;
+      } else if (r) {
+        if (r.status === 'error') {
+          resultHtml = `<div id="antPairResult" class="rounded-xl border tone-warning px-3.5 py-2.5 text-xs tone-warning-text font-medium">${esc(r.message)}</div>`;
+        } else if (r.status === 'correct') {
+          const defLines = [r.aInfo, r.bInfo].filter(x => x && (x.zhTW || x.def)).map(x => `<div class="text-xs text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">${esc(x.word)}</strong>${x.zhTW ? ` (${esc(x.zhTW)})` : ''}${x.def ? `: ${esc(x.def)}` : ''}</div>`).join('');
+          resultHtml = `
+            <div id="antPairResult" class="rounded-xl border tone-success px-3.5 py-3 space-y-2 anim-pop">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-sm font-semibold tone-success-text">✓ Correct — “${esc(r.wordA)}” and “${esc(r.wordB)}” are marked as antonyms</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium tone-muted-badge">${esc(r.source || 'Verified')} · ${esc(r.direction === 'both' ? 'A ↔ B' : r.direction)}</span>
+              </div>
+              ${r.contrast ? `<p class="text-xs text-[var(--foreground)] leading-relaxed">${esc(r.contrast)}</p>` : ''}
+              ${defLines}
+              ${isRecallMode ? renderModeScheduleGrid('ant-pair-rate-step', r.wordA) : ''}
+            </div>`;
+        } else if (r.status === 'accepted') {
+          resultHtml = `
+            <div id="antPairResult" class="rounded-xl border tone-success px-3.5 py-3 space-y-2 anim-pop">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-sm font-semibold tone-success-text">✓ Accepted as correct — “${esc(r.wordA)}” ↔ “${esc(r.wordB)}”</span>
+                ${r.savedPair ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium tone-muted-badge">Saved for future checks</span>' : ''}
+              </div>
+              ${isRecallMode ? renderModeScheduleGrid('ant-pair-rate-step', r.wordA) : ''}
+            </div>`;
+        } else {
+          const hintA = r.aAntHints?.length ? `<div class="text-xs text-[var(--muted-foreground)]">Listed antonyms for <strong>${esc(r.wordA)}</strong>: ${esc(r.aAntHints.join(', '))}</div>` : '';
+          const hintB = r.bAntHints?.length ? `<div class="text-xs text-[var(--muted-foreground)]">Listed antonyms for <strong>${esc(r.wordB)}</strong>: ${esc(r.bAntHints.join(', '))}</div>` : '';
+          resultHtml = `
+            <div id="antPairResult" class="rounded-xl border tone-error px-3.5 py-3 space-y-2.5 anim-pop">
+              <div class="flex flex-wrap items-center justify-between gap-2.5">
+                <div class="min-w-0 space-y-1">
+                  <div class="text-sm font-semibold tone-error-text">“${esc(r.wordA)}” and “${esc(r.wordB)}” are not listed as antonyms</div>
+                  <p class="text-xs text-[var(--muted-foreground)]">Checked curated pairs, your vocabulary, offline lexicon, and online dictionary APIs. If you consider them valid antonyms, press Accept.</p>
+                </div>
+                ${renderAcceptBtnHtml('antPairAcceptBtn', 'Accept')}
+              </div>
+              ${hintA}${hintB}
+              ${isQuizMode ? renderInlineRestoreBanner('antPairRestoreStreakBtn') : ''}
+              ${isRecallMode ? renderModeScheduleGrid('ant-pair-rate-step', r.wordA) : ''}
+            </div>`;
+        }
+      }
+
+      const histHtml = (pc.history && pc.history.length)
+        ? `<div class="pt-2 border-t border-[var(--border)] space-y-1.5">
+             <div class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Recent Pair Checks</div>
+             <div class="flex flex-wrap gap-1.5">
+               ${pc.history.slice(0, 6).map(h => {
+                 const cls = h.status === 'correct' || h.status === 'accepted' ? 'tone-success tone-success-text' : 'tone-error tone-error-text';
+                 const icon = h.status === 'accepted' ? '✓ Accepted' : (h.status === 'correct' ? '✓' : '✗');
+                 return `<span class="px-2 py-0.5 rounded-full border text-[11px] font-medium ${cls}">${esc(icon)} ${esc(h.wordA)} ↔ ${esc(h.wordB)}</span>`;
+               }).join('')}
+             </div>
+           </div>`
+        : '';
+
+      return `
+        <section id="antonymPairCheckerCard" class="card-surface rounded-2xl p-4 sm:p-5 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border)]">
+            <div>
+              <h3 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">Check Your Own Antonym Pair</h3>
+              <p class="text-xs text-[var(--muted-foreground)]">Enter two words (e.g. deteriorate &amp; ameliorate). Verified bidirectionally across local &amp; online dictionaries.</p>
+            </div>
+            ${renderStudyModeBadge(antonyms.studyMode)}
+          </div>
+          <form id="antonymPairCheckForm" class="space-y-2.5">
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+              <input id="antPairWordA" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+                value="${esc(pc.wordA)}" placeholder="First word, e.g. deteriorate"
+                class="flex-1 min-w-[140px] px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />
+              <span class="text-sm font-semibold text-[var(--muted-foreground)] shrink-0" aria-hidden="true">↔</span>
+              <input id="antPairWordB" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+                value="${esc(pc.wordB)}" placeholder="Second word, e.g. ameliorate"
+                class="flex-1 min-w-[140px] px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />
+              <button id="antPairCheckBtn" type="submit" ${pc.loading ? 'disabled' : ''} class="px-4 py-2 rounded-xl border text-xs sm:text-sm font-semibold btn-tone btn-tone-antonyms shrink-0">
+                ${pc.loading ? 'Checking...' : 'Check Pair'}
+              </button>
+              <button id="antPairClearBtn" type="button" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)] shrink-0">Clear</button>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs text-[var(--muted-foreground)] cursor-pointer select-none">
+              <input id="antPairRememberChk" type="checkbox" ${pc.remember ? 'checked' : ''} />
+              <span>Remember accepted pairs for future checks</span>
+            </label>
+          </form>
+          ${resultHtml}
+          ${histHtml}
+        </section>`;
+    }
+
+    function renderAntonymsView() {
+      if (antonyms.questionType !== 'pair_check' && !antonyms.question) {
+        buildAntonymQuestion();
+      }
+      const allPairs = getAntonymPairs();
+      const customCount = allPairs.filter(p => p.category === 'custom').length;
+      const isRecallMode = antonyms.studyMode === 'recall';
+      const isQuizMode = antonyms.studyMode === 'quiz';
+      const decks = [
+        { id: 'all', label: `All Pairs (${allPairs.length})` },
+        { id: 'academic', label: 'Academic' },
+        { id: 'business', label: 'Business' },
+        { id: 'descriptive', label: 'Descriptive' },
+        ...(customCount > 0 ? [{ id: 'custom', label: `My Custom & Accepted (${customCount})` }] : [])
+      ];
+      const qTypes = [
+        { id: 'mixed', label: 'Mixed' },
+        { id: 'pairing', label: 'Pairing' },
+        { id: 'blank', label: 'Blank Fill' },
+        { id: 'pick', label: 'Pick Antonym' },
+        { id: 'odd', label: 'True Pair' },
+        { id: 'pair_check', label: 'Check My Pair' }
+      ];
+
+      let stageHtml = '';
+      if (antonyms.questionType !== 'pair_check' && antonyms.question) {
+        const q = antonyms.question;
+        const typeLabelMap = { pairing: 'Antonym Pairing', blank: 'Blank Filling', pick: 'Pick the Antonym', odd: 'True Antonym Pair' };
+
+        if (q.type === 'pairing' && antonyms.pairing) {
+          const pg = antonyms.pairing;
+          const leftHtml = pg.leftItems.map((it, idx) => {
+            const isSel = pg.selectedLeft === idx;
+            const isWrong = pg.wrongFlash && pg.wrongFlash.leftIdx === idx;
+            const cls = it.matched ? 'tone-success is-matched' : (isWrong ? 'is-wrong anim-shake' : (isSel ? 'is-selected' : ''));
+            return `<button type="button" data-ant-pair-left="${idx}" ${it.matched || pg.completed ? 'disabled' : ''} class="pair-tile w-full text-left px-3 py-2.5 rounded-xl flex flex-col gap-0.5 ${cls}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-sm sm:text-base">${esc(it.word)}</span>
+                ${it.matched ? '<span class="text-xs tone-success-text font-semibold">✓</span>' : (it.pos ? `<span class="text-[11px] text-[var(--muted-foreground)]">${esc(it.pos)}</span>` : '')}
+              </div>
+              ${(!isRecallMode || pg.completed) && it.zhTW ? `<span class="text-[11px] text-[var(--muted-foreground)] truncate">${esc(it.zhTW)}</span>` : ''}
+            </button>`;
+          }).join('');
+          const rightHtml = pg.rightItems.map((it, idx) => {
+            const isSel = pg.selectedRight === idx;
+            const isWrong = pg.wrongFlash && pg.wrongFlash.rightIdx === idx;
+            const cls = it.matched ? 'tone-success is-matched' : (isWrong ? 'is-wrong anim-shake' : (isSel ? 'is-selected' : ''));
+            return `<button type="button" data-ant-pair-right="${idx}" ${it.matched || pg.completed ? 'disabled' : ''} class="pair-tile w-full text-left px-3 py-2.5 rounded-xl flex flex-col gap-0.5 ${cls}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-sm sm:text-base">${esc(it.word)}</span>
+                ${it.matched ? '<span class="text-xs tone-success-text font-semibold">✓</span>' : (it.pos ? `<span class="text-[11px] text-[var(--muted-foreground)]">${esc(it.pos)}</span>` : '')}
+              </div>
+              ${(!isRecallMode || pg.completed) && it.zhTW ? `<span class="text-[11px] text-[var(--muted-foreground)] truncate">${esc(it.zhTW)}</span>` : ''}
+            </button>`;
+          }).join('');
+
+          let footHtml = '';
+          if (pg.completed) {
+            const bannerCls = (pg.mistakes === 0 || pg.acceptedOverride) ? 'tone-success' : 'tone-warning';
+            const bannerTxt = pg.acceptedOverride
+              ? '✓ Accepted as correct!'
+              : (pg.mistakes === 0 ? '✓ All 4 antonym pairs matched on the first try!' : (pg.revealedByUser ? 'All pairs revealed below.' : `Matched all 4 pairs (${pg.mistakes} mistake${pg.mistakes === 1 ? '' : 's'}).`));
+            const showAccept = isRecallMode && (pg.mistakes > 0 || pg.revealedByUser) && !pg.acceptedOverride;
+            footHtml = `
+              <div class="mt-4 pt-3.5 border-t border-[var(--border)] space-y-3 anim-enter">
+                <div class="rounded-xl border ${bannerCls} px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                  <span class="font-semibold">${esc(bannerTxt)}</span>
+                  ${showAccept ? renderAcceptBtnHtml('antPairingAcceptBtn', 'Accept') : ''}
+                </div>
+                ${isRecallMode ? renderModeScheduleGrid('ant-rate-step', pg.pairs[0]?.a?.word || '') : ''}
+                <div class="flex flex-wrap gap-2">
+                  <button id="antNextBtn" type="button" class="flex-1 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold hover:opacity-95" style="background: var(--primary); color: var(--primary-foreground);">Next question →</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  ${pg.pairs.map(p => `<div class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 flex items-center justify-between gap-2"><span class="font-semibold">${esc(p.a.word)} ↔ ${esc(p.b.word)}</span><span class="text-[var(--muted-foreground)] truncate">${esc(p.a.zhTW || '')} / ${esc(p.b.zhTW || '')}</span></div>`).join('')}
+                </div>
+              </div>`;
+          } else if (isRecallMode) {
+            footHtml = `<div class="mt-4 flex justify-end"><button id="antPairingRevealBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)]">Reveal All Pairs</button></div>`;
+          }
+
+          stageHtml = `
+            <section class="card-surface rounded-2xl p-4 sm:p-6 anim-enter">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full border font-semibold btn-tone btn-tone-antonyms">${esc(typeLabelMap.pairing)}</span>
+                  <span class="tabular-nums font-medium">Matched: ${pg.matchedCount}/${pg.leftItems.length} · Mistakes: ${pg.mistakes}</span>
+                </div>
+                ${renderStudyModeBadge(antonyms.studyMode)}
+              </div>
+              <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mb-3">Tap one word on the left and its opposite (antonym) on the right.</p>
+              <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
+                <div class="space-y-2">${leftHtml}</div>
+                <div class="space-y-2">${rightHtml}</div>
+              </div>
+              ${isQuizMode ? renderInlineRestoreBanner('antRestoreStreakBtn') : ''}
+              ${footHtml}
+            </section>`;
+        } else {
+          // blank / pick / odd
+          const solved = isRecallMode ? antonyms.recallRevealed : antonyms.solved;
+          const isRight = isRecallMode ? (antonyms.recallCheckResult === 'exact' || antonyms.recallCheckResult === 'accepted') : !!antonyms.isCorrect;
+          let promptHtml = '';
+          if (q.type === 'blank') {
+            const blankDisplay = solved ? esc(q.cloze.target) : '______';
+            const blankCls = solved
+              ? (isRight ? 'tone-success tone-success-text border-solid' : 'tone-error tone-error-text border-solid')
+              : 'border-dashed border-[var(--tone-cyan)]';
+            promptHtml = `
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+                <span>${esc(isRecallMode ? 'Type the antonym that fills the blank:' : 'Choose the antonym that fills the blank:')}</span>
+                <span class="px-2 py-0.5 rounded-md tone-muted-badge font-medium text-[var(--foreground)]">Opposite of: ${esc(q.promptSide.word)}</span>
+              </div>
+              <p class="text-lg sm:text-xl leading-relaxed font-medium text-[var(--foreground)]">
+                ${esc(q.cloze.before)}<span class="inline-block px-2.5 py-0.5 mx-0.5 rounded-lg border ${blankCls} font-semibold align-baseline">${blankDisplay}</span>${esc(q.cloze.after)}
+              </p>`;
+          } else if (q.type === 'odd') {
+            promptHtml = isRecallMode
+              ? `<div class="text-xs font-medium text-[var(--muted-foreground)]">Type a true antonym (opposite) for:</div>
+                 <div class="flex flex-wrap items-center gap-2.5">
+                   <span class="text-2xl sm:text-3xl font-semibold">${esc(q.promptSide.word)}</span>
+                   ${speakBtnHtml(q.promptSide.word, 'Hear')}
+                   ${q.promptSide.pos ? `<span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs font-medium">${esc(q.promptSide.pos)}</span>` : ''}
+                 </div>
+                 ${q.promptSide.def ? `<p class="text-sm text-[var(--muted-foreground)]">${esc(q.promptSide.def)}</p>` : ''}`
+              : `<div class="text-xs font-medium text-[var(--muted-foreground)]">Which pair consists of true antonyms (opposite meanings)?</div>`;
+          } else {
+            promptHtml = `
+              <div class="text-xs font-medium text-[var(--muted-foreground)]">${esc(isRecallMode ? 'Type an antonym (opposite in meaning) for:' : 'Choose the antonym (opposite in meaning) for:')}</div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <span class="text-2xl sm:text-3xl font-semibold tracking-tight">${esc(q.promptSide.word)}</span>
+                ${speakBtnHtml(q.promptSide.word, 'Hear')}
+                ${q.promptSide.pos ? `<span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs font-medium">${esc(q.promptSide.pos)}</span>` : ''}
+                ${q.promptSide.ipa ? `<span class="text-xs font-mono text-[var(--muted-foreground)]">${esc(q.promptSide.ipa)}</span>` : ''}
+              </div>
+              ${q.promptSide.def ? `<p class="text-sm text-[var(--muted-foreground)]">${esc(q.promptSide.def)}</p>` : ''}`;
+          }
+
+          const hintHtml = (!solved && q.zhHint)
+            ? (antonyms.showHint
+              ? `<div class="rounded-lg border tone-primary-soft px-3 py-2 text-xs text-[var(--foreground)]"><strong style="color: var(--primary);">Hint:</strong> ${esc(q.zhHint)}</div>`
+              : `<div><button id="antHintBtn" type="button" class="text-xs font-medium underline hover:opacity-80" style="color: var(--tone-cyan);">Show Chinese hint</button></div>`)
+            : '';
+
+          let interactionHtml = '';
+          if (isRecallMode) {
+            if (!solved) {
+              const rHints = [];
+              if (antonyms.recallHintLevel >= 1) rHints.push(`Starts with <strong>${esc(q.ansSide.word[0])}</strong> · ${q.ansSide.word.length} letter(s)`);
+              if (antonyms.recallHintLevel >= 2 && q.ansSide.zhTW) rHints.push(`Chinese meaning: <strong>${esc(q.ansSide.zhTW)}</strong>`);
+              interactionHtml = `
+                <div class="mt-4 space-y-2.5">
+                  ${rHints.length ? `<div class="rounded-lg border tone-primary-soft px-3 py-2 text-xs space-y-1">${rHints.map(l => `<div>${l}</div>`).join('')}</div>` : ''}
+                  <form id="antonymRecallForm" class="flex flex-wrap gap-2">
+                    <input id="antonymRecallInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+                      value="${esc(antonyms.recallTyped)}" placeholder="Type the antonym..."
+                      class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm sm:text-base" />
+                    <button type="submit" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold hover:opacity-90" style="background: var(--tone-amber); color: #161108;">Check</button>
+                  </form>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button id="antRecallHintBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)]">Hint ${antonyms.recallHintLevel}/2</button>
+                    <button id="antRecallRevealBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)]">Reveal Answer</button>
+                  </div>
+                </div>`;
+            }
+          } else {
+            const optsHtml = (q.options || []).map((opt, idx) => {
+              const isPicked = antonyms.selectedIdx === idx;
+              let cls = 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--tone-cyan)]';
+              let tag = '';
+              if (solved) {
+                if (opt.isAnswer) { cls = 'tone-success'; tag = '<span class="text-xs font-semibold tone-success-text shrink-0">✓ Correct</span>'; }
+                else if (isPicked) { cls = 'tone-error'; tag = '<span class="text-xs font-semibold tone-error-text shrink-0">✗ Chosen</span>'; }
+                else { cls = 'border-[var(--border)] bg-[var(--background)] opacity-75'; }
+              }
+              const mainLbl = opt.label || opt.word;
+              const subLbl = solved ? (opt.zhHint || opt.zhTW || '') : (opt.pos || '');
+              return `<button type="button" data-ant-choice="${idx}" ${solved ? 'disabled' : ''} class="w-full text-left px-3.5 py-3 rounded-xl border transition-colors flex items-start gap-2.5 ${cls}">
+                <kbd class="kbd mt-0.5 shrink-0">${idx + 1}</kbd>
+                <div class="flex-1 min-w-0">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-semibold text-sm sm:text-base">${esc(mainLbl)}</span>
+                    ${tag}
+                  </div>
+                  ${subLbl ? `<div class="text-xs text-[var(--muted-foreground)] mt-0.5">${esc(subLbl)}</div>` : ''}
+                </div>
+              </button>`;
+            }).join('');
+            interactionHtml = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4">${optsHtml}</div>`;
+          }
+
+          let postHtml = '';
+          if (solved) {
+            let fb = '';
+            if (isRecallMode) {
+              const cr = antonyms.recallCheckResult;
+              if (cr === 'exact') {
+                fb = `<div class="rounded-xl border tone-success px-3.5 py-2.5 text-sm font-semibold tone-success-text">${antonyms.recallAltSpelling ? `✓ Valid antonym accepted: “${esc(antonyms.recallTyped.trim())}” (target: “${esc(q.ansSide.word)}”)` : `✓ Exact match — “${esc(q.ansSide.word)}”`}</div>`;
+              } else if (cr === 'accepted') {
+                fb = `<div class="rounded-xl border tone-success px-3.5 py-2.5 text-sm font-semibold tone-success-text">✓ Counted as correct! Accepted ${antonyms.recallTyped.trim() ? `“${esc(antonyms.recallTyped.trim())}”` : 'your answer'} for “${esc(q.ansSide.word)}”.</div>`;
+              } else if (cr === 'close') {
+                fb = `<div class="rounded-xl border tone-warning px-3.5 py-2.5 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2"><span><strong class="tone-warning-text">Very close!</strong> You typed <code class="font-mono">${esc(antonyms.recallTyped)}</code> — target is <strong>“${esc(q.ansSide.word)}”</strong>.</span>${renderAcceptBtnHtml('antRecallAcceptBtn')}</div>`;
+              } else if (cr === 'miss') {
+                fb = `<div class="rounded-xl border tone-error px-3.5 py-2.5 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2"><span><strong class="tone-error-text">Not quite.</strong> ${antonyms.recallTyped.trim() ? `You typed <code class="font-mono">${esc(antonyms.recallTyped)}</code> — expected <strong>“${esc(q.ansSide.word)}”</strong>.` : `Expected <strong>“${esc(q.ansSide.word)}”</strong>.`}</span>${renderAcceptBtnHtml('antRecallAcceptBtn')}</div>`;
+              } else {
+                fb = `<div class="rounded-xl border tone-primary-soft px-3.5 py-2.5 text-sm font-semibold" style="color: var(--primary);">Answer: “${esc(q.ansSide.word)}”</div>`;
+              }
+            } else {
+              fb = `<div class="rounded-xl border ${isRight ? 'tone-success' : 'tone-error'} px-3.5 py-2.5 text-sm font-semibold ${isRight ? 'tone-success-text' : 'tone-error-text'}">${isRight ? `✓ Correct — “${esc(q.type === 'odd' ? `${q.pair.a.word} ↔ ${q.pair.b.word}` : q.ansSide.word)}”` : `✗ Not quite — the answer is “${esc(q.type === 'odd' ? `${q.pair.a.word} ↔ ${q.pair.b.word}` : q.ansSide.word)}”`}</div>`;
+            }
+
+            postHtml = `
+              <div class="mt-4 pt-4 border-t border-[var(--border)] space-y-3 anim-enter">
+                ${fb}
+                ${isRecallMode ? renderModeScheduleGrid('ant-rate-step', q.ansSide?.word || '') : ''}
+                ${renderAntonymPairDetailsCard(q.pair)}
+                <div class="flex justify-end">
+                  <button id="antNextBtn" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold hover:opacity-95" style="background: var(--primary); color: var(--primary-foreground);">Next question →</button>
+                </div>
+              </div>`;
+          }
+
+          stageHtml = `
+            <section class="card-surface rounded-2xl p-4 sm:p-6 anim-enter">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+                <span class="px-2 py-0.5 rounded-full border font-semibold btn-tone btn-tone-antonyms">${esc(typeLabelMap[q.type] || 'Antonyms')}</span>
+                ${renderStudyModeBadge(antonyms.studyMode)}
+              </div>
+              <div class="space-y-3">
+                ${promptHtml}
+                ${hintHtml}
+              </div>
+              ${interactionHtml}
+              ${isQuizMode ? renderInlineRestoreBanner('antRestoreStreakBtn') : ''}
+              ${postHtml}
+            </section>`;
+        }
+      }
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          ${renderStudyModeSwitcher('antonym', antonyms.studyMode)}
+          <span class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] tabular-nums font-medium">
+            ${isQuizMode ? `Quiz Streak: ${state.stats.streak || 0} · ` : ''}Score: ${antonyms.sessionCorrect}/${antonyms.sessionTotal} · Streak: ${antonyms.sessionStreak}
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${qTypes.map(qt => {
+              const active = antonyms.questionType === qt.id;
+              return `<button type="button" data-ant-type="${qt.id}" class="px-2.5 py-1.5 rounded-lg border font-medium transition-colors ${active ? 'btn-tone btn-tone-antonyms font-semibold' : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">${esc(qt.label)}</button>`;
+            }).join('')}
+          </div>
+          ${antonyms.questionType !== 'pair_check' ? `
+            <select id="antonymDeckSelect" aria-label="Antonym deck" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium">
+              ${decks.map(d => `<option value="${esc(d.id)}" ${antonyms.deckFilter === d.id ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}
+            </select>` : ''}
+        </div>
+        ${antonyms.questionType === 'pair_check' ? renderAntonymPairCheckerCard() : `${stageHtml}${renderAntonymPairCheckerCard()}`}`;
     }
 
     /* ================================================================
@@ -9886,6 +12033,7 @@
       if (activeTab === 'quiz') main.innerHTML = renderQuizView(false);
       else if (activeTab === 'practice') main.innerHTML = renderQuizView(true);
       else if (activeTab === 'distinguish') main.innerHTML = renderDistinguishView();
+      else if (activeTab === 'antonyms') main.innerHTML = renderAntonymsView();
       else if (activeTab === 'recall') {
         main.innerHTML = renderRecallView();
         const inp = document.getElementById('recallInput');
@@ -9960,6 +12108,7 @@
       document.querySelectorAll('[data-tab-switch]').forEach(b => b.onclick = () => { activeTab = b.dataset.tabSwitch; render(); });
 
       // Synonyms Distinguish
+      document.querySelectorAll('[data-distinguish-study-mode]').forEach(b => b.onclick = () => setDistinguishStudyMode(b.dataset.distinguishStudyMode));
       const ddSel = document.getElementById('distinguishDeckSelect');
       if (ddSel) ddSel.onchange = () => { distinguish.deckFilter = ddSel.value; buildDistinguishQuestion(); render(); };
       const dmSel = document.getElementById('distinguishModeSelect');
@@ -9969,12 +12118,75 @@
       const dhBtn = document.getElementById('distinguishHintBtn');
       if (dhBtn) dhBtn.onclick = () => { distinguish.showHint = true; render(); };
       document.querySelectorAll('[data-distinguish-choice]').forEach(b => b.onclick = () => selectDistinguishChoice(b.dataset.distinguishChoice));
+      const drf = document.getElementById('distinguishRecallForm');
+      if (drf) drf.onsubmit = (e) => { e.preventDefault(); checkDistinguishRecall(document.getElementById('distinguishRecallInput')?.value || ''); };
+      const drh = document.getElementById('distinguishRecallHintBtn');
+      if (drh) drh.onclick = () => { const i = document.getElementById('distinguishRecallInput'); if (i) distinguish.recallTyped = i.value; distinguish.recallHintLevel = Math.min(2, (distinguish.recallHintLevel || 0) + 1); render(); };
+      const drr = document.getElementById('distinguishRecallRevealBtn');
+      if (drr) drr.onclick = revealDistinguishRecall;
+      const dra = document.getElementById('distinguishRecallAcceptBtn');
+      if (dra) dra.onclick = acceptDistinguishRecall;
+      document.querySelectorAll('[data-distinguish-rate-step]').forEach(b => b.onclick = () => rateDistinguishRecall(b.dataset.distinguishRateStep));
+      const drsb = document.getElementById('distinguishRestoreStreakBtn');
+      if (drsb) drsb.onclick = restoreAnswerStreak;
       const dDrill = document.getElementById('distinguishDrillBtn');
       if (dDrill) dDrill.onclick = () => { buildDistinguishQuestion({ samePair: true }); render(); };
       const dComp = document.getElementById('distinguishToggleCompBtn');
       if (dComp) dComp.onclick = () => { distinguish.showComparison = !distinguish.showComparison; render(); };
       const dNext = document.getElementById('distinguishNextBtn');
       if (dNext) dNext.onclick = () => { buildDistinguishQuestion(); render(); };
+
+      // Antonyms Testing
+      document.querySelectorAll('[data-antonym-study-mode]').forEach(b => b.onclick = () => setAntonymsStudyMode(b.dataset.antonymStudyMode));
+      document.querySelectorAll('[data-ant-type]').forEach(b => b.onclick = () => {
+        antonyms.questionType = b.dataset.antType;
+        if (antonyms.questionType !== 'pair_check') buildAntonymQuestion({ forceType: antonyms.questionType });
+        render();
+      });
+      const antDeck = document.getElementById('antonymDeckSelect');
+      if (antDeck) antDeck.onchange = () => { antonyms.deckFilter = antDeck.value; buildAntonymQuestion(); render(); };
+      document.querySelectorAll('[data-ant-pair-left]').forEach(b => b.onclick = () => selectAntonymPairTile('left', Number(b.dataset.antPairLeft)));
+      document.querySelectorAll('[data-ant-pair-right]').forEach(b => b.onclick = () => selectAntonymPairTile('right', Number(b.dataset.antPairRight)));
+      const antPairRev = document.getElementById('antPairingRevealBtn');
+      if (antPairRev) antPairRev.onclick = revealAntonymPairing;
+      const antPairAcc = document.getElementById('antPairingAcceptBtn');
+      if (antPairAcc) antPairAcc.onclick = acceptAntonymPairing;
+      document.querySelectorAll('[data-ant-choice]').forEach(b => b.onclick = () => selectAntonymChoice(Number(b.dataset.antChoice)));
+      const antHint = document.getElementById('antHintBtn');
+      if (antHint) antHint.onclick = () => { antonyms.showHint = true; render(); };
+      const antRecForm = document.getElementById('antonymRecallForm');
+      if (antRecForm) antRecForm.onsubmit = (e) => { e.preventDefault(); checkAntonymRecall(document.getElementById('antonymRecallInput')?.value || ''); };
+      const antRecHint = document.getElementById('antRecallHintBtn');
+      if (antRecHint) antRecHint.onclick = () => { const i = document.getElementById('antonymRecallInput'); if (i) antonyms.recallTyped = i.value; antonyms.recallHintLevel = Math.min(2, (antonyms.recallHintLevel || 0) + 1); render(); };
+      const antRecRev = document.getElementById('antRecallRevealBtn');
+      if (antRecRev) antRecRev.onclick = revealAntonymRecall;
+      const antRecAcc = document.getElementById('antRecallAcceptBtn');
+      if (antRecAcc) antRecAcc.onclick = acceptAntonymRecall;
+      document.querySelectorAll('[data-ant-rate-step]').forEach(b => b.onclick = () => rateAntonymRecall(b.dataset.antRateStep));
+      const antNext = document.getElementById('antNextBtn');
+      if (antNext) antNext.onclick = () => { buildAntonymQuestion(); render(); };
+      const antRsb = document.getElementById('antRestoreStreakBtn');
+      if (antRsb) antRsb.onclick = restoreAnswerStreak;
+
+      // Antonym Pair Checker
+      const apA = document.getElementById('antPairWordA');
+      if (apA) apA.oninput = () => { antonyms.pairCheck.wordA = apA.value; };
+      const apB = document.getElementById('antPairWordB');
+      if (apB) apB.oninput = () => { antonyms.pairCheck.wordB = apB.value; };
+      const apRem = document.getElementById('antPairRememberChk');
+      if (apRem) apRem.onchange = () => { antonyms.pairCheck.remember = apRem.checked; };
+      const apForm = document.getElementById('antonymPairCheckForm');
+      if (apForm) apForm.onsubmit = (e) => {
+        e.preventDefault();
+        checkUserAntonymPair(document.getElementById('antPairWordA')?.value || '', document.getElementById('antPairWordB')?.value || '');
+      };
+      const apClear = document.getElementById('antPairClearBtn');
+      if (apClear) apClear.onclick = () => { antonyms.pairCheck.wordA = ''; antonyms.pairCheck.wordB = ''; antonyms.pairCheck.result = null; antonyms.pairCheck.loading = false; render(); };
+      const apAcc = document.getElementById('antPairAcceptBtn');
+      if (apAcc) apAcc.onclick = acceptUserAntonymPair;
+      const apRsb = document.getElementById('antPairRestoreStreakBtn');
+      if (apRsb) apRsb.onclick = restoreAnswerStreak;
+      document.querySelectorAll('[data-ant-pair-rate-step]').forEach(b => b.onclick = () => rateAntonymPairCheckRecall(b.dataset.antPairRateStep));
 
       // Active Recall
       document.querySelectorAll('[data-recall-style]').forEach(b => b.onclick = () => { state.recallStyle = b.dataset.recallStyle; recall.revealed = false; recall.checkResult = null; recall.matchedSyn = null; recall.pendingAttempt = null; saveState(); render(); });
@@ -11027,13 +13239,39 @@
         else if (curQ.solved && (e.key === 'Enter' || e.key === 'ArrowRight')) { e.preventDefault(); buildQuestion(null, isPrac); render(); }
         else if (curQ.solved && e.key.toLowerCase() === 'e') { e.preventDefault(); toggleAllIncorrectInline(isPrac); }
       } else if (activeTab === 'distinguish') {
-        if (['1','2'].includes(e.key) && distinguish.selectedSlot === null && distinguish.question) {
+        if (distinguish.studyMode === 'recall') {
+          if (e.key === ' ' && !distinguish.recallRevealed && distinguish.question) { e.preventDefault(); revealDistinguishRecall(); }
+          else if (distinguish.recallRevealed) {
+            const step = SCHEDULE_STEPS.find(s => s.key === e.key);
+            if (step) { e.preventDefault(); rateDistinguishRecall(step.id); }
+            else if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); buildDistinguishQuestion(); render(); }
+            else if (e.key.toLowerCase() === 'c') { e.preventDefault(); distinguish.showComparison = !distinguish.showComparison; render(); }
+          }
+        } else if (['1','2'].includes(e.key) && distinguish.selectedSlot === null && distinguish.question) {
           const slot = distinguish.order[Number(e.key) - 1];
           if (slot) { e.preventDefault(); selectDistinguishChoice(slot); }
         } else if (distinguish.selectedSlot !== null && (e.key === 'Enter' || e.key === 'ArrowRight')) {
           e.preventDefault(); buildDistinguishQuestion(); render();
         } else if (distinguish.selectedSlot !== null && e.key.toLowerCase() === 'c') {
           e.preventDefault(); distinguish.showComparison = !distinguish.showComparison; render();
+        }
+      } else if (activeTab === 'antonyms') {
+        if (antonyms.questionType === 'pair_check') return;
+        if (antonyms.studyMode === 'recall') {
+          if (e.key === ' ' && !antonyms.recallRevealed && antonyms.question) {
+            e.preventDefault();
+            if (antonyms.question.type === 'pairing') revealAntonymPairing();
+            else revealAntonymRecall();
+          } else if (antonyms.recallRevealed) {
+            const step = SCHEDULE_STEPS.find(s => s.key === e.key);
+            if (step) { e.preventDefault(); rateAntonymRecall(step.id); }
+            else if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); buildAntonymQuestion(); render(); }
+          }
+        } else if (['1','2','3','4'].includes(e.key) && !antonyms.solved && antonyms.question && antonyms.question.type !== 'pairing') {
+          const idx = Number(e.key) - 1;
+          if (antonyms.question.options && antonyms.question.options[idx]) { e.preventDefault(); selectAntonymChoice(idx); }
+        } else if (antonyms.solved && (e.key === 'Enter' || e.key === 'ArrowRight')) {
+          e.preventDefault(); buildAntonymQuestion(); render();
         }
       } else if (activeTab === 'recall') {
         if (e.key === ' ' && !recall.revealed && recall.currentId) { e.preventDefault(); recall.revealed = true; recall.pendingAttempt = { ts: Date.now(), mode: state.recallStyle, result: 'flip', typed: '' }; render(); }
