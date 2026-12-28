@@ -629,6 +629,16 @@
                 <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">Tenses · Conditionals · Passive · Clauses · Inversion</span>
               </span>
             </button>
+            <button type="button" data-section-pick="sentenceStructure" class="section-menu-item" style="--sec-c: var(--tone-amber);">
+              <span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style="background: var(--tone-amber);" aria-hidden="true"></span>
+              <span class="min-w-0 flex-1">
+                <span class="flex items-center gap-2">
+                  <span class="text-xs sm:text-sm font-semibold text-[var(--foreground)]">Sentence Structure</span>
+                  <span class="section-menu-check">Active</span>
+                </span>
+                <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">Inversion · Rhetorical Questions · Clefts · Participles · Variety</span>
+              </span>
+            </button>
             <button type="button" data-section-pick="paper4" class="section-menu-item" style="--sec-c: var(--tone-rose);">
               <span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style="background: var(--tone-rose);" aria-hidden="true"></span>
               <span class="min-w-0 flex-1">
@@ -662,6 +672,14 @@
                 <span>Scan Image</span>
               </span>
               <span class="text-xs text-[var(--muted-foreground)]">OCR</span>
+            </button>
+            <div class="my-1 border-t border-[var(--border)]"></div>
+            <button id="settingsRemoveDataBtn" type="button" class="settings-item" style="color: var(--error);" title="Permanently remove all local WordWise data">
+              <span class="inline-flex items-center gap-2">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                <span>Remove Data</span>
+              </span>
+              <span class="text-[11px] opacity-80">Reset</span>
             </button>
           </div>
         </div>
@@ -1043,6 +1061,57 @@
         <button id="closeAuthModal" type="button" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-label="Close">✕</button>
       </div>
       <div id="authModalBody" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- Permanent Remove Data Modal (Full Red Danger Screen + 10s Lock) -->
+  <div id="removeDataModal" class="hidden fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto p-4 py-6"
+    style="background: rgba(127, 17, 17, 0.94); -webkit-overflow-scrolling: touch;"
+    role="dialog" aria-modal="true" aria-labelledby="removeDataTitle">
+    <div class="rounded-2xl w-full max-w-md p-5 sm:p-6 anim-pop space-y-4"
+      style="background: #2b090b; border: 2px solid #ef4444; color: #fef2f2; margin: auto 0; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.55); color: #fca5a5;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </div>
+          <div>
+            <h2 id="removeDataTitle" class="text-base font-bold tracking-wide" style="color: #fecaca;">PERMANENT DATA REMOVAL</h2>
+            <p class="text-[11px]" style="color: #fca5a5;">Action locked for 10 seconds to prevent accidents</p>
+          </div>
+        </div>
+        <button id="closeRemoveDataModalBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-sm font-semibold hover:opacity-80" style="color: #fecaca; border: 1px solid rgba(239, 68, 68, 0.45);" aria-label="Cancel and close">✕</button>
+      </div>
+
+      <div class="rounded-xl p-3.5 text-xs sm:text-sm font-semibold leading-relaxed" style="background: rgba(220, 38, 38, 0.25); border: 1px solid #ef4444; color: #fee2e2;">
+        WARNING: This is a permanent, lasting action that is completely IRREVERSIBLE.
+      </div>
+
+      <div class="space-y-2 text-xs leading-relaxed" style="color: #fecaca;">
+        <p class="font-semibold">All local WordWise data on this device will be permanently erased:</p>
+        <ul class="space-y-1 pl-4" style="list-style: disc; color: #fca5a5;">
+          <li>All saved words, custom &amp; Gemini-imported dictionary entries</li>
+          <li>All folders, Quiz / Practice / Recall history, streaks &amp; stats</li>
+          <li>All Notes, cached dictionary lookups &amp; custom antonym pairs</li>
+          <li>All Separated Study Sections progress, notes &amp; imports (including Sentence Structure)</li>
+        </ul>
+        <p class="pt-1" style="color: #fde68a;">Tip: Cancel and download a JSON backup from the Sync button first if you might ever want your data back.</p>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-xs font-medium" style="color: #fecaca;">
+          <span id="removeDataCountdownText">Safety freeze active — wait 10s before confirming…</span>
+          <span id="removeDataCountdownNum" class="tabular-nums font-bold">10s</span>
+        </div>
+        <div class="w-full h-2 rounded-full overflow-hidden" style="background: rgba(239, 68, 68, 0.2);">
+          <div id="removeDataBar" class="h-full rounded-full transition-all duration-1000 ease-linear" style="width: 100%; background: #ef4444;"></div>
+        </div>
+      </div>
+
+      <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-2 border-t" style="border-color: rgba(239, 68, 68, 0.35);">
+        <button id="cancelRemoveDataBtn" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold hover:opacity-90" style="background: #f5f5f4; color: #111827;">Cancel — Keep My Data</button>
+        <button id="confirmRemoveDataBtn" type="button" disabled class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-opacity disabled:opacity-45 disabled:cursor-not-allowed" style="background: #dc2626; color: #ffffff; border: 1px solid #f87171;">Wait 10s to Remove All Data</button>
+      </div>
     </div>
   </div>
 
@@ -3282,6 +3351,7 @@
         proficiency: { completedIds: [], correct: 0, total: 0, customItems: [] },
         prepositions: { completedIds: [], correct: 0, total: 0, customItems: [] },
         grammar: { completedIds: [], correct: 0, total: 0, customItems: [] },
+        sentenceStructure: { completedIds: [], correct: 0, total: 0, customItems: [] },
         paper4: { practicedIds: [], notes: {}, customItems: [] }
       },
       srs: {},
@@ -3459,6 +3529,7 @@
             proficiency: normBucket(rawExt.proficiency),
             prepositions: normBucket(rawExt.prepositions),
             grammar: normBucket(rawExt.grammar),
+            sentenceStructure: normBucket(rawExt.sentenceStructure),
             paper4: {
               practicedIds: Array.isArray(rawP4.practicedIds) ? [...new Set(rawP4.practicedIds.filter(x => typeof x === 'string' && x))].slice(0, 500) : [],
               notes: cleanNotes,
@@ -3539,7 +3610,7 @@
     function hasMeaningfulProgress(st) {
       const s = summarizeProgress(st);
       const ex = st.extStudy || {};
-      const hasExt = ['proficiency', 'prepositions', 'grammar'].some(k => {
+      const hasExt = ['proficiency', 'prepositions', 'grammar', 'sentenceStructure'].some(k => {
         const b = ex[k];
         return b && ((b.total || 0) > 0 || (b.completedIds?.length || 0) > 0 || (b.customItems?.length || 0) > 0);
       }) || !!(ex.paper4 && ((ex.paper4.practicedIds?.length || 0) > 0 || (ex.paper4.customItems?.length || 0) > 0 || Object.keys(ex.paper4.notes || {}).some(k => String(ex.paper4.notes[k] || '').trim())));
@@ -3599,6 +3670,20 @@
           try {
             const tx = db.transaction(IDB_STORE, 'readwrite');
             tx.objectStore(IDB_STORE).put(val, key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch { resolve(false); }
+        });
+      } catch { return false; }
+    }
+    async function idbClearAll() {
+      try {
+        const db = await openVaultDb();
+        if (!db) return false;
+        return await new Promise((resolve) => {
+          try {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).clear();
             tx.oncomplete = () => resolve(true);
             tx.onerror = () => resolve(false);
           } catch { resolve(false); }
@@ -4125,6 +4210,7 @@
         proficiency: mergeExtBucket(lExt.proficiency, rExt.proficiency),
         prepositions: mergeExtBucket(lExt.prepositions, rExt.prepositions),
         grammar: mergeExtBucket(lExt.grammar, rExt.grammar),
+        sentenceStructure: mergeExtBucket(lExt.sentenceStructure, rExt.sentenceStructure),
         paper4: {
           practicedIds: [...new Set([...(Array.isArray(lp4.practicedIds) ? lp4.practicedIds : []), ...(Array.isArray(rp4.practicedIds) ? rp4.practicedIds : [])])].slice(0, 500),
           notes: p4Notes,
@@ -4711,17 +4797,228 @@
     }
     function closeAuthModal() { document.getElementById('authModal').classList.add('hidden'); }
 
+    // Permanent Remove Data controller (hidden inside Settings gear menu; 10s freeze + full red warning screen)
+    const REMOVE_DATA_WAIT_SECONDS = 10;
+    let removeDataCountdown = REMOVE_DATA_WAIT_SECONDS;
+    let removeDataTimer = null;
+    let removeDataBusy = false;
+
+    function updateRemoveDataUi() {
+      const txtEl = document.getElementById('removeDataCountdownText');
+      const numEl = document.getElementById('removeDataCountdownNum');
+      const barEl = document.getElementById('removeDataBar');
+      const btnEl = document.getElementById('confirmRemoveDataBtn');
+      const rem = Math.max(0, Math.ceil(removeDataCountdown));
+      const pct = Math.max(0, Math.min(100, Math.round((rem / REMOVE_DATA_WAIT_SECONDS) * 100)));
+      if (numEl) numEl.textContent = `${rem}s`;
+      if (barEl) barEl.style.width = `${pct}%`;
+      if (rem > 0) {
+        if (txtEl) txtEl.textContent = `Safety freeze active — wait ${rem}s before confirming…`;
+        if (btnEl) {
+          btnEl.disabled = true;
+          btnEl.textContent = `Wait ${rem}s to Remove All Data`;
+        }
+      } else {
+        if (txtEl) txtEl.textContent = 'Freeze complete — button unlocked. This action cannot be undone.';
+        if (btnEl) {
+          btnEl.disabled = removeDataBusy;
+          btnEl.textContent = removeDataBusy ? 'Removing Data…' : 'Permanently Remove All Data';
+        }
+      }
+    }
+
+    function openRemoveDataModal() {
+      closeHeaderMenus();
+      if (removeDataTimer) { clearInterval(removeDataTimer); removeDataTimer = null; }
+      removeDataBusy = false;
+      removeDataCountdown = REMOVE_DATA_WAIT_SECONDS;
+      const m = document.getElementById('removeDataModal');
+      if (m) { m.classList.remove('hidden'); m.scrollTop = 0; }
+      updateRemoveDataUi();
+      removeDataTimer = setInterval(() => {
+        removeDataCountdown = Math.max(0, removeDataCountdown - 1);
+        updateRemoveDataUi();
+        if (removeDataCountdown <= 0 && removeDataTimer) {
+          clearInterval(removeDataTimer);
+          removeDataTimer = null;
+        }
+      }, 1000);
+    }
+
+    function closeRemoveDataModal() {
+      if (removeDataTimer) { clearInterval(removeDataTimer); removeDataTimer = null; }
+      removeDataCountdown = REMOVE_DATA_WAIT_SECONDS;
+      removeDataBusy = false;
+      const m = document.getElementById('removeDataModal');
+      if (m) m.classList.add('hidden');
+    }
+
+    async function executePermanentDataRemoval() {
+      if (removeDataCountdown > 0 || removeDataBusy) return;
+      removeDataBusy = true;
+      updateRemoveDataUi();
+      cancelPendingAutoSave();
+      if (typeof paper4TimerHandle !== 'undefined' && paper4TimerHandle) {
+        clearInterval(paper4TimerHandle);
+        paper4TimerHandle = null;
+      }
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(SYNC_META_KEY);
+        localStorage.removeItem(ROLLBACK_KEY);
+        localStorage.removeItem(DICT_CACHE_KEY);
+        localStorage.removeItem('wordwise_device_id_v1');
+        const keysToRemove = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('wordwise_') && k !== 'wordwise_theme' && k !== 'wordwise_fs_optout') {
+            keysToRemove.push(k);
+          }
+        }
+        keysToRemove.forEach(k => { try { localStorage.removeItem(k); } catch {} });
+      } catch {}
+      await idbClearAll();
+
+      syncMeta = { deviceId: getDeviceId(), lastSavedAt: 0, lastExportAt: 0, lastImportAt: 0, hasRollback: false };
+      syncStatusMsg = '';
+      lastMergeReport = null;
+      lastSavedSnapshotStr = '';
+      state = normalizeState(DEFAULT_STATE);
+
+      dictPracticeState = {};
+      liveDictCache = {};
+      dictPersistStore = null;
+      lastImportedBatchIds = [];
+      dictReturnContext = null;
+      activeLiveWord = null;
+      dictWordId = 'reply';
+      dictSearch = '';
+      activeSection = 'wordwise';
+      activeTab = 'quiz';
+      selectedFolderId = ALL_SAVED_ID;
+      bankFilter = 'all';
+      bankSearch = '';
+      folderSearch = '';
+      notesSearch = '';
+      editingNoteId = null;
+      pendingDeleteNoteId = null;
+      expandedNoteIds = new Set();
+      expandedHistoryIds = new Set();
+      recallHistoryExpanded = false;
+      notesSectionCollapsed = false;
+
+      quiz = {
+        word: null, direction: 'en-zh', options: [], wrongSelected: [],
+        solved: false, firstTry: true, choicesHidden: false,
+        expandedOptionIds: [], exploredIds: [], recentIds: [],
+        folderIds: [], folderPickerOpen: false, streakRestoredThisQ: false
+      };
+      practiceQuiz = {
+        word: null, direction: 'en-zh', options: [], wrongSelected: [],
+        solved: false, firstTry: true, choicesHidden: false,
+        expandedOptionIds: [], exploredIds: [], recentIds: [],
+        scheduledStepId: null, scheduledLabel: null, correctExpanded: false,
+        sessionCount: 0, folderIds: [], folderPickerOpen: false
+      };
+      recall = {
+        queue: [], currentId: null, revealed: false, typed: '',
+        hintLevel: 0, checkResult: null, matchedSyn: null,
+        reviewedCount: 0, sessionDone: false, folderFilterId: null, pendingAttempt: null
+      };
+      distinguish = {
+        studyMode: 'practice', pair: null, question: null, order: ['a', 'b'],
+        selectedSlot: null, showHint: false, showComparison: true,
+        deckFilter: 'all', modeFilter: 'mixed',
+        recallRevealed: false, recallTyped: '', recallCheckResult: null,
+        recallHintLevel: 0, recallAltSpelling: false, recallRatedStepId: null,
+        sessionCorrect: 0, sessionTotal: 0, sessionStreak: 0,
+        recentPairIds: [], recentQKeys: []
+      };
+      antonyms = {
+        studyMode: 'practice', questionType: 'mixed', deckFilter: 'all',
+        question: null, selectedIdx: null, solved: false, isCorrect: null, showHint: false,
+        recallRevealed: false, recallTyped: '', recallCheckResult: null,
+        recallHintLevel: 0, recallAltSpelling: false, recallRatedStepId: null,
+        pairing: null, pairCheck: { wordA: '', wordB: '', loading: false, result: null, remember: true, history: [] },
+        sessionCorrect: 0, sessionTotal: 0, sessionStreak: 0,
+        recentIds: [], lastMixedType: ''
+      };
+      profState = {
+        filter: 'all', currentIdx: 0, importOpen: false, importText: '', importError: '',
+        answers: {}, checked: {}, accepted: {}
+      };
+      prepState = {
+        category: 'all', inputMode: 'mcq', currentIdx: 0, importOpen: false, importText: '', importError: '',
+        picked: {}, typed: {}, checked: {}, accepted: {}, showHint: {}
+      };
+      grammarState = {
+        topic: 'all', inputMode: 'mcq', currentIdx: 0, importOpen: false, importText: '', importError: '',
+        picked: {}, typed: {}, checked: {}, accepted: {}, showHint: {}
+      };
+      ssState = {
+        category: 'all', mode: 'learn', currentIdx: 0, importOpen: false, importText: '', importError: '',
+        mcqPicked: {}, mcqChecked: {}, rewriteText: {}, rewriteChecked: {}, rewriteAccepted: {}
+      };
+      paper4State = {
+        viewMode: 'all', selectedTopicId: 'p4_ai_schools', expandedSamples: {},
+        timerPresetSec: 480, timerLeftSec: 480, timerRunning: false,
+        importOpen: false, importText: '', importError: ''
+      };
+
+      buildQuestion();
+      flushSaveState({ force: true, allowEmptyOverwrite: true });
+      await idbSet('primary_state', state);
+      closeRemoveDataModal();
+      updateAuthButton();
+      updateHeaderMeta();
+      render();
+      showToast('All local WordWise data permanently removed.');
+    }
+
     let state = loadState();
     let activeTab = 'quiz';
     let activeSection = 'wordwise';
     let dictReturnContext = null;
     const SECTION_META = {
-      wordwise:     { title: 'WordWise', label: 'Main WordWise', subtitle: 'Quiz · Practice · Active Recall · Pronunciation · Dictionary · Notes · Synonyms Distinguish · Antonyms Testing', colorVar: '--tone-teal' },
-      proficiency:  { title: 'Language Proficiency', label: 'Language Proficiency Exercises', subtitle: 'Proofreading · Open/Summary Cloze · Word Formation · Sentence Transformation · Register & Tone', colorVar: '--tone-indigo' },
-      prepositions: { title: 'Preposition Practices', label: 'Preposition Practices', subtitle: 'Dependent Prepositions · Collocations · Phrasal Verbs · Time & Place', colorVar: '--tone-copper' },
-      grammar:      { title: 'Grammar Practices', label: 'Grammar Practices', subtitle: 'Tenses · Conditionals · Passive & Participles · Clauses · Inversion · Agreement', colorVar: '--tone-plum' },
-      paper4:       { title: 'English Paper 4', label: 'English Paper 4 Samples & Exercises', subtitle: 'HKDSE Speaking · Part A Group Interaction · Part B Individual Response · Timer & Gemini Import', colorVar: '--tone-rose' }
+      wordwise:          { title: 'WordWise', label: 'Main WordWise', subtitle: 'Quiz · Practice · Active Recall · Pronunciation · Dictionary · Notes · Synonyms Distinguish · Antonyms Testing', colorVar: '--tone-teal' },
+      proficiency:       { title: 'Language Proficiency', label: 'Language Proficiency Exercises', subtitle: 'Proofreading · Open/Summary Cloze · Word Formation · Sentence Transformation · Register & Tone', colorVar: '--tone-indigo' },
+      prepositions:      { title: 'Preposition Practices', label: 'Preposition Practices', subtitle: 'Dependent Prepositions · Collocations · Phrasal Verbs · Time & Place', colorVar: '--tone-copper' },
+      grammar:           { title: 'Grammar Practices', label: 'Grammar Practices', subtitle: 'Tenses · Conditionals · Passive & Participles · Clauses · Inversion · Agreement', colorVar: '--tone-plum' },
+      sentenceStructure: { title: 'Sentence Structure', label: 'Sentence Structure', subtitle: 'Inversion · Rhetorical Questions · Clefts · Participle & Absolute Clauses · Complex Variety', colorVar: '--tone-amber' },
+      paper4:            { title: 'English Paper 4', label: 'English Paper 4 Samples & Exercises', subtitle: 'HKDSE Speaking · Part A Group Interaction · Part B Individual Response · Timer & Gemini Import', colorVar: '--tone-rose' }
     };
+
+    const TAB_RETURN_META = {
+      quiz:          { label: 'Quiz', colorVar: '--tone-teal' },
+      practice:      { label: 'Practice', colorVar: '--tone-olive' },
+      recall:        { label: 'Active Recall', colorVar: '--tone-amber' },
+      pronunciation: { label: 'Pronunciation', colorVar: '--tone-rose' },
+      saved:         { label: 'Saved Words & Folders', colorVar: '--tone-copper' },
+      bank:          { label: 'Word Bank', colorVar: '--tone-indigo' },
+      notes:         { label: 'Notes', colorVar: '--tone-stone' },
+      distinguish:   { label: 'Synonyms Distinguish', colorVar: '--tone-plum' },
+      antonyms:      { label: 'Antonyms Testing', colorVar: '--tone-cyan' }
+    };
+
+    function captureDictReturnContext({ anchorId = '', detailLabel = '' } = {}) {
+      if (activeSection === 'wordwise' && activeTab === 'dict') return;
+      const inWordWise = activeSection === 'wordwise';
+      const tabInfo = TAB_RETURN_META[activeTab] || { label: 'Previous View', colorVar: '--primary' };
+      const secInfo = SECTION_META[activeSection] || SECTION_META.wordwise;
+      let resolvedDetail = detailLabel || '';
+      if (inWordWise && activeTab === 'saved' && !resolvedDetail && typeof getFolderName === 'function') {
+        try { resolvedDetail = getFolderName(selectedFolderId) || ''; } catch {}
+      }
+      dictReturnContext = {
+        section: activeSection,
+        tab: activeTab,
+        sectionLabel: inWordWise ? tabInfo.label : (secInfo.label || 'Previous Section'),
+        colorVar: inWordWise ? tabInfo.colorVar : (secInfo.colorVar || '--primary'),
+        scrollY: Math.round(window.scrollY || document.documentElement.scrollTop || 0),
+        anchorId: anchorId || '',
+        detailLabel: resolvedDetail
+      };
+    }
 
     function closeHeaderMenus() {
       const secM = document.getElementById('sectionsMenu');
@@ -4744,16 +5041,7 @@
     }
 
     function openDictionaryWithReturn(rawWord = '', { anchorId = '', detailLabel = '' } = {}) {
-      if (activeSection !== 'wordwise') {
-        dictReturnContext = {
-          section: activeSection,
-          tab: activeTab,
-          sectionLabel: SECTION_META[activeSection]?.label || 'Previous Section',
-          scrollY: Math.round(window.scrollY || document.documentElement.scrollTop || 0),
-          anchorId: anchorId || '',
-          detailLabel: detailLabel || ''
-        };
-      }
+      captureDictReturnContext({ anchorId, detailLabel });
       activeSection = 'wordwise';
       activeTab = 'dict';
       closeHeaderMenus();
@@ -4794,6 +5082,7 @@
     let lastImportedBatchIds = [];
     let dictSearch = '';
     let dictPracticeState = {};
+    let skipNextDictAnim = false;
     let liveDictCache = {}; // word -> { loading, error, offlinePreview, word, ipa, audio, meanings }
     let activeLiveWord = null;
     let pronSearch = '';
@@ -5427,9 +5716,11 @@
       </button>`;
     }
 
-    function openDictionary(wordId) {
+    function openDictionary(wordId, opts = {}) {
+      captureDictReturnContext(opts);
       activeLiveWord = null;
       dictWordId = wordId;
+      activeSection = 'wordwise';
       activeTab = 'dict';
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -10538,6 +10829,745 @@
     }
 
     /* ================================================================
+       SEPARATED SECTION 3.5: SENTENCE STRUCTURE (Variety, Complexity & Style)
+    ================================================================ */
+    const SENTENCE_STRUCTURE_GEMINI_PROMPT = `Generate HKDSE English Sentence Structure learning & test items and return ONLY a raw, strictly valid JSON array (no markdown fences, no trailing commas, no commentary). Give each item a unique descriptive "id" (e.g., "ss_custom_1", "ss_custom_2", with a distinct suffix per item). Each object: { "id": "ss_custom_1", "category": "inversion"|"rhetorical"|"cleft"|"participle"|"complex", "name": "...", "zhName": "繁體中文名稱（書面語）", "level": "B2"|"C1"|"C2", "formula": "...", "effect": "...", "effectZh": "繁體中文效果說明", "basicExample": "...", "elevatedExample": "...", "elevatedZh": "繁體中文譯句", "pitfall": "...", "keyWords": ["..."], "mcq": { "prompt": "...", "options": [{ "text": "...", "isAnswer": true, "why": "..." }] }, "rewrite": { "plainSentence": "...", "cue": "...", "startWith": "...", "modelAnswer": "...", "acceptedPatterns": [], "explain": "...", "explainZh": "繁體中文說明" } }. Use Traditional Chinese written form (書面語) only.`;
+
+    const SENTENCE_STRUCTURE_ITEMS = [
+      // --- INVERSION (4) ---
+      {
+        id: 'ss_inv_1', category: 'inversion', name: 'Not only ... but also Inversion', zhName: 'Not only 倒裝句', level: 'B2',
+        formula: 'Not only + aux + S + V, but (S) also ...',
+        effect: 'Links two reinforcing points with dramatic momentum and formal polish — ideal for essay topic sentences and arguments.',
+        effectZh: '以遞進語氣串聯兩個重點，增強論說文的氣勢與正式感。',
+        basicExample: 'The policy reduced traffic jams and lowered air pollution.',
+        elevatedExample: 'Not only did the policy alleviate congestion, but it also curbed urban air pollution.',
+        elevatedZh: '該政策不僅緩解了交通擠塞，亦遏止了市區空氣污染。',
+        pitfall: 'Do NOT forget the auxiliary verb ("did/has/does/can") and never keep past tense on the main verb after "did" (✗ did it alleviated).',
+        keyWords: ['alleviate', 'congestion', 'sustainable'],
+        mcq: {
+          prompt: 'Select the grammatically accurate inverted sentence emphasising two benefits of reading:',
+          options: [
+            { text: 'Not only does reading broaden our horizons, but it also sharpens critical thinking.', isAnswer: true, why: 'Correctly places "does" before "reading" and keeps "broaden" in base form.' },
+            { text: 'Not only reading broadens our horizons, but it also sharpens critical thinking.', isAnswer: false, why: 'Missing subject-auxiliary inversion after sentence-initial "Not only".' },
+            { text: 'Not only does reading broadens our horizons, but also sharpens critical thinking.', isAnswer: false, why: 'Should be base verb "broaden" after "does", and the second clause needs a subject.' },
+            { text: 'Not only did reading broadened our horizons, but it also improved focus.', isAnswer: false, why: 'Never use past tense "broadened" after auxiliary "did".' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'Smartphones save time and keep families connected.',
+          cue: 'Invert with "Not only"',
+          startWith: 'Not only',
+          modelAnswer: 'Not only do smartphones save time, but they also keep families connected.',
+          acceptedPatterns: ['Not only do smartphones save time, but also keep families connected', 'Not only do smartphones save time, they also keep families connected'],
+          explain: 'In present simple plural ("smartphones"), invert with "do" and keep "save" in base form.',
+          explainZh: '現在簡單式複數主語須借用助動詞 do 倒裝，動詞 save 用原形。'
+        }
+      },
+      {
+        id: 'ss_inv_2', category: 'inversion', name: 'Seldom / Rarely / Never Inversion', zhName: '否定頻率副詞倒裝', level: 'C1',
+        formula: 'Seldom / Rarely / Never / Hardly + aux + S + V',
+        effect: 'Adds striking emphasis to how unusual or unprecedented an event is, elevating introductions and conclusions.',
+        effectZh: '將否定或頻率副詞置於句首並倒裝，凸顯情況的罕見與震撼力。',
+        basicExample: 'Cities rarely invest enough in cycling networks before congestion worsens.',
+        elevatedExample: 'Rarely do cities invest proactively in cycling networks before congestion deteriorates.',
+        elevatedZh: '城市很少在擠塞惡化前便主動投資單車網絡。',
+        pitfall: 'Only invert when the negative adverb sits at the START of the clause — normal word order stays mid-sentence.',
+        keyWords: ['deteriorate', 'proactive', 'unprecedented'],
+        mcq: {
+          prompt: 'Which option correctly uses negative adverbial inversion?',
+          options: [
+            { text: 'Rarely have researchers witnessed such a rapid shift in public opinion.', isAnswer: true, why: 'Cleanly inverts "have" before "researchers" with past participle "witnessed".' },
+            { text: 'Rarely researchers have witnessed such a rapid shift in public opinion.', isAnswer: false, why: 'Missing inversion after clause-initial "Rarely".' },
+            { text: 'Seldom did she makes a careless error under exam pressure.', isAnswer: false, why: 'After "did", use the base form "make", not "makes".' },
+            { text: 'Never I have doubted the integrity of the committee.', isAnswer: false, why: 'Must invert to "Never have I doubted".' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'We seldom appreciate clean air until pollution spikes.',
+          cue: 'Front "Seldom" with inversion',
+          startWith: 'Seldom',
+          modelAnswer: 'Seldom do we appreciate clean air until pollution spikes.',
+          acceptedPatterns: [],
+          explain: 'Fronting "Seldom" requires present-simple auxiliary "do" before "we".',
+          explainZh: '將 Seldom 移至句首，須把助動詞 do 置於主語 we 之前。'
+        }
+      },
+      {
+        id: 'ss_inv_3', category: 'inversion', name: 'Little did ... realise Inversion', zhName: 'Little 強調倒裝', level: 'C1',
+        formula: 'Little + did / do + S + know / realise / suspect + that ...',
+        effect: 'Creates compelling narrative suspense or highlights an unforeseen consequence in stories and analytical essays.',
+        effectZh: '用於敘事或評論，製造懸念並強調某人當時完全未料到某後果。',
+        basicExample: 'He did not realise that one small delay would disrupt the entire launch.',
+        elevatedExample: 'Little did he realise that a minor delay would derail the entire launch.',
+        elevatedZh: '他完全沒有意識到，一次微小的延誤竟然會拖垮整個發布計劃。',
+        pitfall: '"Little" already carries negative force — do NOT add "not" (✗ Little did he not realise).',
+        keyWords: ['consequence', 'inevitable', 'disrupt'],
+        mcq: {
+          prompt: 'Choose the best sentence showing dramatic irony using "Little":',
+          options: [
+            { text: 'Little did the organisers anticipate how fiercely residents would oppose the plan.', isAnswer: true, why: 'Correct negative inversion with base verb "anticipate".' },
+            { text: 'Little the organisers anticipated how fiercely residents would oppose the plan.', isAnswer: false, why: 'Missing auxiliary inversion "did the organisers anticipate".' },
+            { text: 'Little did not the organisers anticipate the backlash.', isAnswer: false, why: 'Double negative — "Little" is already negative.' },
+            { text: 'Little do they knew about the hidden risks.', isAnswer: false, why: 'Auxiliary tense and main verb form mismatch ("did they know" / "do they know").' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'She did not suspect that the draft contained a serious flaw.',
+          cue: 'Rewrite with "Little did"',
+          startWith: 'Little did',
+          modelAnswer: 'Little did she suspect that the draft contained a serious flaw.',
+          acceptedPatterns: ['Little did she suspect the draft contained a serious flaw'],
+          explain: 'Replace "did not" with sentence-initial "Little did + subject + base verb".',
+          explainZh: '以 Little did 取代否定詞 not，後接主語與動詞原形 suspect。'
+        }
+      },
+      {
+        id: 'ss_inv_4', category: 'inversion', name: 'Inverted Conditionals (Had / Were / Should)', zhName: '倒裝條件句', level: 'C2',
+        formula: 'Had + S + p.p. / Were + S + to V / Should + S + V, ...',
+        effect: 'Replaces everyday "if" clauses with crisp, authoritative formal style prized in HKDSE Level 5*–5** writing.',
+        effectZh: '省略 if 並將助動詞提前，是高分議論文與正式書信的標誌性結構。',
+        basicExample: 'If the committee had acted sooner, the dispute would have been resolved.',
+        elevatedExample: 'Had the committee acted sooner, the dispute would have been resolved.',
+        elevatedZh: '倘若委員會更早採取行動，該爭議早已獲得解決。',
+        pitfall: 'Never keep "if" together with inversion (✗ If had we known).',
+        keyWords: ['compromise', 'resolve', 'mitigate'],
+        mcq: {
+          prompt: 'Select the accurate formal inverted conditional:',
+          options: [
+            { text: 'Should further complaints arise, management will review the refund policy.', isAnswer: true, why: 'First conditional inversion: "Should + S + base verb".' },
+            { text: 'If should further complaints arise, management will review the policy.', isAnswer: false, why: 'Cannot combine "If" and inverted "should".' },
+            { text: 'Were we acted earlier, the damage would have been limited.', isAnswer: false, why: 'Use "Had we acted" for past unreal third conditional.' },
+            { text: 'Had they check the data carefully, they would have noticed the gap.', isAnswer: false, why: 'Needs past participle "checked", not base verb "check".' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'If the team had tested the battery earlier, the failure would not have happened.',
+          cue: 'Drop "If" and invert',
+          startWith: 'Had',
+          modelAnswer: 'Had the team tested the battery earlier, the failure would not have happened.',
+          acceptedPatterns: ["Had the team tested the battery earlier, the failure wouldn't have happened"],
+          explain: 'Remove "If" and move "Had" before the subject "the team".',
+          explainZh: '刪去 If，將助動詞 Had 移至主語 the team 之前。'
+        }
+      },
+
+      // --- RHETORICAL DEVICES (4) ---
+      {
+        id: 'ss_rh_1', category: 'rhetorical', name: 'Rhetorical Question', zhName: '反問句／設問句', level: 'B2',
+        formula: 'Can / Should / How can + S + truly V ... ? / Is it not ... ?',
+        effect: 'Engages readers directly, invites reflection, and makes a claim feel self-evident without sounding aggressive.',
+        effectZh: '引導讀者主動思考，令論點顯得不言而喻並強化說服力。',
+        basicExample: 'We cannot call a city sustainable if residents have no affordable housing.',
+        elevatedExample: 'How can a city call itself sustainable when ordinary residents cannot afford a decent home?',
+        elevatedZh: '當一般市民連體面的住所也難以負擔時，一座城市又豈能自稱為可持續發展？',
+        pitfall: 'Use 1–2 strategic rhetorical questions per essay; overusing them weakens formal objectivity.',
+        keyWords: ['sustainable', 'affordable', 'plausible'],
+        mcq: {
+          prompt: 'Which rhetorical question is most persuasive and appropriate in a formal essay?',
+          options: [
+            { text: 'Can society genuinely claim to value innovation while neglecting basic science education?', isAnswer: true, why: 'Formal register, sharp contrast, and prompts immediate reflection.' },
+            { text: 'Why are politicians always so clueless, right?', isAnswer: false, why: 'Overly emotional, colloquial tag ("right?"), and lacks academic tone.' },
+            { text: 'Do you think maybe schools should possibly rethink homework?', isAnswer: false, why: 'Hedging ("maybe... possibly") drains the question of rhetorical force.' },
+            { text: 'Why did the bell ring at 3 p.m.?', isAnswer: false, why: 'Factual information question, not a rhetorical question.' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'Schools should not expect creativity if every lesson relies on rote memorisation.',
+          cue: 'Turn into a rhetorical question',
+          startWith: 'How can',
+          modelAnswer: 'How can schools expect creativity when every lesson relies on rote memorisation?',
+          acceptedPatterns: ['How can schools expect creativity if every lesson relies on rote memorisation', 'How can schools expect creativity when every lesson relies on rote memorization'],
+          explain: 'Frame the contradiction as "How can ... when ...?" to compel the reader to agree.',
+          explainZh: '以 How can ... when ...? 點出矛盾，使立場更具感染力。'
+        }
+      },
+      {
+        id: 'ss_rh_2', category: 'rhetorical', name: 'Tricolon & Parallelism', zhName: '排比三連結構', level: 'B2',
+        formula: 'Verb-ing A, Verb-ing B, and Verb-ing C  /  Adj A, Adj B, and Adj C',
+        effect: 'Creates crisp rhythm, balance, and memorability — making lists of benefits or impacts sound polished and deliberate.',
+        effectZh: '透過三個詞性對稱的成分營造節奏與平衡感，令句子擲地有聲。',
+        basicExample: 'Volunteering builds empathy, improves how we communicate, and helps students gain confidence.',
+        elevatedExample: 'Volunteering cultivates empathy, sharpens communication, and inspires quiet confidence.',
+        elevatedZh: '義工服務能培養同理心、磨練溝通技巧，並激發內心的自信。',
+        pitfall: 'Keep all three elements in the exact same grammatical form (all verbs, all nouns, or all adjectives).',
+        keyWords: ['empathy', 'coherent', 'eloquent'],
+        mcq: {
+          prompt: 'Identify the sentence with accurate parallel tricolon structure:',
+          options: [
+            { text: 'Good leadership requires listening attentively, deciding transparently, and acting decisively.', isAnswer: true, why: 'All three items follow the exact "-ing + adverb" pattern.' },
+            { text: 'Good leadership requires listening attentively, transparent decisions, and to act decisively.', isAnswer: false, why: 'Mixes gerund, noun phrase, and infinitive — breaks parallelism.' },
+            { text: 'The new plan is feasible, affordable, and it saves time.', isAnswer: false, why: 'Breaks the adjective trio with a full clause.' },
+            { text: 'We aim to protect wildlife, restoring wetlands, and educating visitors.', isAnswer: false, why: 'Mixes infinitive "protect" with gerunds "restoring/educating".' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'The reform aims to cut waste, be fair to workers, and keeping costs low.',
+          cue: 'Make all 3 verbs parallel infinitives',
+          startWith: 'The reform aims to',
+          modelAnswer: 'The reform aims to cut waste, protect workers fairly, and keep costs low.',
+          acceptedPatterns: ['The reform aims to cut waste, treat workers fairly, and keep costs low', 'The reform aims to cut waste, be fair to workers, and keep costs low'],
+          explain: 'Align every element after "aims to" into a base verb phrase.',
+          explainZh: '把三個項目統一為不定詞動詞原形（cut / protect / keep）。'
+        }
+      },
+      {
+        id: 'ss_rh_3', category: 'rhetorical', name: 'Concession & Rebuttal', zhName: '讓步轉折反駁', level: 'C1',
+        formula: 'Admittedly / While / Granting that [counterpoint], [stronger stance].',
+        effect: 'Demonstrates maturity and nuance by acknowledging the opposing view before decisively overturning it.',
+        effectZh: '先承認對手合理之處，再以更有力的論點反駁，展現思辨深度。',
+        basicExample: 'AI tools can be misused, but banning them hurts students.',
+        elevatedExample: 'While AI tools may undeniably invite shortcuts, banning them outright deprives students of vital digital literacy.',
+        elevatedZh: '誠然人工智能工具可能助長抄捷徑之風，但全面禁止卻會剝奪學生培養數碼素養的機會。',
+        pitfall: 'Never use "Although / While" AND "but" together in the same sentence (✗ While X, but Y).',
+        keyWords: ['compromise', 'candid', 'pragmatic'],
+        mcq: {
+          prompt: 'Which concession-rebuttal sentence is grammatically flawless?',
+          options: [
+            { text: 'Admittedly, upfront costs are substantial; nevertheless, the long-term savings outweigh them.', isAnswer: true, why: 'Clean semicolon transition with formal concessive markers.' },
+            { text: 'While upfront costs are substantial, but the long-term savings outweigh them.', isAnswer: false, why: 'Never pair "While" with "but" in the same sentence.' },
+            { text: 'Although substantial upfront costs, long-term savings remain strong.', isAnswer: false, why: '"Although" requires a full clause (subject + verb), not a noun phrase.' },
+            { text: 'Despite of the upfront costs, the plan remains viable.', isAnswer: false, why: 'Never write "of" after "despite".' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'Remote work can feel isolating, but it saves hours of daily commuting.',
+          cue: 'Elevate with "While" (no "but")',
+          startWith: 'While',
+          modelAnswer: 'While remote work can feel isolating, it saves hours of daily commuting.',
+          acceptedPatterns: ['While remote work may feel isolating, it saves hours of daily commuting'],
+          explain: 'Remove "but" when starting the sentence with "While".',
+          explainZh: '句首已用 While 表讓步，主句不可再加 but。'
+        }
+      },
+      {
+        id: 'ss_rh_4', category: 'rhetorical', name: 'Antithesis (Balanced Contrast)', zhName: '對偶對比結構', level: 'C1',
+        formula: 'Not X, but Y  /  Where X divides, Y unites  /  We judge X by ..., not ...',
+        effect: 'Places two opposing ideas inside mirror-image syntax so the contrast hits with quotable precision.',
+        effectZh: '將兩個相反概念放進對稱句型之中，使對比鮮明而具金句質感。',
+        basicExample: 'True progress means improving people’s wellbeing instead of only raising GDP.',
+        elevatedExample: 'True progress lies not in how swiftly an economy expands, but in how broadly its benefits are shared.',
+        elevatedZh: '真正的進步不在於經濟擴張得有多快，而在於其成果能被多廣泛地共享。',
+        pitfall: 'Match the structure on both sides (e.g., "not in X, but in Y" — don’t drop the second preposition).',
+        keyWords: ['tangible', 'profound', 'perspective'],
+        mcq: {
+          prompt: 'Select the sentence that demonstrates clean antithesis:',
+          options: [
+            { text: 'Education should teach students not what to think, but how to question.', isAnswer: true, why: 'Mirrors "what to think" cleanly against "how to question".' },
+            { text: 'Education should teach students not what to think, but questioning things.', isAnswer: false, why: 'Asymmetric structure breaks the balanced contrast.' },
+            { text: 'Education teaches what to think and not questioning.', isAnswer: false, why: 'Clumsy phrasing with mismatched verb forms.' },
+            { text: 'Not only what to think, education teaches how to question.', isAnswer: false, why: 'Missing verb in opening phrase and wrong inversion.' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'Real confidence comes from quiet preparation instead of loud boasting.',
+          cue: 'Use "lies not in ... , but in ..."',
+          startWith: 'Real confidence lies',
+          modelAnswer: 'Real confidence lies not in loud boasting, but in quiet preparation.',
+          acceptedPatterns: ['Real confidence lies not in loudness, but in quiet preparation'],
+          explain: 'Balance both prepositional phrases cleanly: "not in A, but in B".',
+          explainZh: '兩邊介系詞片語保持對稱：not in A, but in B。'
+        }
+      },
+
+      // --- CLEFT & EMPHATIC STRUCTURES (3) ---
+      {
+        id: 'ss_cl_1', category: 'cleft', name: 'It-Cleft Emphasis', zhName: 'It 強調分裂句', level: 'B2',
+        formula: 'It is / was + [focused element] + that / who + [rest of clause]',
+        effect: 'Spotlights the single most decisive cause, person, or timeframe in a sentence.',
+        effectZh: '透過 It is/was ... that 聚光燈句型，精準強調原因、人物或時間點。',
+        basicExample: 'Consistent habits — not last-minute cramming — drive lasting mastery.',
+        elevatedExample: 'It is consistent daily practice, rather than last-minute cramming, that builds lasting mastery.',
+        elevatedZh: '真正能培養持久掌握力的，是持之以恆的日常練習，而非臨急抱佛腳。',
+        pitfall: 'Use "that" (or "who" for people), never "what" or "which" for time/place nouns like "yesterday".',
+        keyWords: ['consistent', 'mastery', 'decisive'],
+        mcq: {
+          prompt: 'Which It-cleft sentence is grammatically accurate?',
+          options: [
+            { text: 'It was clear communication that prevented the project from stalling.', isAnswer: true, why: 'Standard It-cleft spotlighting the decisive noun phrase with "that".' },
+            { text: 'It was clear communication what prevented the project from stalling.', isAnswer: false, why: 'Never use "what" as the linker inside an It-cleft sentence.' },
+            { text: 'It was yesterday when she submitted the proposal.', isAnswer: false, why: 'Use "that" (not "when") in standard formal It-clefts.' },
+            { text: 'Was clear communication that saved the team.', isAnswer: false, why: 'Missing dummy subject "It".' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'Peer feedback helped her revise the essay most effectively.',
+          cue: 'Spotlight "peer feedback" with "It was"',
+          startWith: 'It was',
+          modelAnswer: 'It was peer feedback that helped her revise the essay most effectively.',
+          acceptedPatterns: [],
+          explain: 'Wrap the focused element between "It was" and "that".',
+          explainZh: '將強調重點 peer feedback 置於 It was 與 that 之間。'
+        }
+      },
+      {
+        id: 'ss_cl_2', category: 'cleft', name: 'What-Cleft (Pseudo-Cleft)', zhName: 'What 強調主語子句', level: 'B2',
+        formula: 'What + S + V + is / was + [noun phrase / (to) verb / that-clause]',
+        effect: 'Builds curiosity at the start of a sentence and lands the core insight smoothly at the end.',
+        effectZh: '先以 What 引出懸念，再於句尾亮出核心結論，使資訊重心更清晰。',
+        basicExample: 'The community needs transparent timelines above all else.',
+        elevatedExample: 'What the community urgently needs is transparent, realistic timelines.',
+        elevatedZh: '社區此刻迫切需要的，是透明而切實的時間表。',
+        pitfall: 'Keep the "What..." clause as the singular subject with "is/was" (match verb tense to the rest of the sentence).',
+        keyWords: ['transparent', 'realistic', 'indispensable'],
+        mcq: {
+          prompt: 'Choose the best pseudo-cleft sentence:',
+          options: [
+            { text: 'What makes her speech compelling is her calm command of concrete evidence.', isAnswer: true, why: 'Treats "What makes..." cleanly as the subject followed by "is".' },
+            { text: 'What makes her speech compelling, it is her calm command of evidence.', isAnswer: false, why: 'Do NOT insert a redundant pronoun "it" after the What-clause.' },
+            { text: 'What that makes her speech compelling is her evidence.', isAnswer: false, why: 'Never put "that" right after "What".' },
+            { text: 'That makes her speech compelling is her evidence.', isAnswer: false, why: 'Must use "What" to mean "the thing that".' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'Vague grading criteria frustrate students the most.',
+          cue: 'Focus on what frustrates students',
+          startWith: 'What frustrates',
+          modelAnswer: 'What frustrates students the most is vague grading criteria.',
+          acceptedPatterns: ['What frustrates students most is vague grading criteria', 'What frustrates students the most are vague grading criteria'],
+          explain: 'Turn the verb phrase into a "What..." subject clause before "is".',
+          explainZh: '把句意重組為 What frustrates students the most is ... 強調焦點。'
+        }
+      },
+      {
+        id: 'ss_cl_3', category: 'cleft', name: 'Emphatic Adverbial / Prepositional Fronting', zhName: '地點／介系詞片語前置倒裝', level: 'C2',
+        formula: '[Place / Prepositional phrase] + main verb (be / lie / stand / emerge) + [long subject]',
+        effect: 'Shifts heavy descriptive subjects to the end of the sentence for effortless flow and vivid scene-setting.',
+        effectZh: '將地點或介系詞片語移至句首，把較長的主語留至句尾，營造畫面感與流暢節奏。',
+        basicExample: 'A quiet shift in attitudes toward mental health lies beneath these statistics.',
+        elevatedExample: 'Beneath these statistics lies a quiet yet profound shift in attitudes toward mental health.',
+        elevatedZh: '在這些統計數據背後，隱藏著人們對心理健康態度的悄然轉變。',
+        pitfall: 'Match the verb to the TRUE subject after the verb (e.g., "Among the causes ARE..." — plural!).',
+        keyWords: ['profound', 'ambiguous', 'emerge'],
+        mcq: {
+          prompt: 'Select the sentence with accurate verb agreement in prepositional fronting:',
+          options: [
+            { text: 'At the heart of the controversy lie two sharply conflicting priorities.', isAnswer: true, why: 'True subject "two priorities" is plural, so verb is "lie".' },
+            { text: 'At the heart of the controversy lies two sharply conflicting priorities.', isAnswer: false, why: 'Plural subject "two priorities" requires plural verb "lie", not "lies".' },
+            { text: 'Behind the smooth interface do a complex network of servers hides.', isAnswer: false, why: 'Do not use auxiliary "do" in full-verb locative fronting.' },
+            { text: 'Across the harbour was glittering skyscrapers.', isAnswer: false, why: 'Plural subject "skyscrapers" requires "were".' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'Several unverified claims stand behind the viral headline.',
+          cue: 'Front "Behind the viral headline"',
+          startWith: 'Behind the viral headline',
+          modelAnswer: 'Behind the viral headline stand several unverified claims.',
+          acceptedPatterns: [],
+          explain: 'Move the place phrase forward and invert the plural verb "stand" before "several unverified claims".',
+          explainZh: '前置地點片語，動詞 stand 配合複數主語 several unverified claims。'
+        }
+      },
+
+      // --- PARTICIPLE, ABSOLUTE & APPOSITIVE CLAUSES (4) ---
+      {
+        id: 'ss_pt_1', category: 'participle', name: 'Perfect Participle Clause (Having + p.p.)', zhName: '完成分詞構句', level: 'B2',
+        formula: 'Having + past participle ..., S + main verb',
+        effect: 'Replaces repetitive "After he had..." openers and shows clear cause-and-sequence economy.',
+        effectZh: '取代單調的 After... 句首，簡潔俐落地呈現「先完成 A，再發生 B」。',
+        basicExample: 'After she had analysed the survey results, she revised the proposal.',
+        elevatedExample: 'Having scrutinised the survey results, she revised the proposal with greater precision.',
+        elevatedZh: '仔細審視調查結果後，她以更高的精準度修訂了建議書。',
+        pitfall: 'Avoid dangling participles: the subject right after the comma MUST be the one who performed the "Having..." action.',
+        keyWords: ['scrutinise', 'revise', 'coherent'],
+        mcq: {
+          prompt: 'Which sentence avoids a dangling participle and uses "Having + p.p." correctly?',
+          options: [
+            { text: 'Having weighed both risks carefully, the board endorsed the pilot scheme.', isAnswer: true, why: '"The board" logically performed "weighed both risks".' },
+            { text: 'Having weighed both risks carefully, the pilot scheme was endorsed.', isAnswer: false, why: 'Dangling participle: "the pilot scheme" cannot weigh risks.' },
+            { text: 'Having weigh both risks, the board endorsed the scheme.', isAnswer: false, why: 'Needs past participle "weighed", not base form "weigh".' },
+            { text: 'Having been weighed both risks, the board endorsed the scheme.', isAnswer: false, why: 'Unnecessary passive mood with active object "both risks".' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'After they had gathered enough evidence, the journalists published the report.',
+          cue: 'Open with "Having"',
+          startWith: 'Having',
+          modelAnswer: 'Having gathered enough evidence, the journalists published the report.',
+          acceptedPatterns: [],
+          explain: 'Condense "After they had gathered" into the perfect participle "Having gathered".',
+          explainZh: '把 After they had gathered 簡化為完成分詞 Having gathered。'
+        }
+      },
+      {
+        id: 'ss_pt_2', category: 'participle', name: 'Past Participle Fronting', zhName: '過去分詞前置構句', level: 'C1',
+        formula: 'Past participle (Driven / Equipped / Faced with) ..., S + V',
+        effect: 'Compresses passive background reasons into a crisp, energetic opening modifier.',
+        effectZh: '將被動原因或背景條件壓縮成句首分詞片語，令開頭更俐落有力。',
+        basicExample: 'Because the company was faced with rising debt, it restructured two divisions.',
+        elevatedExample: 'Faced with mounting debt, the company restructured two underperforming divisions.',
+        elevatedZh: '面對不斷攀升的債務，該公司重組了兩個表現欠佳的部門。',
+        pitfall: 'Match active vs. passive meaning: use "-ed/p.p." when the subject receives the action ("Faced with..."), not "Facing with".',
+        keyWords: ['restructure', 'mitigate', 'vulnerable'],
+        mcq: {
+          prompt: 'Choose the grammatically sound past participle opener:',
+          options: [
+            { text: 'Equipped with real-time alerts, commuters can reroute before delays escalate.', isAnswer: true, why: 'Commuters ARE equipped (passive sense), matching the main-clause subject.' },
+            { text: 'Equipping with real-time alerts, commuters can reroute smoothly.', isAnswer: false, why: 'Incorrect active participle — commuters receive the alerts.' },
+            { text: 'Faced with rising costs, the budget was cut by the council.', isAnswer: false, why: 'Dangling modifier — "the council" (not "the budget") faced rising costs.' },
+            { text: 'Be driven by curiosity, young learners ask sharper questions.', isAnswer: false, why: 'Drop "Be" — start directly with "Driven by curiosity".' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'Because he was convinced by the data, the principal approved the trial.',
+          cue: 'Open with "Convinced"',
+          startWith: 'Convinced',
+          modelAnswer: 'Convinced by the data, the principal approved the trial.',
+          acceptedPatterns: [],
+          explain: 'Remove "Because he was" to leave the crisp passive participle phrase.',
+          explainZh: '刪去 Because he was，直接以過去分詞 Convinced 開首。'
+        }
+      },
+      {
+        id: 'ss_pt_3', category: 'participle', name: 'Nominative Absolute (With + O + V-ing / p.p.)', zhName: '獨立分詞結構 (With 複合結構)', level: 'C1',
+        formula: 'With + noun/pronoun + V-ing / p.p. / adj, S + V',
+        effect: 'Adds atmospheric detail or a simultaneous supporting cause without spawning clunky extra sentences.',
+        effectZh: '精煉補充伴隨狀況或原因，毋須再另寫鬆散的簡單句。',
+        basicExample: 'Because living costs are rising rapidly, young graduates delay moving out.',
+        elevatedExample: 'With living costs climbing relentlessly, young graduates increasingly delay moving out.',
+        elevatedZh: '隨著生活成本持續攀升，年輕畢業生愈發推遲搬出來獨立居住。',
+        pitfall: 'Choose "-ing" if the object acts ("prices climbing") and "p.p." if acted upon ("budgets slashed").',
+        keyWords: ['inevitable', 'reluctant', 'escalate'],
+        mcq: {
+          prompt: 'Which "With..." absolute phrase uses the correct participle form?',
+          options: [
+            { text: 'With deadlines approaching fast, the team delegated minor tasks immediately.', isAnswer: true, why: 'Deadlines actively approach -> "-ing" participle "approaching".' },
+            { text: 'With deadlines approached fast, the team delegated minor tasks.', isAnswer: false, why: '"Approached" wrongly implies passive meaning.' },
+            { text: 'With the data encrypting safely, users felt reassured.', isAnswer: false, why: 'Data IS encrypted (passive) -> use "encrypted", not "encrypting".' },
+            { text: 'With rising inflation to erode savings, households tightened spending.', isAnswer: false, why: 'Use "eroding" (active participle), not infinitive "to erode".' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'Because electricity prices are soaring, small cafés are upgrading old ovens.',
+          cue: 'Compress with "With electricity prices"',
+          startWith: 'With electricity prices',
+          modelAnswer: 'With electricity prices soaring, small cafés are upgrading old ovens.',
+          acceptedPatterns: ['With electricity prices soaring, small cafes are upgrading old ovens'],
+          explain: 'Replace "Because ... are soaring" with the concise absolute phrase "With + N + V-ing".',
+          explainZh: '將原因子句轉化為獨立結構 With electricity prices soaring。'
+        }
+      },
+      {
+        id: 'ss_pt_4', category: 'participle', name: 'Sentential "which" & Appositive Phrase', zhName: '整句關係子句及同位語補充', level: 'B2',
+        formula: 'Complete clause, which + V ...   /   Noun, a + [concise label], + V ...',
+        effect: 'Weaves smooth commentary or crisp definitions into a sentence instead of choppy "This means..." fragments.',
+        effectZh: '將補充說明自然嵌入句子中，消除零碎重複的 This... 短句。',
+        basicExample: 'Public libraries stayed open late during exams. This helped students without quiet desks at home.',
+        elevatedExample: 'Public libraries extended evening hours during exams, which greatly supported students lacking quiet space at home.',
+        elevatedZh: '公共圖書館於考試期間延長晚間開放時間，這大大支援了家中缺乏安靜空間的學生。',
+        pitfall: 'Always place a comma before sentential "which" — and never substitute "that" after a comma.',
+        keyWords: ['accommodate', 'conducive', 'resilient'],
+        mcq: {
+          prompt: 'Identify the accurate sentential "which" sentence:',
+          options: [
+            { text: 'The school banned single-use bottles, which cut plastic waste dramatically.', isAnswer: true, why: 'Comma + "which" refers cleanly to the entire preceding clause.' },
+            { text: 'The school banned single-use bottles, that cut plastic waste dramatically.', isAnswer: false, why: 'Never use "that" after a comma in a non-defining clause.' },
+            { text: 'The school banned single-use bottles, what cut plastic waste dramatically.', isAnswer: false, why: 'Use "which", not "what", to refer back to a full clause.' },
+            { text: 'The school banned single-use bottles which cutting waste dramatically.', isAnswer: false, why: 'Missing comma and finite verb ("cut").' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'Turnout reached record highs. This signalled renewed civic engagement.',
+          cue: 'Combine using ", which"',
+          startWith: 'Turnout reached',
+          modelAnswer: 'Turnout reached record highs, which signalled renewed civic engagement.',
+          acceptedPatterns: ['Turnout reached record highs, which signaled renewed civic engagement'],
+          explain: 'Replace ". This" with ", which" to flow smoothly into the commentary clause.',
+          explainZh: '把句號與 This 換成「, which」，使句子銜接更自然流暢。'
+        }
+      },
+
+      // --- COMPLEX & ELEGANT PATTERNS (3) ---
+      {
+        id: 'ss_cx_1', category: 'complex', name: 'Not so much A as B', zhName: '與其說是 A，不如說是 B', level: 'C1',
+        formula: 'S + be/V + not so much + A + as + B',
+        effect: 'Refines an argument with surgical nuance by reframing a common misconception without bluntly dismissing it.',
+        effectZh: '精準修正讀者的慣性看法，展現高層次的論證細膩度。',
+        basicExample: 'The challenge is more about mindset than about funding.',
+        elevatedExample: 'The obstacle lies not so much in limited funding as in a deep-seated reluctance to change.',
+        elevatedZh: '障礙與其說在於資金有限，不如說在於根深蒂固的抗拒改變心態。',
+        pitfall: 'Keep A and B grammatically parallel (two nouns, two prepositional phrases, or two "-ing" phrases).',
+        keyWords: ['reluctant', 'perspective', 'nuance'],
+        mcq: {
+          prompt: 'Select the sentence that applies "not so much ... as ..." correctly:',
+          options: [
+            { text: 'Success depends not so much on luck as on disciplined daily habits.', isAnswer: true, why: 'Pairs "on luck" with parallel "on disciplined daily habits".' },
+            { text: 'Success depends not so much on luck than on daily habits.', isAnswer: false, why: 'Pair "not so much" with "as", never "than".' },
+            { text: 'Success depends not so much on luck as disciplined habits.', isAnswer: false, why: 'Missing parallel preposition "on" before "disciplined habits".' },
+            { text: 'Success depends so much not on luck as on habits.', isAnswer: false, why: 'Fixed order is "not so much A as B".' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'Good writing is more about clarity than about fancy vocabulary.',
+          cue: 'Use "not so much ... as ..."',
+          startWith: 'Good writing is',
+          modelAnswer: 'Good writing is not so much about fancy vocabulary as about clarity.',
+          acceptedPatterns: ['Good writing is not so much about fancy words as about clarity'],
+          explain: 'Pair "not so much about [misconception] as about [true point]".',
+          explainZh: '固定搭配為 not so much A as B，前後結構須對稱。'
+        }
+      },
+      {
+        id: 'ss_cx_2', category: 'complex', name: 'Far from + V-ing / adj', zhName: '非但沒有……反而……', level: 'C1',
+        formula: 'Far from + V-ing / adj, S + V [opposite result]',
+        effect: 'Delivers an incisive rebuttal showing that a measure produced the exact opposite of what was expected.',
+        effectZh: '俐落反駁預期假設，凸顯結果「非但沒有如願，反而適得其反」。',
+        basicExample: 'Instead of easing traffic, the extra lane actually made congestion worse.',
+        elevatedExample: 'Far from alleviating traffic, the extra lane actually induced even heavier congestion.',
+        elevatedZh: '新增行車線非但沒有緩解交通，反而引發了更嚴重的擠塞。',
+        pitfall: '"Far from" is a prepositional phrase — always follow with a gerund ("-ing"), noun, or adjective, never a base verb.',
+        keyWords: ['alleviate', 'escalate', 'paradox'],
+        mcq: {
+          prompt: 'Which option correctly uses "Far from"?',
+          options: [
+            { text: 'Far from resolving the conflict, the abrupt announcement escalated tensions.', isAnswer: true, why: 'Gerund "resolving" follows preposition "from", followed by the opposite outcome.' },
+            { text: 'Far from resolve the conflict, the announcement escalated tensions.', isAnswer: false, why: 'After preposition "from", use gerund "resolving".' },
+            { text: 'Far from it resolved the conflict, the announcement worsened it.', isAnswer: false, why: 'Never follow "Far from" directly with a finite clause.' },
+            { text: 'Far from easing the pain, the remedy cured him completely.', isAnswer: false, why: 'Illogical contrast — both halves are positive.' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'The strict ban did not solve littering; it pushed rubbish into side alleys.',
+          cue: 'Open with "Far from solving"',
+          startWith: 'Far from',
+          modelAnswer: 'Far from solving littering, the strict ban pushed rubbish into side alleys.',
+          acceptedPatterns: ['Far from solving the littering problem, the strict ban pushed rubbish into side alleys'],
+          explain: 'Turn the negated outcome into "Far from + V-ing", then state the ironic result.',
+          explainZh: '以 Far from solving... 開首，再接出乎意料的反面結果。'
+        }
+      },
+      {
+        id: 'ss_cx_3', category: 'complex', name: 'Correlative Comparative (The more ..., the more ...)', zhName: '越……就越……遞進結構', level: 'B2',
+        formula: 'The + comparative (+ S + V), the + comparative (+ S + V)',
+        effect: 'Links cause and effect proportionally with crisp academic elegance.',
+        effectZh: '精煉表達兩個變數之間「此消彼長」或「同步遞增」的關係。',
+        basicExample: 'When we practise speaking more often, our confidence grows stronger.',
+        elevatedExample: 'The more deliberately we practise speaking, the more effortless our fluency becomes.',
+        elevatedZh: '我們越有意識地練習口語，表達的流暢度就越發自然自如。',
+        pitfall: 'Keep "the + comparative" in BOTH halves, and do not invert the verb or add "will" in the first clause.',
+        keyWords: ['fluent', 'eloquent', 'consistent'],
+        mcq: {
+          prompt: 'Select the accurate correlative comparative sentence:',
+          options: [
+            { text: 'The clearer your outline is, the more persuasive your essay becomes.', isAnswer: true, why: 'Both clauses begin cleanly with "the + comparative".' },
+            { text: 'The more clearer your outline, the more persuasive your essay.', isAnswer: false, why: 'Never double-mark comparative ("more clearer" -> "clearer").' },
+            { text: 'The clearer your outline will be, the more persuasive your essay becomes.', isAnswer: false, why: 'Avoid "will" in the first conditional-like clause.' },
+            { text: 'Clearer your outline is, more persuasive your essay becomes.', isAnswer: false, why: 'Missing required "The" in both clauses.' }
+          ]
+        },
+        rewrite: {
+          plainSentence: 'If you revise earlier, you will feel less anxious before exams.',
+          cue: 'Use "The earlier ... , the less ..."',
+          startWith: 'The earlier',
+          modelAnswer: 'The earlier you revise, the less anxious you will feel before exams.',
+          acceptedPatterns: ['The earlier you revise, the less anxious you feel before exams'],
+          explain: 'Pair "The earlier you revise" directly with "the less anxious you (will) feel".',
+          explainZh: '前後兩句均以「The + 比較級」開頭構成比例遞進。'
+        }
+      }
+    ];
+
+    let ssState = {
+      category: 'all',
+      mode: 'learn', // 'learn' | 'mcq' | 'rewrite'
+      currentIdx: 0,
+      importOpen: false,
+      importText: '',
+      importError: '',
+      mcqPicked: {},
+      mcqChecked: {},
+      rewriteText: {},
+      rewriteChecked: {},
+      rewriteAccepted: {}
+    };
+
+    const getAllSentenceStructureItems = () => [
+      ...SENTENCE_STRUCTURE_ITEMS,
+      ...(Array.isArray(state.extStudy?.sentenceStructure?.customItems) ? state.extStudy.sentenceStructure.customItems : [])
+    ];
+    const getFilteredSentenceStructureItems = () => {
+      const all = getAllSentenceStructureItems();
+      return ssState.category === 'all' ? all : all.filter(x => x.category === ssState.category);
+    };
+
+    function renderSentenceStructureView() {
+      const all = getAllSentenceStructureItems();
+      const filtered = getFilteredSentenceStructureItems();
+      if (!filtered.length) ssState.category = 'all';
+      const list = getFilteredSentenceStructureItems();
+      if (ssState.currentIdx >= list.length) ssState.currentIdx = 0;
+      const item = list[ssState.currentIdx];
+      const bucket = state.extStudy?.sentenceStructure || { completedIds: [], correct: 0, total: 0 };
+      const accPct = bucket.total > 0 ? Math.round((bucket.correct / bucket.total) * 100) + '%' : '—';
+
+      const cats = [
+        { id: 'all', label: `All (${all.length})` },
+        { id: 'inversion', label: 'Inversion' },
+        { id: 'rhetorical', label: 'Rhetorical & Contrast' },
+        { id: 'cleft', label: 'Cleft & Fronting' },
+        { id: 'participle', label: 'Participles & Clauses' },
+        { id: 'complex', label: 'Complex Variety' }
+      ];
+      const modes = [
+        { id: 'learn', label: 'Learn Pattern' },
+        { id: 'mcq', label: 'MCQ Test' },
+        { id: 'rewrite', label: 'Rewrite Test' }
+      ];
+      const catNames = { inversion: 'Inversion', rhetorical: 'Rhetorical & Contrast', cleft: 'Cleft & Fronting', participle: 'Participles & Clauses', complex: 'Complex Variety' };
+
+      const headerHtml = renderExtSectionHeader({
+        sectionId: 'sentenceStructure',
+        statsText: `${bucket.completedIds.length}/${all.length} tested · Score: ${bucket.correct}/${bucket.total} (${accPct})`,
+        importOpen: ssState.importOpen,
+        importToggleId: 'ssImportToggleBtn',
+        resetBtnId: 'ssResetStatsBtn',
+        dictDetail: item ? `Structure: ${item.name}` : 'Sentence Structure'
+      });
+
+      const importHtml = renderExtImportPanel({
+        open: ssState.importOpen,
+        title: 'Import Sentence Structures (Gemini JSON)',
+        note: 'Paste a JSON array of sentence structures with patterns, upgraded examples, MCQ checks, and rewrite drills.',
+        promptText: SENTENCE_STRUCTURE_GEMINI_PROMPT,
+        placeholder: '[{"id":"ss_c1","category":"inversion","name":"Only when ...","zhName":"Only when 倒裝","level":"C1","formula":"Only when + clause, aux + S + V","effect":"...","basicExample":"...","elevatedExample":"...","mcq":{"prompt":"...","options":[{"text":"...","isAnswer":true,"why":"..."}]},"rewrite":{"plainSentence":"...","cue":"...","startWith":"Only when","modelAnswer":"..."}}]',
+        textareaId: 'ssImportTextarea', copyBtnId: 'ssCopyPromptBtn', importBtnId: 'ssImportSubmitBtn',
+        importText: ssState.importText, importError: ssState.importError
+      });
+
+      let bodyHtml = '';
+      if (item) {
+        const anchorId = `ss-card-${item.id}`;
+        if (ssState.mode === 'learn') {
+          bodyHtml = `
+            <div class="space-y-3.5">
+              <div class="rounded-xl border p-3.5 space-y-1.5" style="border-color: color-mix(in srgb, var(--tone-amber) 42%, var(--border)); background: color-mix(in srgb, var(--tone-amber) 7%, var(--background));">
+                <div class="text-[11px] font-semibold uppercase tracking-wide" style="color: var(--tone-amber);">Blueprint Formula</div>
+                <div class="font-mono text-xs sm:text-sm font-semibold text-[var(--foreground)]">${esc(item.formula || '')}</div>
+              </div>
+              <div class="text-xs sm:text-sm leading-relaxed space-y-1">
+                <div class="font-semibold text-[var(--foreground)]">Why it elevates your writing</div>
+                <p class="text-[var(--muted-foreground)]">${esc(item.effect || '')}${item.effectZh ? ` <span class="opacity-90">(${esc(item.effectZh)})</span>` : ''}</p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs sm:text-sm">
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 space-y-1">
+                  <div class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Plain Version</div>
+                  <p class="leading-relaxed text-[var(--muted-foreground)]">${esc(item.basicExample || '')}</p>
+                </div>
+                <div class="rounded-xl border tone-success p-3 space-y-1">
+                  <div class="text-[11px] font-semibold uppercase tracking-wide tone-success-text">Elevated Version</div>
+                  <p class="leading-relaxed font-medium text-[var(--foreground)]">${esc(item.elevatedExample || '')}</p>
+                  ${item.elevatedZh ? `<p class="text-xs text-[var(--muted-foreground)]">(${esc(item.elevatedZh)})</p>` : ''}
+                </div>
+              </div>
+              ${item.pitfall ? `<div class="rounded-xl border tone-warning px-3.5 py-2.5 text-xs leading-relaxed"><strong>Watch out:</strong> ${esc(item.pitfall)}</div>` : ''}
+              <div class="flex justify-end">
+                <button id="ssGoTestBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold hover:opacity-90" style="background: var(--tone-amber); color: #0b0d10;">Test This Structure →</button>
+              </div>
+            </div>`;
+        } else if (ssState.mode === 'mcq') {
+          const mcq = item.mcq || {};
+          const opts = Array.isArray(mcq.options) ? mcq.options : [];
+          const isChecked = !!ssState.mcqChecked[item.id];
+          const pickedIdx = ssState.mcqPicked[item.id];
+          bodyHtml = opts.length ? `
+            <div class="space-y-3">
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-1.5">
+                <div class="text-[11px] font-semibold uppercase tracking-wide" style="color: var(--tone-amber);">Target: ${esc(item.name)}</div>
+                <p class="text-sm sm:text-base font-medium leading-relaxed">${esc(mcq.prompt || 'Choose the grammatically accurate elevated sentence:')}</p>
+              </div>
+              <div class="space-y-2">
+                ${opts.map((opt, idx) => {
+                  const chosen = pickedIdx === idx;
+                  const cls = !isChecked
+                    ? 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--tone-amber)]'
+                    : (opt.isAnswer ? 'tone-success' : (chosen ? 'tone-error' : 'border-[var(--border)] bg-[var(--background)] opacity-75'));
+                  return `<button type="button" data-ss-mcq="${idx}" ${isChecked ? 'disabled' : ''} class="w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm space-y-1 ${cls}">
+                    <div class="flex items-start justify-between gap-2">
+                      <span><strong class="mr-1">${String.fromCharCode(65 + idx)}.</strong>${esc(opt.text || '')}</span>
+                      ${isChecked && opt.isAnswer ? '<span class="tone-success-text text-xs font-semibold shrink-0">✓ Best</span>' : (isChecked && chosen ? '<span class="tone-error-text text-xs font-semibold shrink-0">✗ Chosen</span>' : '')}
+                    </div>
+                    ${isChecked && opt.why ? `<div class="text-[11px] text-[var(--muted-foreground)]">${esc(opt.why)}</div>` : ''}
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>` : `<div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 text-xs text-[var(--muted-foreground)]">No MCQ prompt provided for this custom structure — try Learn Pattern or Rewrite Test.</div>`;
+        } else {
+          // rewrite mode
+          const rw = item.rewrite || {};
+          const val = ssState.rewriteText[item.id] || '';
+          const isChecked = !!ssState.rewriteChecked[item.id];
+          const isAcc = !!ssState.rewriteAccepted[item.id];
+          const normV = extNormText(val).replace(/[.!?]+$/, '');
+          const autoMatch = normV && (normV === extNormText(rw.modelAnswer).replace(/[.!?]+$/, '') || (Array.isArray(rw.acceptedPatterns) ? rw.acceptedPatterns : []).some(p => normV === extNormText(p).replace(/[.!?]+$/, '')));
+          const ok = isChecked && (autoMatch || isAcc);
+          bodyHtml = rw.plainSentence ? `
+            <div class="space-y-3">
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-2">
+                <div class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Upgrade this plain sentence</div>
+                <p class="text-sm sm:text-base font-medium leading-relaxed">${esc(rw.plainSentence)}</p>
+                <div class="flex flex-wrap items-center gap-2 text-xs pt-0.5">
+                  <span class="px-2 py-0.5 rounded-full border font-semibold" style="border-color: color-mix(in srgb, var(--tone-amber) 45%, var(--border)); background: color-mix(in srgb, var(--tone-amber) 12%, var(--card)); color: var(--tone-amber);">${esc(rw.cue || item.name)}</span>
+                  ${rw.startWith ? `<span class="text-[var(--muted-foreground)]">Start with: <strong>${esc(rw.startWith)}...</strong></span>` : ''}
+                </div>
+              </div>
+              <form id="ssRewriteForm" class="space-y-2">
+                <textarea id="ssRewriteInput" rows="2" placeholder="Rewrite the sentence using the target structure..."
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm">${esc(val)}</textarea>
+                <div class="flex justify-end">
+                  <button type="submit" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold hover:opacity-90" style="background: var(--tone-amber); color: #0b0d10;">Check / Compare Model</button>
+                </div>
+              </form>
+              ${isChecked ? `
+                <div class="rounded-xl border ${ok ? 'tone-success' : 'tone-warning'} p-3.5 space-y-2 text-xs sm:text-sm">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-semibold ${ok ? 'tone-success-text' : 'tone-warning-text'}">${ok ? (isAcc ? '✓ Self-accepted as correct!' : '✓ Matches model structure!') : 'Compare your sentence with the model answer:'}</span>
+                    ${!ok ? renderAcceptBtnHtml('ssRewriteAcceptBtn', 'Accept My Answer') : ''}
+                  </div>
+                  <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs sm:text-sm"><strong>Model:</strong> ${esc(rw.modelAnswer || '')}</div>
+                  ${rw.explain ? `<p class="text-xs text-[var(--muted-foreground)]">${esc(rw.explain)}${rw.explainZh ? ` (${esc(rw.explainZh)})` : ''}</p>` : ''}
+                </div>` : ''}
+            </div>` : `<div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 text-xs text-[var(--muted-foreground)]">No rewrite drill provided for this custom structure — try Learn Pattern or MCQ Test.</div>`;
+        }
+
+        bodyHtml = `
+          <section id="${esc(anchorId)}" class="card-surface rounded-2xl p-4 sm:p-5 space-y-4 anim-enter">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border)] text-xs">
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span class="px-2 py-0.5 rounded-full border font-semibold" style="border-color: color-mix(in srgb, var(--tone-amber) 46%, var(--border)); background: color-mix(in srgb, var(--tone-amber) 12%, var(--card)); color: var(--tone-amber);">${esc(catNames[item.category] || item.category || 'Structure')}</span>
+                <span class="px-2 py-0.5 rounded-full tone-muted-badge font-medium">${esc(item.level || 'B2')}</span>
+                <span class="font-semibold text-[var(--foreground)]">${esc(item.name)}</span>
+                ${item.zhName ? `<span class="text-[var(--muted-foreground)]">(${esc(item.zhName)})</span>` : ''}
+              </div>
+              <span class="tabular-nums text-[var(--muted-foreground)] shrink-0">${ssState.currentIdx + 1} / ${list.length}</span>
+            </div>
+            ${bodyHtml}
+            ${renderKeyDictChips(item.keyWords, anchorId, `Structure: ${item.name}`)}
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+              <button id="ssPrevBtn" type="button" ${ssState.currentIdx <= 0 ? 'disabled' : ''} class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-medium ${ssState.currentIdx <= 0 ? 'opacity-40' : 'hover:border-[var(--primary)]'}">← Prev</button>
+              <button id="ssRandBtn" type="button" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)]">Shuffle</button>
+              <button id="ssNextBtn" type="button" ${ssState.currentIdx >= list.length - 1 ? 'disabled' : ''} class="px-4 py-2 rounded-xl text-xs font-semibold ${ssState.currentIdx >= list.length - 1 ? 'opacity-40' : 'hover:opacity-90'}" style="background: var(--primary); color: var(--primary-foreground);">Next →</button>
+            </div>
+          </section>`;
+      }
+
+      return `${headerHtml}${importHtml}
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${cats.map(c => `<button type="button" data-ss-cat="${c.id}" class="px-2.5 py-1.5 rounded-lg border font-medium ${ssState.category === c.id ? 'font-semibold' : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]'}" style="${ssState.category === c.id ? 'border-color: color-mix(in srgb, var(--tone-amber) 50%, var(--border)); background: color-mix(in srgb, var(--tone-amber) 14%, var(--card)); color: var(--tone-amber);' : ''}">${esc(c.label)}</button>`).join('')}
+          </div>
+          <div class="inline-flex gap-1 p-0.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+            ${modes.map(m => `<button type="button" data-ss-mode="${m.id}" class="px-2.5 py-1 rounded-md font-medium ${ssState.mode === m.id ? 'tone-primary-soft' : 'text-[var(--muted-foreground)]'}">${esc(m.label)}</button>`).join('')}
+          </div>
+        </div>
+        <div class="flex items-center justify-end text-xs">
+          <select id="ssItemSelect" aria-label="Jump to sentence structure" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium max-w-full sm:max-w-[320px]">
+            ${list.map((it, idx) => `<option value="${idx}" ${idx === ssState.currentIdx ? 'selected' : ''}>${idx + 1}. ${esc(it.name)}</option>`).join('')}
+          </select>
+        </div>
+        ${bodyHtml}`;
+    }
+
+    /* ================================================================
        SEPARATED SECTION 4: ENGLISH PAPER 4 SAMPLES & EXERCISES (HKDSE Speaking)
     ================================================================ */
     const PAPER4_GEMINI_PROMPT = `Generate a HKDSE English Paper 4 Speaking practice topic and return ONLY a raw, strictly valid JSON array (no markdown fences, no trailing commas, no commentary). Give each item a unique descriptive "id" (e.g., "p4_custom_1", "p4_custom_2", with a distinct suffix per item). Each item: { "id": "p4_custom_1", "title": "...", "level": "L5+", "partA": { "stimulus": "...", "task": "...", "bulletPoints": ["..."], "sampleTurns": [{ "role": "Candidate A", "move": "Opening", "text": "..." }], "keyWords": ["..."] }, "partB": [{ "level": "L5", "question": "...", "outline": { "point": "...", "explanation": "...", "example": "...", "link": "..." }, "sampleAnswer": "...", "keyWords": ["..."] }] }. Use clear English for samples.`;
@@ -11509,44 +12539,62 @@
     function parsePracticeExercise(item, fallbackWord) {
       if (!item || typeof item !== 'object') return null;
       const answer = String(item.answer || '').trim();
+      const sameOpt = (a, b) => {
+        const sa = String(a || '').trim().toLowerCase();
+        const sb = String(b || '').trim().toLowerCase();
+        return !!sa && !!sb && (sa === sb || isSpellingMatch(sa, sb));
+      };
       const rawOptions = Array.isArray(item.options) ? item.options.map(o => String(o || '').trim()).filter(Boolean) : [];
-      const options = rawOptions.length ? [...new Set(answer && !rawOptions.includes(answer) ? [...rawOptions, answer] : rawOptions)] : (answer ? [answer] : []);
-      if (!options.length) return null;
-      const effAnswer = answer || options[0];
+      const deduped = [];
+      rawOptions.forEach(o => { if (!deduped.some(existing => sameOpt(existing, o))) deduped.push(o); });
+      if (answer && !deduped.some(existing => sameOpt(existing, answer))) deduped.push(answer);
+      if (!deduped.length) return null;
+      const effAnswer = answer || deduped[0];
       const explain = String(item.explain || item.explanation || item.reason || '').trim();
+      const stripChoiceHint = (afterStr) => String(afterStr || '')
+        .replace(/^\s*[（(][^()（）\/／|]+(?:\s*(?:[\/／|]|\bor\b)\s*[^()（）\/／|]+)+[)）]/i, '');
 
       if (typeof item.before === 'string' && typeof item.after === 'string') {
-        return { before: item.before, after: item.after, options, answer: effAnswer, explain };
+        return { before: item.before, after: stripChoiceHint(item.after), options: deduped, answer: effAnswer, explain };
       }
 
       const q = String(item.question || item.sentence || '').trim();
       if (!q) return null;
 
-      // 1. Explicit blank marker: _____, ___, [blank], ___
-      const blankRe = /_{2,}|\[\s*blank\s*\]|\{\s*blank\s*\}/i;
+      // 1. Explicit blank marker: _____, ___, ＿＿, [blank], {blank}
+      const blankRe = /[＿_]{2,}|\[\s*blank\s*\]|\{\s*blank\s*\}/i;
       if (blankRe.test(q)) {
         const idx = q.search(blankRe);
         const match = q.match(blankRe)[0];
-        return { before: q.slice(0, idx), after: q.slice(idx + match.length), options, answer: effAnswer, explain };
+        const before = q.slice(0, idx);
+        const after = stripChoiceHint(q.slice(idx + match.length));
+        return { before, after, options: deduped, answer: effAnswer, explain };
       }
 
       // 2. Pattern like "Please reply (reply / replied) to my email." -> remove answer + option hint and replace with blank
       if (effAnswer) {
         const escAns = effAnswer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const ansWithParens = new RegExp('\\b' + escAns + '\\b\\s*\\([^)]+\\)', 'i');
+        const ansWithParens = new RegExp('\\b' + escAns + '\\b\\s*[（(][^()（）]+[)）]', 'i');
         if (ansWithParens.test(q)) {
           const m = q.match(ansWithParens);
-          return { before: q.slice(0, m.index), after: q.slice(m.index + m[0].length), options, answer: effAnswer, explain };
+          return { before: q.slice(0, m.index), after: q.slice(m.index + m[0].length), options: deduped, answer: effAnswer, explain };
         }
         const ansOnly = new RegExp('\\b' + escAns + '\\b', 'i');
         if (ansOnly.test(q)) {
           const m = q.match(ansOnly);
-          return { before: q.slice(0, m.index), after: q.slice(m.index + m[0].length), options, answer: effAnswer, explain };
+          return { before: q.slice(0, m.index), after: stripChoiceHint(q.slice(m.index + m[0].length)), options: deduped, answer: effAnswer, explain };
         }
       }
 
-      // 3. Fallback: blank at end of prompt
-      return { before: q + ' ', after: '', options, answer: effAnswer, explain };
+      // 3. In-place choice group "(opt1 / opt2)" with no explicit answer/blank
+      const inplaceRe = /[（(]([^()（）\/／|]+(?:\s*(?:[\/／|]|\bor\b)\s*[^()（）\/／|]+)+)[)）]/i;
+      const im = q.match(inplaceRe);
+      if (im) {
+        return { before: q.slice(0, im.index), after: q.slice(im.index + im[0].length), options: deduped, answer: effAnswer, explain };
+      }
+
+      // 4. Fallback: blank at end of prompt
+      return { before: q + ' ', after: '', options: deduped, answer: effAnswer, explain };
     }
 
     function extractShortCefrLevel(raw) {
@@ -12568,8 +13616,21 @@
               }
             }
             if (!isBullet(trimmed) && /^fill in the blanks/i.test(cleanLine)) continue;
-            let rawItem = cleanInline(isBullet(trimmed) ? stripBullet(trimmed) : trimmed);
+            const rawBeforeClean = isBullet(trimmed) ? stripBullet(trimmed) : trimmed;
+            let rawItem = cleanInline(rawBeforeClean);
             if (!rawItem) continue;
+
+            // Capture bolded option inside parenthesised choices BEFORE bold markers are stripped (e.g. "(notorious / **notoriously**)")
+            let boldedAns = '';
+            const rawParenRe = /[（(]([^()（）]+)[)）]/g;
+            let rp;
+            while ((rp = rawParenRe.exec(rawBeforeClean)) !== null) {
+              const bm = rp[1].match(/\*\*([^*]+)\*\*/);
+              if (bm && /[\/／|,]|\bor\b/i.test(rp[1])) {
+                boldedAns = bm[1].trim();
+                break;
+              }
+            }
 
             // Optional explicit inline "(Answer: xxx)" or "— Answer: xxx"
             let explicitAns = '';
@@ -12579,14 +13640,33 @@
               rawItem = rawItem.slice(0, expAnsM.index).trim();
             }
 
-            // Find parenthesised slash-choice groups like "(In reply to / In reply of)" or "（opt1 ／ opt2）"
-            const choiceGroupRe = /[（(]([^()（）\/／]+(?:\s*[\/／]\s*[^()（）\/／]+)+)[)）]/g;
+            // Parse choice groups separated by "/", "／", "|", " or ", or concise comma lists (2–4 options)
+            const splitChoiceGroup = (inner) => {
+              const txt = String(inner || '').trim();
+              if (!txt || /^(?:ans(?:wer)?|hint)\s*[:：]/i.test(txt)) return null;
+              let opts = null;
+              if (/[\/／|]/.test(txt)) opts = txt.split(/[\/／|]/);
+              else if (/\s+or\s+/i.test(txt)) opts = txt.split(/\s+or\s+/i);
+              else if (/,/.test(txt)) {
+                const parts = txt.split(/\s*,\s*/).map(o => o.trim()).filter(Boolean);
+                if (parts.length >= 2 && parts.length <= 4 && parts.every(p => p.split(/\s+/).length <= 4 && !/[\u4e00-\u9fff]/.test(p))) {
+                  opts = parts;
+                }
+              }
+              if (!opts) return null;
+              opts = opts.map(o => o.trim()).filter(Boolean);
+              if (opts.length < 2 || opts.length > 5) return null;
+              if (opts.some(o => o.length > 40 || /[\u4e00-\u9fff]/.test(o))) return null;
+              return opts;
+            };
+
+            const choiceGroupRe = /[（(]([^()（）]+)[)）]/g;
             let matched = null;
             let blankChoiceMatch = null;
             let cg;
             while ((cg = choiceGroupRe.exec(rawItem)) !== null) {
-              const opts = cg[1].split(/[\/／]/).map(o => o.trim()).filter(Boolean);
-              if (opts.length < 2) continue;
+              const opts = splitChoiceGroup(cg[1]);
+              if (!opts) continue;
               const prefix = rawItem.slice(0, cg.index).trimEnd();
               // 1. Check multi-word or single-word inline answer immediately before the choice group
               const sortedOpts = [...opts].sort((a, b) => b.length - a.length);
@@ -12613,6 +13693,7 @@
               if (!blankChoiceMatch) blankChoiceMatch = { index: cg.index, len: cg[0].length, options: opts };
             }
 
+            const blankRe = /[＿_]{2,}|\[\s*blank\s*\]|\{\s*blank\s*\}|(?<=^|\s)_(?=\s|[.,!?;:]|$)/i;
             if (matched) {
               obj.practice_exercises.push({
                 before: rawItem.slice(0, matched.index),
@@ -12621,13 +13702,12 @@
                 answer: matched.answer,
                 explain: ''
               });
-            } else if (/_{2,}|\[\s*blank\s*\]/i.test(rawItem)) {
-              const blankRe = /_{2,}|\[\s*blank\s*\]/i;
+            } else if (blankRe.test(rawItem)) {
               if (blankChoiceMatch) {
                 const noChoices = (rawItem.slice(0, blankChoiceMatch.index) + rawItem.slice(blankChoiceMatch.index + blankChoiceMatch.len)).replace(/\s{2,}/g, ' ').replace(/\s+([.,!?;:])/g, '$1').trim();
                 const bm = blankRe.exec(noChoices);
                 const opts = blankChoiceMatch.options;
-                const ans = explicitAns || opts.find(o => isSpellingMatch(o, obj.word)) || '';
+                const ans = explicitAns || (boldedAns && opts.find(o => o.toLowerCase() === boldedAns.toLowerCase() || isSpellingMatch(o, boldedAns))) || opts.find(o => isSpellingMatch(o, obj.word)) || '';
                 if (bm) {
                   obj.practice_exercises.push({
                     before: noChoices.slice(0, bm.index),
@@ -12640,16 +13720,28 @@
                 }
               } else {
                 const bm = blankRe.exec(rawItem);
-                const ans = explicitAns || obj.word;
+                const ans = explicitAns || boldedAns || obj.word;
                 obj.practice_exercises.push({
                   before: bm ? rawItem.slice(0, bm.index) : rawItem + ' ',
                   after: bm ? rawItem.slice(bm.index + bm[0].length) : '',
                   options: [ans].filter(Boolean),
                   answer: ans,
-                  _needsKey: !explicitAns,
+                  _needsKey: !(explicitAns || boldedAns),
                   explain: ''
                 });
               }
+            } else if (blankChoiceMatch) {
+              // 3. In-place choice blank with no preceding answer and no _____ (e.g. "Please (reply / replied) to my email.")
+              const opts = blankChoiceMatch.options;
+              const ans = explicitAns || (boldedAns && opts.find(o => o.toLowerCase() === boldedAns.toLowerCase() || isSpellingMatch(o, boldedAns))) || opts.find(o => isSpellingMatch(o, obj.word)) || '';
+              obj.practice_exercises.push({
+                before: rawItem.slice(0, blankChoiceMatch.index),
+                after: rawItem.slice(blankChoiceMatch.index + blankChoiceMatch.len),
+                options: opts,
+                answer: ans,
+                _needsKey: !ans,
+                explain: ''
+              });
             }
             continue;
           }
@@ -13049,7 +14141,7 @@
       return (h & 1) === 1 ? [items[1], items[0], ...items.slice(2)] : [...items];
     }
 
-    function buildPracticeFromExamples(wordStr, examples, synWords, antWords, firstDef, shortPos, maxItems = 3) {
+    function buildPracticeFromExamples(wordStr, examples, synWords, antWords, firstDef, shortPos, maxItems = 3, extraForms = []) {
       const baseWord = String(wordStr || '').trim();
       if (!baseWord || !Array.isArray(examples) || !examples.length) return [];
       const escRe = (s) => s.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
@@ -13057,26 +14149,74 @@
       const formSet = new Set([baseWord]);
       const pair = isSingleAlpha ? getUsUkSpellingPair(baseWord) : null;
       const bases = pair ? [pair.uk, pair.us] : [baseWord];
-      if (isSingleAlpha) {
-        bases.forEach(bw => {
-          const low = bw.toLowerCase();
-          formSet.add(low);
-          formSet.add(low + 's');
-          formSet.add(low + 'es');
-          formSet.add(low + 'ed');
-          formSet.add(low + 'd');
-          formSet.add(low + 'ing');
-          if (low.endsWith('e') && low.length >= 4) {
-            const stem = low.slice(0, -1);
-            formSet.add(stem + 'ing');
-            formSet.add(stem + 'ed');
-            formSet.add(stem + 'es');
-          }
-          if (/[^aeiou]y$/i.test(low) && low.length >= 3) {
-            const stem = low.slice(0, -1);
-            formSet.add(stem + 'ies');
-            formSet.add(stem + 'ied');
-          }
+      const addAlphaForms = (bw) => {
+        const low = String(bw || '').trim().toLowerCase();
+        if (!/^[a-z]{3,}$/.test(low)) return;
+        formSet.add(low);
+        formSet.add(low + 's');
+        formSet.add(low + 'es');
+        formSet.add(low + 'ed');
+        formSet.add(low + 'd');
+        formSet.add(low + 'ing');
+        formSet.add(low + 'ly');
+        formSet.add(low + 'ally');
+        formSet.add(low + 'ness');
+        formSet.add(low + 'ment');
+        formSet.add(low + 'ity');
+        formSet.add(low + 'able');
+        formSet.add(low + 'ible');
+        if (/[bcdfghjklmnpqrstvwxz]$/.test(low) && /[aeiou][bcdfghjklmnpqrstvwxz]$/.test(low)) {
+          const dbl = low + low[low.length - 1];
+          formSet.add(dbl + 'ed');
+          formSet.add(dbl + 'ing');
+        }
+        if (low.endsWith('e') && low.length >= 4) {
+          const stem = low.slice(0, -1);
+          formSet.add(stem + 'ing');
+          formSet.add(stem + 'ed');
+          formSet.add(stem + 'es');
+          formSet.add(stem + 'ation');
+          formSet.add(stem + 'ition');
+          formSet.add(stem + 'ion');
+          formSet.add(stem + 'able');
+          formSet.add(stem + 'ible');
+          formSet.add(stem + 'ous');
+          formSet.add(stem + 'ity');
+        }
+        if (low.endsWith('t') && low.length >= 4) {
+          formSet.add(low.slice(0, -1) + 'ce');
+          formSet.add(low + 'ion');
+        }
+        if (low.endsWith('d') && low.length >= 4) {
+          formSet.add(low.slice(0, -1) + 'sion');
+        }
+        if (/[^aeiou]y$/i.test(low) && low.length >= 3) {
+          const stem = low.slice(0, -1);
+          formSet.add(stem + 'ies');
+          formSet.add(stem + 'ied');
+          formSet.add(stem + 'ily');
+          formSet.add(stem + 'iness');
+        }
+        if (low.endsWith('ic') && low.length >= 4) {
+          formSet.add(low + 'ally');
+        }
+        if (low.endsWith('ous') && low.length >= 5) {
+          formSet.add(low.slice(0, -3) + 'e');
+          formSet.add(low.slice(0, -3) + 'y');
+        }
+      };
+      if (isSingleAlpha) bases.forEach(addAlphaForms);
+      if (Array.isArray(extraForms)) {
+        extraForms.forEach(f => {
+          const clean = String(f || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+          if (!clean) return;
+          clean.split(/\s*\/\s*/).forEach(part => {
+            const p = part.trim();
+            if (!p) return;
+            formSet.add(p);
+            const pPair = /^[A-Za-z]{3,}$/.test(p) ? getUsUkSpellingPair(p) : null;
+            if (pPair) { formSet.add(pPair.uk); formSet.add(pPair.us); }
+          });
         });
       }
       const variants = [...formSet].sort((a, b) => b.length - a.length).map(escRe);
@@ -13321,7 +14461,9 @@
         usageNotesTW: Array.isArray(r.usageNotesTW) ? r.usageNotesTW : [],
         usageNotesCN: Array.isArray(r.usageNotesCN) ? r.usageNotesCN : [],
         etymology: r.etymology && (r.etymology.parts?.length || r.etymology.summary || r.etymology.cognates?.length) ? r.etymology : null,
-        practice: Array.isArray(r.practice) ? r.practice : []
+        practice: Array.isArray(r.practice)
+          ? r.practice.map(p => parsePracticeExercise(p, (wFallback && wFallback.en) || '')).filter(Boolean)
+          : []
       };
     }
 
@@ -13364,7 +14506,12 @@
           ${d.mistakes.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Common Mistakes (常見錯誤)</h3><div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>❌ Incorrect</th><th>✓ Correct</th><th>Reason</th></tr></thead><tbody>${d.mistakes.map(m => `<tr><td class="tone-error-text">${esc(m.wrong)}</td><td class="tone-success-text font-medium">${esc(m.right)}</td><td>${esc(m.reason)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
           ${usageNotes.length ? `<div class="dict-section space-y-2"><h3 class="text-sm font-semibold">Cultural &amp; Usage Note (文化與用法提示)</h3><ul class="space-y-1.5 text-sm leading-relaxed">${usageNotes.map(n => `<li>· ${esc(n)}</li>`).join('')}</ul></div>` : ''}
           ${d.etymology ? `<div class="dict-section space-y-2.5"><h3 class="text-sm font-semibold">Etymology (詞源)</h3>${d.etymology.parts?.length ? `<div class="overflow-x-auto rounded-lg border border-[var(--border)]"><table class="dict-table"><thead><tr><th>Component</th><th>Origin</th><th>Meaning</th></tr></thead><tbody>${d.etymology.parts.map(p => `<tr><td class="font-semibold font-mono text-xs">${esc(p.comp)}</td><td>${esc(p.origin)}</td><td>${esc(p.meaning)}</td></tr>`).join('')}</tbody></table></div>` : ''}${d.etymology.summary ? `<p class="text-sm leading-relaxed rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2">${esc(d.etymology.summary)}</p>` : ''}${d.etymology.cognates?.length ? `<ul class="space-y-0.5 text-xs sm:text-sm">${d.etymology.cognates.map(c => { const z = c.zhTW || c.zhCN; return `<li>· <strong>${esc(c.word)}</strong>${z ? ` <span class="text-[var(--muted-foreground)]">(${esc(z)})</span>` : ''}</li>`; }).join('')}</ul>` : ''}</div>` : ''}
-          ${d.practice.length ? `<div class="dict-section space-y-3"><h3 class="text-sm font-semibold">Practice Exercise (練習)</h3><p class="text-xs text-[var(--muted-foreground)]">Fill in the blanks with the correct form:</p><ol class="space-y-2.5">${d.practice.map((p, idx) => { const pKey = `${practiceKeyPrefix}_${idx}`, chosen = dictPracticeState[pKey], isPracMatch = (a, b) => { const sa = String(a || '').trim().toLowerCase(), sb = String(b || '').trim().toLowerCase(); return !!sa && !!sb && (sa === sb || isSpellingMatch(sa, sb)); }, isOk = !!(chosen && isPracMatch(chosen, p.answer)); return `<li class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 text-sm space-y-2"><div><span class="text-[var(--muted-foreground)] mr-1">${idx+1}.</span>${esc(p.before)}<span class="inline-block px-2 py-0.5 mx-0.5 rounded border border-dashed font-semibold text-xs ${chosen ? (isOk ? 'tone-success tone-success-text' : 'tone-error tone-error-text') : 'border-[var(--border)] text-[var(--muted-foreground)]'}">${chosen ? esc(chosen) : '______'}</span>${esc(p.after)}</div><div class="flex flex-wrap items-center gap-2">${p.options.map(opt => `<button type="button" data-dict-prac="${esc(pKey)}" data-prac-val="${esc(opt)}" class="px-2.5 py-1 rounded-lg border text-xs" style="${chosen === opt ? (isPracMatch(opt, p.answer) ? 'border-color: var(--success); background: color-mix(in srgb, var(--success) 14%, var(--card)); color: var(--success); font-weight: 600;' : 'border-color: var(--error); background: color-mix(in srgb, var(--error) 12%, var(--card)); color: var(--error); font-weight: 600;') : 'border-color: var(--border); background: var(--card);'}">${esc(opt)}</button>`).join('')}${chosen ? `<span class="text-xs ${isOk ? 'tone-success-text' : 'tone-error-text'}">${isOk ? '✓ Correct' : `✗ ${esc(p.answer)}`}${p.explain ? ` — <span class="text-[var(--muted-foreground)]">${esc(p.explain)}</span>` : ''}</span>` : ''}</div></li>`; }).join('')}</ol></div>` : ''}`;
+          ${d.practice.length ? (() => {
+            const isPracMatch = (a, b) => { const sa = String(a || '').trim().toLowerCase(), sb = String(b || '').trim().toLowerCase(); return !!sa && !!sb && (sa === sb || isSpellingMatch(sa, sb)); };
+            const answeredCnt = d.practice.reduce((n, _, i) => n + (dictPracticeState[`${practiceKeyPrefix}_${i}`] ? 1 : 0), 0);
+            const correctCnt = d.practice.reduce((n, p, i) => { const c = dictPracticeState[`${practiceKeyPrefix}_${i}`]; return n + (c && isPracMatch(c, p.answer) ? 1 : 0); }, 0);
+            return `<div class="dict-section space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-semibold">Practice Exercise (練習)</h3>${answeredCnt > 0 ? `<div class="flex items-center gap-2 text-xs"><span class="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] tabular-nums font-medium ${correctCnt === d.practice.length ? 'tone-success-text' : 'text-[var(--muted-foreground)]'}">${correctCnt}/${d.practice.length} correct</span><button type="button" data-dict-prac-reset="${esc(practiceKeyPrefix)}" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)]">Reset</button></div>` : ''}</div><p class="text-xs text-[var(--muted-foreground)]">Fill in the blanks with the correct form:</p><ol class="space-y-2.5">${d.practice.map((p, idx) => { const pKey = `${practiceKeyPrefix}_${idx}`, chosen = dictPracticeState[pKey], isOk = !!(chosen && isPracMatch(chosen, p.answer)); return `<li class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 text-sm space-y-2"><div><span class="text-[var(--muted-foreground)] mr-1">${idx+1}.</span>${esc(p.before)}<span class="inline-block px-2 py-0.5 mx-0.5 rounded border border-dashed font-semibold text-xs ${chosen ? (isOk ? 'tone-success tone-success-text' : 'tone-error tone-error-text') : 'border-[var(--border)] text-[var(--muted-foreground)]'}">${chosen ? esc(chosen) : '______'}</span>${esc(p.after)}</div><div class="flex flex-wrap items-center gap-2">${p.options.map(opt => { const isChosenOpt = chosen === opt; const isCorrectOpt = isPracMatch(opt, p.answer); let btnStyle = 'border-color: var(--border); background: var(--card); color: var(--foreground);'; if (isChosenOpt && isCorrectOpt) btnStyle = 'border-color: var(--success); background: color-mix(in srgb, var(--success) 16%, var(--card)); color: var(--success); font-weight: 600;'; else if (isChosenOpt && !isCorrectOpt) btnStyle = 'border-color: var(--error); background: color-mix(in srgb, var(--error) 14%, var(--card)); color: var(--error); font-weight: 600;'; else if (chosen && !isOk && isCorrectOpt) btnStyle = 'border-color: color-mix(in srgb, var(--success) 55%, var(--border)); background: color-mix(in srgb, var(--success) 8%, var(--card)); color: var(--success); font-weight: 600;'; return `<button type="button" data-dict-prac="${esc(pKey)}" data-prac-val="${esc(opt)}" class="px-2.5 py-1 rounded-lg border text-xs transition-colors hover:border-[var(--primary)]" style="${btnStyle}">${esc(opt)}</button>`; }).join('')}${chosen ? `<span class="text-xs ${isOk ? 'tone-success-text' : 'tone-error-text'}">${isOk ? '✓ Correct' : `✗ ${esc(p.answer)}`}${p.explain ? ` — <span class="text-[var(--muted-foreground)]">${esc(p.explain)}</span>` : ''}</span>` : ''}</div></li>`; }).join('')}</ol></div>`;
+          })() : ''}`;
     }
 
     function buildDynamicDictEntry(w) {
@@ -13440,7 +14587,9 @@
       const shortLevel = extractShortCefrLevel(d.englishLevel || '');
       const isCefrTag = /^(?:A1|A2|B1|B2|C1|C2)(?:–(?:A1|A2|B1|B2|C1|C2))?$/i.test(shortLevel);
       const pracPrefix = 'live_' + normalizeDictWord(displayWord);
-      return `<article class="card-surface rounded-2xl p-4 sm:p-6 space-y-4 anim-enter">
+      const liveAnimCls = skipNextDictAnim ? '' : ' anim-enter';
+      skipNextDictAnim = false;
+      return `<article class="card-surface rounded-2xl p-4 sm:p-6 space-y-4${liveAnimCls}">
         <div class="space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -13505,18 +14654,19 @@
         .map(cw => cw.id);
       const featuredIds = [...new Set([...importedRichIds, 'reply', 'resilient', 'alleviate', 'ambiguous'])].slice(0, 30);
 
+      const retColorVar = dictReturnContext ? (dictReturnContext.colorVar || SECTION_META[dictReturnContext.section]?.colorVar || '--primary') : '--primary';
       const dictReturnBar = dictReturnContext ? `
         <div id="dictReturnBar" class="sticky-return-bar rounded-xl border card-surface px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs anim-pop"
-          style="border-color: color-mix(in srgb, var(${SECTION_META[dictReturnContext.section]?.colorVar || '--primary'}) 48%, var(--border));">
+          style="border-color: color-mix(in srgb, var(${retColorVar}) 48%, var(--border));">
           <div class="flex flex-wrap items-center gap-2 min-w-0">
             <button id="dictBackToOriginBtn" type="button" class="px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap hover:opacity-90"
-              style="background: var(${SECTION_META[dictReturnContext.section]?.colorVar || '--primary'}); color: #0b0d10;">← Back to ${esc(dictReturnContext.sectionLabel)}</button>
+              style="background: var(${retColorVar}); color: #0b0d10;">← Back to ${esc(dictReturnContext.sectionLabel)}</button>
             ${dictReturnContext.detailLabel ? `<span class="text-[var(--muted-foreground)] truncate">${esc(dictReturnContext.detailLabel)}</span>` : ''}
           </div>
           <button id="dictDismissReturnBtn" type="button" class="px-2 py-1 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]" title="Dismiss return bar" aria-label="Dismiss return bar">✕</button>
         </div>` : '';
 
-      const searchHeader = `${dictReturnBar}
+      const searchHeader = `
         <div class="space-y-2.5">
           <form id="dictLookupForm" class="flex gap-2">
             <input id="dictSearchInput" type="search" value="${esc(dictSearch)}" placeholder="Look up ANY English word (UK or US spelling, saved or not) or Chinese meaning..."
@@ -13541,7 +14691,7 @@
                 style="${active ? 'background: color-mix(in srgb, var(--primary) 13%, var(--card)); border-color: var(--primary); color: var(--primary);' : 'background: var(--card); border-color: var(--border); color: var(--muted-foreground);'}">${esc(fw.en)}</button>`;
             }).join('')}
           </div>
-        </div>`;
+        </div>${dictReturnBar}`;
 
       if (activeLiveWord) return searchHeader + renderLiveDictCard(activeLiveWord);
 
@@ -13578,23 +14728,27 @@
         </div>`;
       })() : '';
       const d = normalizeDictRenderData(rawD, w);
-      if (isLiveApiRich) {
-        if (!d.usageNotesTW.length) {
-          const pair = getUsUkSpellingPair(w.en);
-          if (pair) d.usageNotesTW = [`UK spelling: "${pair.uk}" (en-GB) · US spelling: "${pair.us}" (en-US). Both spellings are equivalent in meaning and accepted in Quiz and Active Recall — keep one convention consistent in writing.`];
-        }
-        if (!d.practice.length) {
-          const exList = [...d.sampleGroups.flatMap(g => g.items.map(it => it.en)), ...(w.ex ? [w.ex] : [])];
-          const synList = [...d.synonyms.flatMap(sg => sg.list.map(s => s.word)), ...(w.customSynonyms || []).map(s => typeof s === 'string' ? s : s.word)];
-          const antList = [...d.antonyms.map(a => a.word), ...(w.customAntonyms || []).map(a => typeof a === 'string' ? a : a.word)];
-          d.practice = buildPracticeFromExamples(w.en, exList, synList, antList, w.def || d.meanings[0]?.def || '', w.pos || '', 3);
-        }
+      if (isLiveApiRich && !d.usageNotesTW.length) {
+        const pair = getUsUkSpellingPair(w.en);
+        if (pair) d.usageNotesTW = [`UK spelling: "${pair.uk}" (en-GB) · US spelling: "${pair.us}" (en-US). Both spellings are equivalent in meaning and accepted in Quiz and Active Recall — keep one convention consistent in writing.`];
+      }
+      if (!d.practice.length) {
+        const exList = [...d.sampleGroups.flatMap(g => g.items.map(it => it.en)), ...(w.ex ? [w.ex] : [])];
+        const synList = [...d.synonyms.flatMap(sg => sg.list.map(s => s.word)), ...(w.customSynonyms || []).map(s => typeof s === 'string' ? s : s.word)];
+        const antList = [...d.antonyms.map(a => a.word), ...(w.customAntonyms || []).map(a => typeof a === 'string' ? a : a.word)];
+        const extraForms = [
+          ...(Array.isArray(d.wordForms) ? d.wordForms.map(f => f && f.word) : []),
+          ...(Array.isArray(d.tenses) ? d.tenses.map(t => t && t.form) : [])
+        ].filter(Boolean);
+        d.practice = buildPracticeFromExamples(w.en, exList, synList, antList, w.def || d.meanings[0]?.def || '', w.pos || '', 3, extraForms);
       }
       const shortLevel = extractShortCefrLevel(d.englishLevel || (w.level && /^(?:A1|A2|B1|B2|C1|C2)/i.test(w.level) ? w.level : ''));
       const isCefrTag = /^(?:A1|A2|B1|B2|C1|C2)(?:–(?:A1|A2|B1|B2|C1|C2))?$/i.test(shortLevel);
+      const dictAnimCls = skipNextDictAnim ? '' : ' anim-enter';
+      skipNextDictAnim = false;
 
       return searchHeader + batchBar + `
-        <article class="card-surface rounded-2xl p-4 sm:p-6 space-y-4 anim-enter">
+        <article class="card-surface rounded-2xl p-4 sm:p-6 space-y-4${dictAnimCls}">
           <div class="space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -14113,6 +15267,7 @@
       if (activeSection === 'proficiency') main.innerHTML = renderProficiencyView();
       else if (activeSection === 'prepositions') main.innerHTML = renderPrepositionsView();
       else if (activeSection === 'grammar') main.innerHTML = renderGrammarView();
+      else if (activeSection === 'sentenceStructure') main.innerHTML = renderSentenceStructureView();
       else if (activeSection === 'paper4') main.innerHTML = renderPaper4View();
       else if (activeTab === 'quiz') main.innerHTML = renderQuizView(false);
       else if (activeTab === 'practice') main.innerHTML = renderQuizView(true);
@@ -14428,6 +15583,8 @@
       const dsi = document.getElementById('dictSearchInput'); if (dsi) dsi.oninput = () => { const pos = dsi.selectionStart; dictSearch = dsi.value; render(); const n = document.getElementById('dictSearchInput'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
       document.querySelectorAll('[data-dict-pick]').forEach(b => b.onclick = () => { activeLiveWord = null; dictWordId = b.dataset.dictPick; dictSearch = ''; render(); });
       document.querySelectorAll('[data-lookup-word]').forEach(b => b.onclick = () => {
+        captureDictReturnContext();
+        activeSection = 'wordwise';
         activeTab = 'dict';
         dictSearch = b.dataset.lookupWord;
         lookupAnyWord(b.dataset.lookupWord);
@@ -14496,7 +15653,22 @@
           render();
         }
       });
-      document.querySelectorAll('[data-dict-prac]').forEach(b => b.onclick = () => { dictPracticeState[b.dataset.dictPrac] = b.dataset.pracVal; render(); });
+      document.querySelectorAll('[data-dict-prac]').forEach(b => b.onclick = () => {
+        const prevY = Math.round(window.scrollY || document.documentElement.scrollTop || 0);
+        skipNextDictAnim = true;
+        dictPracticeState[b.dataset.dictPrac] = b.dataset.pracVal;
+        render();
+        try { window.scrollTo({ top: prevY, behavior: 'auto' }); } catch {}
+      });
+      document.querySelectorAll('[data-dict-prac-reset]').forEach(b => b.onclick = () => {
+        const pfx = (b.dataset.dictPracReset || '') + '_';
+        if (pfx === '_') return;
+        const prevY = Math.round(window.scrollY || document.documentElement.scrollTop || 0);
+        Object.keys(dictPracticeState).forEach(k => { if (k.startsWith(pfx)) delete dictPracticeState[k]; });
+        skipNextDictAnim = true;
+        render();
+        try { window.scrollTo({ top: prevY, behavior: 'auto' }); } catch {}
+      });
 
       // Word Bank
       const bs = document.getElementById('bankSearchInput'); if (bs) bs.oninput = () => { const pos = bs.selectionStart; bankSearch = bs.value; render(); const n = document.getElementById('bankSearchInput'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
@@ -14942,6 +16114,115 @@
         if (gAcc) gAcc.onclick = () => { if (!grammarState.accepted[id]) { grammarState.accepted[id] = true; extReverseMissToCorrect('grammar'); } showToast('Accepted as correct ✓'); render(); };
       }
 
+      // Sentence Structure Events
+      document.querySelectorAll('[data-ss-cat]').forEach(b => b.onclick = () => { ssState.category = b.dataset.ssCat; ssState.currentIdx = 0; render(); });
+      document.querySelectorAll('[data-ss-mode]').forEach(b => b.onclick = () => { ssState.mode = b.dataset.ssMode; render(); });
+      const ssSel = document.getElementById('ssItemSelect');
+      if (ssSel) ssSel.onchange = () => { ssState.currentIdx = Number(ssSel.value) || 0; render(); };
+      const ssPrev = document.getElementById('ssPrevBtn');
+      if (ssPrev) ssPrev.onclick = () => { ssState.currentIdx = Math.max(0, ssState.currentIdx - 1); render(); };
+      const ssNext = document.getElementById('ssNextBtn');
+      if (ssNext) ssNext.onclick = () => { ssState.currentIdx += 1; render(); };
+      const ssRand = document.getElementById('ssRandBtn');
+      if (ssRand) ssRand.onclick = () => { const n = getFilteredSentenceStructureItems().length; if (n > 1) ssState.currentIdx = (ssState.currentIdx + 1 + Math.floor(Math.random() * (n - 1))) % n; render(); };
+      const ssGoTest = document.getElementById('ssGoTestBtn');
+      if (ssGoTest) ssGoTest.onclick = () => { ssState.mode = 'mcq'; render(); };
+      const ssImpTog = document.getElementById('ssImportToggleBtn');
+      if (ssImpTog) ssImpTog.onclick = () => { ssState.importOpen = !ssState.importOpen; ssState.importError = ''; render(); };
+      const ssImpTa = document.getElementById('ssImportTextarea');
+      if (ssImpTa) ssImpTa.oninput = () => { ssState.importText = ssImpTa.value; };
+      const ssImpSub = document.getElementById('ssImportSubmitBtn');
+      if (ssImpSub) ssImpSub.onclick = () => {
+        const res = parseGeminiArrayJson(document.getElementById('ssImportTextarea')?.value || '');
+        if (!res.ok) { ssState.importError = res.error; render(); return; }
+        const existingIds = new Set(getAllSentenceStructureItems().map(it => it && it.id).filter(Boolean));
+        const toArr = (v) => Array.isArray(v) ? v : (typeof v === 'string' && v.trim() ? [v.trim()] : []);
+        const validCats = ['inversion', 'rhetorical', 'cleft', 'participle', 'complex'];
+        const valid = res.items.filter(x => x && typeof x === 'object' && x.name).map((x, idx) => {
+          const rawCat = String(x.category || 'complex').toLowerCase().trim();
+          const category = validCats.includes(rawCat) ? rawCat : (/inv/.test(rawCat) ? 'inversion' : (/rhet|contr|para/.test(rawCat) ? 'rhetorical' : (/cleft|front/.test(rawCat) ? 'cleft' : (/part|claus|appos/.test(rawCat) ? 'participle' : 'complex'))));
+          const mcqRaw = x.mcq && typeof x.mcq === 'object' ? x.mcq : null;
+          const mcqOpts = mcqRaw && Array.isArray(mcqRaw.options) ? mcqRaw.options.map(o => {
+            if (typeof o === 'string') return { text: o.trim(), isAnswer: false, why: '' };
+            if (!o || typeof o !== 'object' || !String(o.text || '').trim()) return null;
+            return { text: String(o.text).trim(), isAnswer: !!(o.isAnswer ?? o.isCorrect ?? o.correct), why: String(o.why || '') };
+          }).filter(Boolean) : [];
+          const rwRaw = x.rewrite && typeof x.rewrite === 'object' ? x.rewrite : null;
+          return {
+            ...x,
+            id: ensureUniqueExtId(x.id, existingIds, 'ss_c', idx),
+            category,
+            name: String(x.name).trim(),
+            zhName: String(x.zhName || '').trim(),
+            level: String(x.level || 'B2').trim(),
+            formula: String(x.formula || '').trim(),
+            effect: String(x.effect || '').trim(),
+            effectZh: String(x.effectZh || '').trim(),
+            basicExample: String(x.basicExample || '').trim(),
+            elevatedExample: String(x.elevatedExample || '').trim(),
+            elevatedZh: String(x.elevatedZh || '').trim(),
+            pitfall: String(x.pitfall || '').trim(),
+            keyWords: toArr(x.keyWords),
+            mcq: mcqOpts.length ? { prompt: String(mcqRaw.prompt || 'Choose the best sentence:'), options: mcqOpts } : null,
+            rewrite: rwRaw && rwRaw.plainSentence ? {
+              plainSentence: String(rwRaw.plainSentence),
+              cue: String(rwRaw.cue || x.name),
+              startWith: String(rwRaw.startWith || ''),
+              modelAnswer: String(rwRaw.modelAnswer || ''),
+              acceptedPatterns: toArr(rwRaw.acceptedPatterns),
+              explain: String(rwRaw.explain || ''),
+              explainZh: String(rwRaw.explainZh || '')
+            } : null
+          };
+        });
+        if (!valid.length) { ssState.importError = 'Each structure item needs at least a "name" field.'; render(); return; }
+        state.extStudy.sentenceStructure.customItems = [...(state.extStudy.sentenceStructure.customItems || []), ...valid].slice(-200);
+        ssState.importText = ''; ssState.importError = ''; ssState.importOpen = false;
+        saveState(); showToast(`Imported ${valid.length} Sentence Structure(s) ✓${res.salvaged ? ' (partial recovery)' : ''}`); render();
+      };
+      const ssReset = document.getElementById('ssResetStatsBtn');
+      if (ssReset) ssReset.onclick = () => {
+        state.extStudy.sentenceStructure.completedIds = []; state.extStudy.sentenceStructure.correct = 0; state.extStudy.sentenceStructure.total = 0;
+        ssState.mcqPicked = {}; ssState.mcqChecked = {}; ssState.rewriteText = {}; ssState.rewriteChecked = {}; ssState.rewriteAccepted = {};
+        saveState(); showToast('Sentence Structure progress reset'); render();
+      };
+      const curSs = getFilteredSentenceStructureItems()[ssState.currentIdx];
+      if (curSs) {
+        const sid = curSs.id;
+        document.querySelectorAll('[data-ss-mcq]').forEach(b => b.onclick = () => {
+          if (ssState.mcqChecked[sid]) return;
+          const idx = Number(b.dataset.ssMcq);
+          ssState.mcqPicked[sid] = idx;
+          ssState.mcqChecked[sid] = true;
+          const opt = curSs.mcq && Array.isArray(curSs.mcq.options) ? curSs.mcq.options[idx] : null;
+          extRecordAttempt('sentenceStructure', sid, !!(opt && opt.isAnswer));
+          render();
+        });
+        const ssRwInp = document.getElementById('ssRewriteInput');
+        if (ssRwInp) ssRwInp.oninput = () => { ssState.rewriteText[sid] = ssRwInp.value; };
+        const ssRwForm = document.getElementById('ssRewriteForm');
+        if (ssRwForm) ssRwForm.onsubmit = (e) => {
+          e.preventDefault();
+          const v = document.getElementById('ssRewriteInput')?.value || '';
+          ssState.rewriteText[sid] = v;
+          const rw = curSs.rewrite || {};
+          const nv = extNormText(v).replace(/[.!?]+$/, '');
+          const autoOk = nv && (nv === extNormText(rw.modelAnswer).replace(/[.!?]+$/, '') || (Array.isArray(rw.acceptedPatterns) ? rw.acceptedPatterns : []).some(p => nv === extNormText(p).replace(/[.!?]+$/, '')));
+          if (!ssState.rewriteChecked[sid]) extRecordAttempt('sentenceStructure', sid, !!autoOk);
+          ssState.rewriteChecked[sid] = true;
+          render();
+        };
+        const ssRwAcc = document.getElementById('ssRewriteAcceptBtn');
+        if (ssRwAcc) ssRwAcc.onclick = () => {
+          if (!ssState.rewriteAccepted[sid]) {
+            ssState.rewriteAccepted[sid] = true;
+            extReverseMissToCorrect('sentenceStructure');
+          }
+          showToast('Accepted as correct ✓');
+          render();
+        };
+      }
+
       // English Paper 4 Events
       document.querySelectorAll('[data-p4-view]').forEach(b => b.onclick = () => { paper4State.viewMode = b.dataset.p4View; render(); });
       const p4Sel = document.getElementById('p4TopicSelect');
@@ -15114,6 +16395,21 @@
         openScanModal();
         return;
       }
+      if (t.closest('#settingsRemoveDataBtn')) {
+        e.preventDefault();
+        openRemoveDataModal();
+        return;
+      }
+      if (t.closest('#closeRemoveDataModalBtn') || t.closest('#cancelRemoveDataBtn')) {
+        e.preventDefault();
+        closeRemoveDataModal();
+        return;
+      }
+      if (t.closest('#confirmRemoveDataBtn')) {
+        e.preventDefault();
+        executePermanentDataRemoval();
+        return;
+      }
       if (t.closest('#statsBtn')) { e.preventDefault(); openStatsModal(); return; }
       if (t.closest('#authBtn')) { e.preventDefault(); openAuthModal(); return; }
       if (t.closest('#closeFolderModal') || t.closest('#doneFolderModal')) { e.preventDefault(); closeFolderPicker(); return; }
@@ -15243,6 +16539,8 @@
     }
     
     document.getElementById('statsModal').addEventListener('click', (e) => { if (e.target.id === 'statsModal') closeStatsModal(); });
+    const removeDataModalEl = document.getElementById('removeDataModal');
+    if (removeDataModalEl) removeDataModalEl.addEventListener('click', (e) => { if (e.target === removeDataModalEl) closeRemoveDataModal(); });
 
     
     function syncThemeColorMeta(theme) {
@@ -15796,7 +17094,7 @@
 
     document.addEventListener('keydown', (e) => {
       if (['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
-      if (e.key === 'Escape') { closeHeaderMenus(); closeWordModal(); closeFolderPicker(); closeScanModal(); closeStatsModal(); closeAuthModal(); return; }
+      if (e.key === 'Escape') { closeHeaderMenus(); closeWordModal(); closeFolderPicker(); closeScanModal(); closeStatsModal(); closeAuthModal(); closeRemoveDataModal(); return; }
       if (activeSection !== 'wordwise') return;
       if (activeTab === 'quiz' || activeTab === 'practice') {
         const isPrac = activeTab === 'practice';
