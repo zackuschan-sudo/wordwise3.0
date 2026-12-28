@@ -3235,6 +3235,8 @@
         answered: 0,
         totalCorrect: 0,
         totalWrong: 0,
+        totalRecalls: 0,
+        totalPractices: 0,
         correctFirstTry: 0,
         streak: 0,
         bestStreak: 0,
@@ -3359,6 +3361,8 @@
           st.bestStreak = Math.max(st.streak, toNonNegInt(st.bestStreak));
           st.dayStreak = toNonNegInt(st.dayStreak);
           st.bestDayStreak = Math.max(st.dayStreak, toNonNegInt(st.bestDayStreak));
+          st.totalRecalls = toNonNegInt(st.totalRecalls);
+          st.totalPractices = toNonNegInt(st.totalPractices);
           return st;
         })(),
         srs: (p.srs && typeof p.srs === 'object') ? p.srs : {},
@@ -4089,6 +4093,8 @@
         answered: Math.max(la.answered || 0, ra.answered || 0),
         totalCorrect: Math.max(la.totalCorrect || 0, ra.totalCorrect || 0),
         totalWrong: Math.max(la.totalWrong || 0, ra.totalWrong || 0),
+        totalRecalls: Math.max(la.totalRecalls || 0, ra.totalRecalls || 0),
+        totalPractices: Math.max(la.totalPractices || 0, ra.totalPractices || 0),
         correctFirstTry: Math.max(la.correctFirstTry || 0, ra.correctFirstTry || 0),
         streak: Math.max(la.streak || 0, ra.streak || 0),
         bestStreak: Math.max(la.bestStreak || 0, ra.bestStreak || 0),
@@ -4830,6 +4836,9 @@
     const MAX_STREAK_RESTORERS = Infinity;
     const STREAK_RESTORER_MILESTONE = 50;
     const LEARNING_STREAK_RESTORER_DAYS = 7;
+    const RECALL_RESTORER_MILESTONE = 100;
+    const PRACTICE_RESTORER_MILESTONE = 500;
+    const CORRECT_RESTORER_MILESTONE = 100;
     const BEST_STREAK_PROMO_DATE = '2026-12-26';
 
     function getStreakRestorerCount() {
@@ -4846,6 +4855,29 @@
       state.streakRestore.totalEarned = Math.max(state.streakRestore.tokens, Math.floor(Number(state.streakRestore.totalEarned) || 0) + amt);
       if (reason) {
         showToast(`+${amt} Streak Restorer earned (${reason})! Total: ${state.streakRestore.tokens}`);
+      }
+    }
+
+    function checkCorrectRestorerMilestone() {
+      const c = Math.max(0, Math.floor(Number(state.stats?.totalCorrect) || 0));
+      if (c > 0 && c % CORRECT_RESTORER_MILESTONE === 0) {
+        grantStreakRestorer(1, `${c} Correct Answers`);
+      }
+    }
+
+    function recordRecallMilestone() {
+      const next = Math.max(0, Math.floor(Number(state.stats?.totalRecalls) || 0)) + 1;
+      state.stats.totalRecalls = next;
+      if (next > 0 && next % RECALL_RESTORER_MILESTONE === 0) {
+        grantStreakRestorer(1, `${next} Recalls`);
+      }
+    }
+
+    function recordPracticeMilestone() {
+      const next = Math.max(0, Math.floor(Number(state.stats?.totalPractices) || 0)) + 1;
+      state.stats.totalPractices = next;
+      if (next > 0 && next % PRACTICE_RESTORER_MILESTONE === 0) {
+        grantStreakRestorer(1, `${next} Practices`);
       }
     }
 
@@ -5531,6 +5563,8 @@
         if (isRightOpt) {
           qObj.solved = true;
           qObj.sessionCount = (qObj.sessionCount || 0) + 1;
+          recordPracticeMilestone();
+          saveState();
           render();
         } else {
           qObj.firstTry = false;
@@ -5547,6 +5581,7 @@
         qObj.solved = true;
         state.stats.answered += 1;
         state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
+        checkCorrectRestorerMilestone();
         meta.quizAttempts += 1;
         meta.u = Date.now();
         recordQuestionResult(qObj.firstTry);
@@ -5876,8 +5911,12 @@
       const baseAttempt = recall.pendingAttempt || { ts: Date.now(), mode: state.recallStyle, result: step.id === 'again' ? 'miss' : (step.id === 'hard' ? 'hard' : 'correct'), typed: '' };
       const recallOk = !(baseAttempt.result === 'miss' || step.id === 'again');
       recordQuestionResult(recallOk);
+      recordRecallMilestone();
       if (!recallOk) state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
-      else state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
+      else {
+        state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
+        checkCorrectRestorerMilestone();
+      }
 
       meta.u = Date.now();
       meta.recallHistory.unshift({ ...baseAttempt, ts: baseAttempt.ts || meta.u, stepId: step.id, stepLabel: getStepLabel(id, step) });
@@ -6892,6 +6931,14 @@
       const bestDayStreak = Math.max(curDayStreak, Math.floor(Number(state.stats.bestDayStreak) || 0));
       const nextDayMilestone = (Math.floor(curDayStreak / LEARNING_STREAK_RESTORER_DAYS) + 1) * LEARNING_STREAK_RESTORER_DAYS;
       const toNextDay = nextDayMilestone - curDayStreak;
+      const curRecalls = Math.max(0, Math.floor(Number(state.stats.totalRecalls) || 0));
+      const nextRecallMilestone = (Math.floor(curRecalls / RECALL_RESTORER_MILESTONE) + 1) * RECALL_RESTORER_MILESTONE;
+      const toNextRecall = nextRecallMilestone - curRecalls;
+      const curPractices = Math.max(0, Math.floor(Number(state.stats.totalPractices) || 0));
+      const nextPracticeMilestone = (Math.floor(curPractices / PRACTICE_RESTORER_MILESTONE) + 1) * PRACTICE_RESTORER_MILESTONE;
+      const toNextPractice = nextPracticeMilestone - curPractices;
+      const nextCorrectMilestone = (Math.floor(totalCorrect / CORRECT_RESTORER_MILESTONE) + 1) * CORRECT_RESTORER_MILESTONE;
+      const toNextCorrect = nextCorrectMilestone - totalCorrect;
       const bestRestoreParts = [];
       if (canBestRestore) {
         if (bestAnsStreak > curAnsStreak) bestRestoreParts.push(`Ans: ${bestAnsStreak}`);
@@ -7026,13 +7073,22 @@
             <div class="text-xs font-semibold text-[var(--foreground)]">Streak Restorer</div>
             <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border tabular-nums ${tokens > 0 ? 'tone-primary-soft' : 'tone-muted-badge border-[var(--border)]'}" style="${tokens > 0 ? 'color: var(--primary);' : ''}">${tokens} available</span>
           </div>
-          <div class="text-xs text-[var(--muted-foreground)] tabular-nums">Earn +1 every 50 Answer Streak (next at ${nextMilestone} · ${toNext} to go) &amp; every 7-day Learning Streak (next at ${nextDayMilestone}d · ${toNextDay}d to go)</div>
+          <div class="text-xs text-[var(--muted-foreground)] tabular-nums space-y-1">
+            <div>Earn +1 for each milestone reached:</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-0.5 pl-1">
+              <span>• 50 Answer Streak: <strong>${curAnsStreak}</strong> / ${nextMilestone} (${toNext} left)</span>
+              <span>• 7-day Learning Streak: <strong>${curDayStreak}d</strong> / ${nextDayMilestone}d (${toNextDay}d left)</span>
+              <span>• 100 Recalls: <strong>${curRecalls}</strong> / ${nextRecallMilestone} (${toNextRecall} left)</span>
+              <span>• 500 Practices: <strong>${curPractices}</strong> / ${nextPracticeMilestone} (${toNextPractice} left)</span>
+              <span>• 100 Correct (all modes): <strong>${totalCorrect}</strong> / ${nextCorrectMilestone} (${toNextCorrect} left)</span>
+            </div>
+          </div>
           <div class="flex flex-wrap items-center gap-2 pt-0.5">
             ${canBestRestore ? `<button id="restoreBestStreakBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold hover:opacity-95" style="background: var(--primary); color: var(--primary-foreground);">Restore Best Streak (${bestRestoreParts.join(' · ')})</button>` : ''}
             ${canAnsRestore ? `<button id="restoreAnswerStreakBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold hover:opacity-95" style="background: var(--primary); color: var(--primary-foreground);">Restore Answer Streak (${brokenAns})</button>` : ''}
             ${canDayRestore ? `<button id="restoreLearningStreakBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold hover:opacity-95" style="background: var(--primary); color: var(--primary-foreground);">Restore Learning Streak (${brokenDay + 1}d)</button>` : ''}
             ${(!canBestRestore && !canAnsRestore && !canDayRestore)
-              ? `<span class="text-xs ${tokens > 0 ? 'tone-success-text font-medium' : 'text-[var(--muted-foreground)]'}">${tokens > 0 ? 'All streaks intact · ready when needed' : 'Earn +1 at your next 50 Answer Streak or 7-day Learning Streak'}</span>`
+              ? `<span class="text-xs ${tokens > 0 ? 'tone-success-text font-medium' : 'text-[var(--muted-foreground)]'}">${tokens > 0 ? 'All streaks intact · ready when needed' : 'Keep studying to earn your next Streak Restorer'}</span>`
               : ''}
           </div>
         </div>
@@ -7489,6 +7545,7 @@
       recordQuestionResult(isCorrect);
       if (isCorrect) {
         state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
+        checkCorrectRestorerMilestone();
         state.stats.correctFirstTry = (state.stats.correctFirstTry || 0) + 1;
         state.stats.streak = prevStreak + 1;
         state.stats.bestStreak = Math.max(state.stats.bestStreak || 0, state.stats.streak);
@@ -7533,6 +7590,7 @@
       if (!snap) return;
       state.stats.totalWrong = Math.max(0, (state.stats.totalWrong || 0) - 1);
       state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
+      checkCorrectRestorerMilestone();
       state.stats.correctFirstTry = (state.stats.correctFirstTry || 0) + 1;
       if (Array.isArray(state.stats.recentResults) && state.stats.recentResults.length) {
         for (let i = state.stats.recentResults.length - 1; i >= 0; i--) {
@@ -7576,8 +7634,11 @@
       recordStudyActivityToday();
       const recallOk = !(checkResult === 'miss' || step.id === 'again');
       recordQuestionResult(recallOk);
-      if (recallOk) state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
-      else state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
+      recordRecallMilestone();
+      if (recallOk) {
+        state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
+        checkCorrectRestorerMilestone();
+      } else state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
       const local = targetWordEn ? findWordByEnVariant(targetWordEn) : null;
       let stepLabel = step.sm2 === 'good' ? '1d' : (step.sm2 === 'easy' ? '4d' : step.sub);
       if (local) {
@@ -7852,6 +7913,9 @@
       if (distinguish.studyMode === 'quiz') {
         const ansWord = distinguish.pair?.[distinguish.question.answer]?.word || '';
         applyModeQuizStats({ isCorrect: isRight, targetWordEn: ansWord });
+      } else if (distinguish.studyMode === 'practice') {
+        recordPracticeMilestone();
+        saveState();
       }
       distinguish.showComparison = true;
       render();
@@ -8493,6 +8557,9 @@
         antonyms.sessionStreak += 1;
         if (modeAtCheck === 'quiz') {
           applyModeQuizStats({ isCorrect: true, targetWordEn: a });
+        } else if (modeAtCheck === 'practice') {
+          recordPracticeMilestone();
+          saveState();
         }
         antonyms.pairCheck.result = {
           status: 'correct',
@@ -8537,6 +8604,9 @@
         antonyms.sessionStreak += 1;
         if (modeAtCheck === 'quiz') {
           applyModeQuizStats({ isCorrect: true, targetWordEn: a });
+        } else if (modeAtCheck === 'practice') {
+          recordPracticeMilestone();
+          saveState();
         }
         antonyms.pairCheck.result = {
           status: 'correct',
@@ -8557,6 +8627,9 @@
         let quizMissSnapshot = null;
         if (modeAtCheck === 'quiz') {
           quizMissSnapshot = applyModeQuizStats({ isCorrect: false, targetWordEn: a });
+        } else if (modeAtCheck === 'practice') {
+          recordPracticeMilestone();
+          saveState();
         }
         antonyms.pairCheck.result = {
           status: 'not_found',
@@ -8796,6 +8869,9 @@
               }
               if (antonyms.studyMode === 'quiz') {
                 applyModeQuizStats({ isCorrect: perfect, targetWordEn: pg.leftItems[0]?.word || '' });
+              } else if (antonyms.studyMode === 'practice') {
+                recordPracticeMilestone();
+                saveState();
               }
             }
           }
@@ -8857,6 +8933,9 @@
       }
       if (antonyms.studyMode === 'quiz') {
         applyModeQuizStats({ isCorrect: isRight, targetWordEn: q.ansSide?.word || '' });
+      } else if (antonyms.studyMode === 'practice') {
+        recordPracticeMilestone();
+        saveState();
       }
       render();
     }
