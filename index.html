@@ -4902,7 +4902,11 @@
       selectedFolderId = ALL_SAVED_ID;
       bankFilter = 'all';
       bankSearch = '';
+      bankPosFilter = [];
+      bankPosMenuOpen = false;
       folderSearch = '';
+      folderPosFilter = [];
+      folderPosMenuOpen = false;
       notesSearch = '';
       editingNoteId = null;
       pendingDeleteNoteId = null;
@@ -5080,8 +5084,10 @@
     }
     let bankFilter = 'all';
     let bankSearch = '';
-    let bankSortBy = 'added';    // 'added' | 'alpha' | 'familiarity' | 'mastered' | 'latestRecall' | 'recallCount'
+    let bankSortBy = 'added';    // 'added' | 'alpha' | 'pos' | 'familiarity' | 'mastered' | 'latestRecall' | 'recallCount'
     let bankSortDir = 'asc';     // 'asc' | 'desc'
+    let bankPosFilter = [];
+    let bankPosMenuOpen = false;
     let dictWordId = 'reply';
     let lastImportedBatchIds = [];
     let dictSearch = '';
@@ -5094,8 +5100,10 @@
     let pronTranscript = {};
     let selectedFolderId = ALL_SAVED_ID;
     let folderSearch = '';
-    let folderSortBy = 'added';  // 'added' | 'alpha' | 'familiarity' | 'mastered' | 'latestRecall' | 'recallCount'
+    let folderSortBy = 'added';  // 'added' | 'alpha' | 'pos' | 'familiarity' | 'mastered' | 'latestRecall' | 'recallCount'
     let folderSortDir = 'asc';   // 'asc' | 'desc'
+    let folderPosFilter = [];
+    let folderPosMenuOpen = false;
     let folderFormMode = null; // null | 'new' | 'rename' | 'delete'
     let folderFormValue = '';
     let notesSearch = '';
@@ -5189,7 +5197,7 @@
 
     /* ================================================================
        DAILY ACTIVITY, STREAKS & STREAK RESTORERS
-       (Max restorers: ∞ · +1 every 50 Answer Streak · +1 every 7-day Learning Streak · 1 starter)
+       (Max restorers: ∞ · +1 every 50 Quiz Streak · +1 every 7-day Learning Streak · 1 starter)
     ================================================================ */
     const MAX_STREAK_RESTORERS = Infinity;
     const STREAK_RESTORER_MILESTONE = 50;
@@ -5777,9 +5785,66 @@
     const getDueIds = () => { const now = Date.now(); return getAllWords().filter(w => state.srs[w.id] && state.srs[w.id].due <= now).sort((a, b) => (state.srs[a.id].due || 0) - (state.srs[b.id].due || 0)).map(w => w.id); };
     const isMastered = (id) => { const s = state.srs[id]; return s && s.reps >= 2 && s.interval >= 4; };
 
+    const POS_CATEGORIES = [
+      { id: 'noun',   label: 'Noun',           short: 'n.' },
+      { id: 'verb',   label: 'Verb',           short: 'v.' },
+      { id: 'adj',    label: 'Adjective',      short: 'adj.' },
+      { id: 'adv',    label: 'Adverb',         short: 'adv.' },
+      { id: 'phrase', label: 'Phrase / Idiom', short: 'phr.' },
+      { id: 'prep',   label: 'Preposition',    short: 'prep.' },
+      { id: 'conj',   label: 'Conjunction',    short: 'conj.' },
+      { id: 'other',  label: 'Other',          short: 'other' }
+    ];
+
+    function getWordPosBuckets(w) {
+      if (!w) return ['other'];
+      const rawParts = [w.pos, w.richDict?.posLabel].filter(Boolean).map(String);
+      const buckets = [];
+      const add = (id) => { if (id && !buckets.includes(id)) buckets.push(id); };
+      rawParts.forEach(raw => {
+        const cleaned = raw.replace(/[（(][^()（）]*[)）]/g, ' ');
+        cleaned.split(/(?:\s*[/,&;+]\s*|\s+and\s+)/i).forEach(tok => {
+          const t = tok.trim().toLowerCase().replace(/\.+$/, '');
+          if (!t) return;
+          if (/phrasal\s+verb|phrase|idiom|expression|collocation|\bphr$/.test(t)) add('phrase');
+          else if (/^(?:n|noun|nouns)$/.test(t)) add('noun');
+          else if (/^(?:v|vt|vi|verb|verbs)$/.test(t)) add('verb');
+          else if (/^(?:adj|adjective|adjectives)$/.test(t)) add('adj');
+          else if (/^(?:adv|adverb|adverbs)$/.test(t)) add('adv');
+          else if (/^(?:prep|preposition|prepositions)$/.test(t)) add('prep');
+          else if (/^(?:conj|conjunction|conjunctions)$/.test(t)) add('conj');
+          else if (/\bphrase\b|\bidiom\b/.test(t)) add('phrase');
+          else if (/\badjective\b|\badj\b/.test(t)) add('adj');
+          else if (/\badverb\b|\badv\b/.test(t)) add('adv');
+          else if (/\bpreposition\b|\bprep\b/.test(t)) add('prep');
+          else if (/\bconjunction\b|\bconj\b/.test(t)) add('conj');
+          else if (/\bnoun\b/.test(t)) add('noun');
+          else if (/\bverb\b/.test(t)) add('verb');
+          else add('other');
+        });
+      });
+      return buckets.length ? buckets : ['other'];
+    }
+
+    function getWordPrimaryPosSortKey(w) {
+      const first = getWordPosBuckets(w)[0] || 'other';
+      const found = POS_CATEGORIES.find(c => c.id === first);
+      return found ? found.label : 'Other';
+    }
+
+    function filterWordsByPos(words, selectedPos) {
+      const sel = Array.isArray(selectedPos) ? selectedPos.filter(Boolean) : [];
+      if (!sel.length) return Array.isArray(words) ? words : [];
+      return (Array.isArray(words) ? words : []).filter(w => {
+        const bs = getWordPosBuckets(w);
+        return bs.some(b => sel.includes(b));
+      });
+    }
+
     const WORD_SORT_OPTIONS = [
       { id: 'added',        label: 'Added Order',           ascLabel: '↑ Oldest',     descLabel: '↓ Newest' },
       { id: 'alpha',        label: 'Alphabet (A–Z)',        ascLabel: '↑ A → Z',      descLabel: '↓ Z → A' },
+      { id: 'pos',          label: 'Part of Speech',        ascLabel: '↑ A → Z',      descLabel: '↓ Z → A' },
       { id: 'familiarity',  label: 'Familiarity',           ascLabel: '↑ Low → High', descLabel: '↓ High → Low' },
       { id: 'mastered',     label: 'Mastered Status',       ascLabel: '↑ Unmastered', descLabel: '↓ Mastered' },
       { id: 'latestRecall', label: 'Latest Recall',         ascLabel: '↑ Oldest',     descLabel: '↓ Newest' },
@@ -5828,7 +5893,8 @@
       const mastered = isMastered(w.id) ? 1 : 0;
       const familiarity = getWordFamiliarityScore(w.id);
       const addedTs = Number(m?.addedAt || w.createdAt || 0);
-      return { w, origIndex, en: String(w.en || ''), familiarity, mastered, latestRecallTs, recallCount, addedTs };
+      const posKey = getWordPrimaryPosSortKey(w);
+      return { w, origIndex, en: String(w.en || ''), posKey, familiarity, mastered, latestRecallTs, recallCount, addedTs };
     }
 
     function sortWordList(words, sortBy = 'added', sortDir = 'asc') {
@@ -5838,6 +5904,9 @@
       items.sort((a, b) => {
         if (sortBy === 'alpha') {
           return cmpAlpha(a, b) * dir || (a.origIndex - b.origIndex);
+        }
+        if (sortBy === 'pos') {
+          return a.posKey.localeCompare(b.posKey, 'en', { sensitivity: 'base' }) * dir || cmpAlpha(a, b);
         }
         if (sortBy === 'familiarity') {
           return (a.familiarity - b.familiarity) * dir || (a.mastered - b.mastered) * dir || cmpAlpha(a, b);
@@ -5868,6 +5937,56 @@
         </select>
         <button id="${esc(dirBtnId)}" type="button" data-sort-dir="${sortDir === 'desc' ? 'desc' : 'asc'}" aria-label="Toggle sort order (currently ${sortDir === 'desc' ? 'descending' : 'ascending'})"
           class="px-2.5 py-2 rounded-xl border border-[var(--border)] ${bgClass} text-xs font-semibold whitespace-nowrap hover:border-[var(--primary)]">${esc(dirLabel)}</button>
+      </div>`;
+    }
+
+    function renderPosMenuToggleBtnHtml({ btnId, menuId, isOpen, selectedPos, sortBy, bgClass = 'bg-[var(--background)]', accentVar = '--primary' }) {
+      const selCount = Array.isArray(selectedPos) ? selectedPos.length : 0;
+      const isActive = isOpen || selCount > 0 || sortBy === 'pos';
+      const styleStr = isActive
+        ? `border-color: color-mix(in srgb, var(${accentVar}) 52%, var(--border)); background: color-mix(in srgb, var(${accentVar}) 14%, var(--card)); color: var(${accentVar});`
+        : '';
+      const indicator = selCount > 0
+        ? `<span class="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums" style="background: var(${accentVar}); color: #0b0d10;">${selCount}</span>`
+        : (sortBy === 'pos' ? `<span class="absolute -top-1 -right-1 w-2 h-2 rounded-full" style="background: var(${accentVar});"></span>` : '');
+      return `<button id="${esc(btnId)}" type="button" aria-expanded="${isOpen ? 'true' : 'false'}" aria-controls="${esc(menuId)}" title="Part of Speech filter &amp; sort" aria-label="Part of Speech menu"
+        class="relative inline-flex items-center justify-center w-9 h-[34px] rounded-xl border border-[var(--border)] ${bgClass} shrink-0 hover:border-[var(--primary)] transition-colors" style="${styleStr}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
+        ${indicator}
+      </button>`;
+    }
+
+    function renderPosMenuPanelHtml({ menuId, closeBtnId, sortBtnId, clearBtnId, chipAttr, wordsForCounts, selectedPos, sortBy, sortDir, bgClass = 'bg-[var(--background)]', accentVar = '--primary' }) {
+      const sel = Array.isArray(selectedPos) ? selectedPos : [];
+      const counts = Object.fromEntries(POS_CATEGORIES.map(c => [c.id, 0]));
+      (Array.isArray(wordsForCounts) ? wordsForCounts : []).forEach(w => {
+        getWordPosBuckets(w).forEach(b => { counts[b] = (counts[b] || 0) + 1; });
+      });
+      const shownCats = POS_CATEGORIES.filter(c => ['noun', 'verb', 'adj', 'adv', 'phrase'].includes(c.id) || counts[c.id] > 0 || sel.includes(c.id));
+      const isPosSort = sortBy === 'pos';
+      const activeChipStyle = `border-color: color-mix(in srgb, var(${accentVar}) 52%, var(--border)); background: color-mix(in srgb, var(${accentVar}) 15%, var(--card)); color: var(${accentVar}); font-weight: 600;`;
+      return `<div id="${esc(menuId)}" class="rounded-xl border border-[var(--border)] ${bgClass} p-3 space-y-2.5 text-xs anim-pop">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-semibold text-[var(--foreground)]">Part of Speech</span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="${esc(sortBtnId)}" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--primary)]" style="${isPosSort ? activeChipStyle : ''}">
+              ${isPosSort ? `Sort: POS ${sortDir === 'desc' ? '↓' : '↑'}` : 'Sort by POS'}
+            </button>
+            ${sel.length > 0 ? `<button id="${esc(clearBtnId)}" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Clear</button>` : ''}
+            <button id="${esc(closeBtnId)}" type="button" aria-label="Close Part of Speech menu" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-${esc(chipAttr)}="all" aria-pressed="${sel.length === 0 ? 'true' : 'false'}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium inline-flex items-center gap-1.5" style="${sel.length === 0 ? activeChipStyle : ''}">
+            <span>All</span><span class="tabular-nums opacity-75">${(wordsForCounts || []).length}</span>
+          </button>
+          ${shownCats.map(c => {
+            const on = sel.includes(c.id);
+            return `<button type="button" data-${esc(chipAttr)}="${esc(c.id)}" aria-pressed="${on ? 'true' : 'false'}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium inline-flex items-center gap-1.5" style="${on ? activeChipStyle : ''}">
+              <span>${esc(c.label)}</span><span class="tabular-nums opacity-75">${counts[c.id] || 0}</span>
+            </button>`;
+          }).join('')}
+        </div>
       </div>`;
     }
 
@@ -5967,7 +6086,7 @@
             state.streakRestore.lastBrokenAnswerAt = null;
           }
           if (state.stats.streak > 0 && state.stats.streak % STREAK_RESTORER_MILESTONE === 0) {
-            grantStreakRestorer(1, `${state.stats.streak} Quiz Answer Streak`);
+            grantStreakRestorer(1, `${state.stats.streak} Quiz Streak`);
           }
           if (!state.srs[qObj.word.id]) state.srs[qObj.word.id] = { reps: 1, interval: 1, ease: 2.5, due: Date.now() + DAY, lapses: 0, u: Date.now() };
         } else if (!qObj.streakRestoredThisQ) {
@@ -7447,7 +7566,7 @@
           <div class="text-xs text-[var(--muted-foreground)] tabular-nums space-y-1">
             <div>Earn +1 for each milestone reached:</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-0.5 pl-1">
-              <span>• 50 Answer Streak: <strong>${curAnsStreak}</strong> / ${nextMilestone} (${toNext} left)</span>
+              <span>• 50 Quiz Streak: <strong>${curAnsStreak}</strong> / ${nextMilestone} (${toNext} left)</span>
               <span>• 7-day Learning Streak: <strong>${curDayStreak}d</strong> / ${nextDayMilestone}d (${toNextDay}d left)</span>
               <span>• 100 Recalls: <strong>${curRecalls}</strong> / ${nextRecallMilestone} (${toNextRecall} left)</span>
               <span>• 500 Practices: <strong>${curPractices}</strong> / ${nextPracticeMilestone} (${toNextPractice} left)</span>
@@ -7937,7 +8056,7 @@
           state.streakRestore.lastBrokenAnswerAt = null;
         }
         if (state.stats.streak > 0 && state.stats.streak % STREAK_RESTORER_MILESTONE === 0) {
-          grantStreakRestorer(1, `${state.stats.streak} Quiz Answer Streak`);
+          grantStreakRestorer(1, `${state.stats.streak} Quiz Streak`);
         }
         if (meta) {
           meta.quizAttempts = (meta.quizAttempts || 0) + 1;
@@ -7992,7 +8111,7 @@
         state.streakRestore.lastBrokenAnswerAt = null;
       }
       if (state.stats.streak > 0 && state.stats.streak % STREAK_RESTORER_MILESTONE === 0) {
-        grantStreakRestorer(1, `${state.stats.streak} Quiz Answer Streak`);
+        grantStreakRestorer(1, `${state.stats.streak} Quiz Streak`);
       }
       if (snap.wordId) {
         const meta = state.wordMeta[snap.wordId];
@@ -12244,8 +12363,9 @@
       if (selectedFolderId !== ALL_SAVED_ID && !state.folders.some(f => f.id === selectedFolderId)) selectedFolderId = ALL_SAVED_ID;
       const activeIds = getFolderWords(selectedFolderId);
       const q = folderSearch.trim().toLowerCase();
-      const filteredWords = activeIds.map(id => getWordById(id)).filter(Boolean).filter(w => matchesDictQuery(w, q));
-      const words = sortWordList(filteredWords, folderSortBy, folderSortDir);
+      const searchFilteredWords = activeIds.map(id => getWordById(id)).filter(Boolean).filter(w => matchesDictQuery(w, q));
+      const posFilteredWords = filterWordsByPos(searchFilteredWords, folderPosFilter);
+      const words = sortWordList(posFilteredWords, folderSortBy, folderSortDir);
       const wrongFirstCount = words.filter(w => state.wordMeta[w.id]?.firstAttemptCorrect === false).length;
       const recalledCount = words.filter(w => (state.wordMeta[w.id]?.recallHistory?.length || 0) > 0).length;
 
@@ -12315,16 +12435,28 @@
           <div class="flex flex-col sm:flex-row gap-2">
             <input id="folderSearchInput" type="search" value="${esc(folderSearch)}" placeholder="Search words in this folder..."
               class="flex-1 min-w-0 px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />
-            ${renderWordSortControlsHtml('folderSortSelect', 'folderSortDirBtn', folderSortBy, folderSortDir, 'bg-[var(--background)]')}
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${renderWordSortControlsHtml('folderSortSelect', 'folderSortDirBtn', folderSortBy, folderSortDir, 'bg-[var(--background)]')}
+              ${renderPosMenuToggleBtnHtml({ btnId: 'folderPosMenuBtn', menuId: 'folderPosMenu', isOpen: folderPosMenuOpen, selectedPos: folderPosFilter, sortBy: folderSortBy, bgClass: 'bg-[var(--background)]', accentVar: '--tone-copper' })}
+            </div>
           </div>
+          ${folderPosMenuOpen ? renderPosMenuPanelHtml({
+            menuId: 'folderPosMenu', closeBtnId: 'folderPosMenuCloseBtn', sortBtnId: 'folderPosSortBtn', clearBtnId: 'folderPosClearBtn',
+            chipAttr: 'folder-pos', wordsForCounts: searchFilteredWords, selectedPos: folderPosFilter,
+            sortBy: folderSortBy, sortDir: folderSortDir, bgClass: 'bg-[var(--background)]', accentVar: '--tone-copper'
+          }) : ''}
         </div>
 
         <div class="space-y-2.5">
-          ${words.length === 0 ? `
+          ${words.length === 0 ? (activeIds.length > 0 ? `
+            <div class="card-surface rounded-xl p-6 text-center text-sm text-[var(--muted-foreground)] space-y-2.5">
+              <p>No words match your current filter.</p>
+              ${folderPosFilter.length > 0 ? `<button id="clearFolderPosEmptyBtn" type="button" class="px-3.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-semibold text-[var(--foreground)] hover:border-[var(--primary)]">Clear POS Filter</button>` : ''}
+            </div>` : `
             <div class="card-surface rounded-xl p-6 text-center text-sm text-[var(--muted-foreground)] space-y-2">
               <p>No words in <strong>${esc(getFolderName(selectedFolderId))}</strong> yet.</p>
               <p class="text-xs">Answer a quiz question wrong or click <strong>+ Folder</strong> on any word to add words here.</p>
-            </div>` : words.map(w => {
+            </div>`) : words.map(w => {
               const m = state.wordMeta[w.id] || { addedAt: null, firstAttemptCorrect: null, recallHistory: [] };
               const hist = Array.isArray(m.recallHistory) ? m.recallHistory : [];
               const lastRecall = hist.reduce((best, h) => (!best || (Number(h?.ts) || 0) > (Number(best?.ts) || 0)) ? h : best, null);
@@ -12407,6 +12539,11 @@
       '- Whenever the word is (or can be used as) a verb, ALWAYS include the Different Tenses of the Verb "Word" (動詞時態) table (Base Form, Present Simple, Past Simple, Future Simple, Present Continuous, Present Perfect, Past Perfect, Gerund / Participle). Omit the tenses table only if the word has no verb form.\n' +
       '- Always include Common Collocations (常用搭配) and Common Mistakes (常見錯誤).\n' +
       '- In Practice Exercise (練習), always write the correct answer inline right before the parenthesised choices (e.g., * The city is notoriously (notorious / notoriously) crowded.) — do NOT use _____ blanks or a separate answer key.\n' +
+      '- Strictly separate Meaning, Sample Sentence Topics, and Sample Sentences — NEVER mix or overlap them:\n' +
+      '  • Under Meaning:, put ONLY concise definitions formatted as "* (Part of Speech): Clear English definition (繁體中文釋義)." — NEVER put example sentences or usage topics inside Meaning:.\n' +
+      '  • Leave one blank line after Meaning:, then write a standalone heading line "Sample Sentences".\n' +
+      '  • Under Sample Sentences, introduce each usage group on its own standalone NON-bullet line starting with "Topic: " (e.g., "Topic: Expressing Doubt or Disbelief (表達懷疑)" or "Topic: As a Verb (作為動詞)") — NEVER put * or 1. before "Topic:", and NEVER put an example sentence on the Topic: line.\n' +
+      '  • Directly under each Topic: line, write each sample sentence as a "* " bulleted complete English sentence, followed on the next indented line by its Traditional Chinese translation in ASCII parentheses "(繁體中文書面語翻譯。)" with NO bullet before the Chinese line.\n' +
       '- When extracting 3+ words, keep each entry crisp (3–4 sample sentences, 4–5 synonyms/antonyms, 3–4 table rows, 3–4 practice items), but DO NOT omit Pronunciation, Related Word Forms, Different Tenses (for verbs), Common Collocations, or Common Mistakes. If approaching output limits, finish the current word completely and stop after a complete word rather than cutting off mid-entry.\n\n' +
       'Template for EACH word:\n\n' +
       'Word (繁體中文釋義1 / 繁體中文釋義2)\n' +
@@ -12416,9 +12553,9 @@
       'Formality Level: Neutral to Formal (brief context note)\n' +
       'Meaning:\n' +
       ' * (Part of Speech): Clear English definition (繁體中文釋義).\n' +
-      ' * (Part of Speech — Sub-sense): Additional meaning if relevant (繁體中文釋義).\n' +
+      ' * (Part of Speech — Sub-sense): Additional meaning if relevant (繁體中文釋義).\n\n' +
       'Sample Sentences\n' +
-      'Usage Group Title (繁體中文):\n' +
+      'Topic: Usage Context Title (繁體中文)\n' +
       ' * Natural English example sentence.\n' +
       '   (繁體中文書面語翻譯。)\n' +
       ' * Another natural English example sentence.\n' +
@@ -12664,9 +12801,18 @@
       }).filter(Boolean);
 
       // Sample sentences: array of { group, en, zh } OR already grouped sampleGroups
+      const cleanSampleGroupLabel = (raw) => String(raw || '')
+        .replace(/^\s*(?:Topic|Theme|Context|Category|Usage\s+Group|Usage\s+Context|Group|Sense|Scenario)\s*[:：]\s*/i, '')
+        .replace(/[:：]\s*$/, '')
+        .trim();
       let sampleGroups = [];
       if (Array.isArray(rawObj.sampleGroups) && rawObj.sampleGroups.length) {
-        sampleGroups = rawObj.sampleGroups;
+        sampleGroups = rawObj.sampleGroups.map(g => {
+          if (!g || typeof g !== 'object') return null;
+          const tw = cleanSampleGroupLabel(g.titleTW ?? g.titleCN ?? g.group ?? '');
+          const cn = cleanSampleGroupLabel(g.titleCN ?? g.titleTW ?? g.group ?? '');
+          return { ...g, titleTW: tw, titleCN: cn };
+        }).filter(Boolean);
       } else if (Array.isArray(rawObj.sample_sentences) && rawObj.sample_sentences.length) {
         const groupMap = new Map();
         rawObj.sample_sentences.forEach(s => {
@@ -12674,7 +12820,7 @@
           const en = String(s.en || s.sentence || '').trim();
           if (!en) return;
           const z = String(s.zh || s.zhTW || '').trim();
-          const grp = String(s.group || s.category || '').trim();
+          const grp = cleanSampleGroupLabel(s.group || s.category || '');
           if (!groupMap.has(grp)) groupMap.set(grp, { titleTW: grp, titleCN: grp, items: [] });
           groupMap.get(grp).items.push({ en, zhTW: z, zhCN: z });
         });
@@ -13054,14 +13200,34 @@
         return true;
       };
 
-      const detectSection = (line) => {
-        let h = stripHeading(line);
+      const detectSection = (line, currentSec = null) => {
+        const rawTrim = String(line || '').trim();
+        const isBul = isBullet(rawTrim);
+        let h = stripHeading(rawTrim);
         h = h.replace(/^\d+[.)]\s+/, '').trim();
+        if (isBul) h = cleanInline(stripBullet(rawTrim));
         h = stripDecor(h).replace(/[:：]\s*$/, '').trim();
         if (!h) return null;
+        // Never steal "Example:" / "Examples:" away from inside the Comparison section
+        if (currentSec === 'comparison' && /^Examples?(?:\s*[（(].*[)）])?$/i.test(h)) return null;
+        // Only allow bulleted headings for exact anchored section titles so content bullets never trigger sections
+        if (isBul && !/^(?:Pronunciation|Meanings?|Definitions?|Sample\s+Sentences?|Example\s+Sentences?|Usage\s+Examples?|Sample\s+Usage|Example\s+Usage|Sentence\s+Examples?|Synonyms?|Antonyms?|Related\s+Word\s+Forms|Word\s+Forms|Word\s+Family|Derivatives|Key\s+Grammar\s+Rules|Important\s+Grammar\s+Rules|Grammar\s+(?:Rules|Patterns|Notes)|Common\s+Collocations|Useful\s+Collocations|Collocations|Common\s+(?:Mistakes|Errors)|Cultural\s*(?:&|and)\s*Usage\s+Notes?|Usage\s+Notes?|Etymology|Practice\s+Exercises?)(?:\s*[（(][^()（）]*[)）])?$/i.test(h)) {
+          return null;
+        }
         if (/^Pronunciation(?:\s*(?:Help|Guide|IPA|Notes?|\([^)]+\)|（[^）]+）))?$/i.test(h)) return { key: 'pronunciation', title: h };
         if (/^(?:Meanings?|Definitions?)(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'meaning', title: h };
-        if (/^(?:Sample|Example)\s+Sentences(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'samples', title: h };
+        const sampInlineM = h.match(/^(?:Sample\s+Sentences?|Example\s+Sentences?|Sentence\s+Examples?|Sample\s+Sentences?\s+in\s+Context|Usage\s+Examples?|Sample\s+Usage|Example\s+Usage|Examples?)(?:\s*[（(][^()（）]*[)）])?(?:\s*[:：—–-]\s*(.+))?$/i);
+        if (sampInlineM && (!isBul || !sampInlineM[1])) {
+          const inlineVal = (sampInlineM[1] || '').trim();
+          const noTrailZh = inlineVal.replace(/\s*[（(][^()（）]*[\u4e00-\u9fff][^()（）]*[)）][.。]?\s*$/, '').trim();
+          const looksLikeSentence = !!inlineVal && (
+            (/[.!?。！？"”'’]\s*$/.test(noTrailZh) && noTrailZh.split(/\s+/).length >= 3) ||
+            (noTrailZh.split(/\s+/).length >= 7 && !/[:：]\s*$/.test(noTrailZh))
+          );
+          if (!looksLikeSentence) {
+            return { key: 'samples', title: h, inlineTopic: inlineVal };
+          }
+        }
         if (/^Synonyms?(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'synonyms', title: h };
         if (/^Antonyms?(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'antonyms', title: h };
         if (/^(?:Related\s+)?(?:Word Forms|Word Family|Derivatives)(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'word_forms', title: h };
@@ -13073,6 +13239,87 @@
         if (/^(?:Cultural\s*(?:&|and)\s*)?Usage Notes?(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'usage_notes', title: h };
         if (/^Etymology(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'etymology', title: h };
         if (/^Practice Exercises?(?:\s*[（(].*[)）])?$/i.test(h)) return { key: 'practice', title: h };
+        return null;
+      };
+
+      const topicPrefixRe = /^(?:Topic|Theme|Context|Category|Usage\s+Group|Usage\s+Context|Group|Sense|Scenario)\s*[:：]\s*(.+)$/i;
+      const cleanTopicTitle = (s) => {
+        let t = stripHeading(String(s || '').trim());
+        t = t.replace(/^\s*(?:[*•·\-–—+]|\d+[.)])\s+/, '').trim();
+        t = stripDecor(cleanInline(t));
+        t = t.replace(/^(?:Topic|Theme|Context|Category|Usage\s+Group|Usage\s+Context|Group|Sense|Scenario)\s*[:：]\s*/i, '');
+        t = t.replace(/[:：]\s*$/, '').trim();
+        return t;
+      };
+      const extractZhTranslationText = (rawLine) => {
+        const noBul = cleanInline(isBullet(rawLine) ? stripBullet(rawLine) : rawLine);
+        const prefM = noBul.match(/^(?:Translation|Chinese|中文|翻譯|譯文)\s*[:：]\s*(.+)$/i);
+        if (prefM && hasCjk(prefM[1])) return prefM[1].trim().replace(/^[（(]|[)）]$/g, '').trim();
+        if (/^[（(].*[\u4e00-\u9fff].*[)）][.。]?$/.test(noBul)) {
+          return noBul.replace(/[.。]+$/, '').replace(/^[（(]|[)）]$/g, '').trim();
+        }
+        return noBul.replace(/^[（(]|[)）]$/g, '').trim();
+      };
+      const isStandaloneZhTranslation = (rawLine, allowPlainCjk = false) => {
+        const t = String(rawLine || '').trim();
+        if (!t) return false;
+        const noBul = cleanInline(isBullet(t) ? stripBullet(t) : t);
+        if (!noBul || !hasCjk(noBul)) return false;
+        if (topicPrefixRe.test(noBul)) return false;
+        if (/^[（(].*[\u4e00-\u9fff].*[)）][.。]?$/.test(noBul)) return true;
+        if (/^(?:Translation|Chinese|中文|翻譯|譯文)\s*[:：]\s*.+/i.test(noBul)) return true;
+        if (allowPlainCjk && !/[:：]\s*$/.test(noBul) && !/[A-Za-z]+\s+[A-Za-z]+/.test(noBul)) {
+          return true;
+        }
+        return false;
+      };
+      const parseSampleTopicLine = (rawLine) => {
+        const t = String(rawLine || '').trim();
+        if (!t) return null;
+        const cleanNoHeading = stripDecor(stripHeading(t));
+        const cleanNoBul = stripDecor(cleanInline(isBullet(t) ? stripBullet(t) : t));
+        // 1. Explicit Topic: / Theme: / Context: / Category: / Usage Group: etc. (bulleted, heading, numbered, or bare)
+        const prefM = cleanNoHeading.match(topicPrefixRe) || cleanNoBul.match(topicPrefixRe);
+        if (prefM) {
+          const title = cleanTopicTitle(prefM[1]);
+          return title || null;
+        }
+        // 2. Markdown heading inside Sample Sentences (e.g., #### Expressing Doubt)
+        if (/^#{1,6}\s+/.test(t)) {
+          const title = cleanTopicTitle(t);
+          return title || null;
+        }
+        // 3. Bulleted or numbered heading ending with ":" or short fully-bolded label without sentence punctuation
+        if (isBullet(t)) {
+          if (/[:：]\s*$/.test(cleanNoBul) && !/^(?:e\.g\.|Example|Sample(?:\s+Sentence)?)\s*[:：]/i.test(cleanNoBul)) {
+            const title = cleanTopicTitle(cleanNoBul);
+            if (title && title.length <= 120) return title;
+          }
+          const boldOnlyM = t.match(/^\s*(?:[*•·\-–—+]|\d+[.)])\s+\*\*([^*\n]{2,100})\*\*\s*[:：]?\s*$/);
+          if (boldOnlyM && !/[.!?。！？]$/.test(boldOnlyM[1].trim())) {
+            const title = cleanTopicTitle(boldOnlyM[1]);
+            if (title) return title;
+          }
+          return null;
+        }
+        // 4. Unbulleted line: topic if ends with ":", OR short non-sentence label (never full sentence ending in . ! ?)
+        if (/^(?:e\.g\.|Example|Sample(?:\s+Sentence)?)\s*[:：]\s*\S/i.test(cleanNoBul)) return null;
+        if (/[:：]\s*$/.test(cleanNoBul)) {
+          const title = cleanTopicTitle(cleanNoBul);
+          if (title && title.length <= 120) return title;
+        }
+        const sp = splitTrailingBalancedParen(cleanNoBul, true);
+        if (sp && hasCjk(sp.inner)) {
+          const headTrim = sp.head.trim();
+          if (headTrim && headTrim.length <= 100 && !/[.!?。！？"”'’]$/.test(headTrim)) {
+            return cleanTopicTitle(cleanNoBul);
+          }
+          return null;
+        }
+        if (cleanNoBul.length <= 90 && !/[.!?。！？"”'’]$/.test(cleanNoBul) && !hasCjk(cleanNoBul)) {
+          // Require short phrase-like label (<= 10 words) so an unpunctuated example sentence isn't misread
+          if (cleanNoBul.split(/\s+/).length <= 10) return cleanTopicTitle(cleanNoBul);
+        }
         return null;
       };
 
@@ -13491,7 +13738,7 @@
           }
 
           // Section headers
-          const sec = detectSection(trimmed);
+          const sec = detectSection(trimmed, section);
           if (sec) {
             flushTable(section);
             section = sec.key;
@@ -13500,6 +13747,8 @@
             inAnswerKey = false;
             if (sec.key === 'comparison') {
               obj.comparison.title = sec.title.replace(/^(?:Word\s+)?Comparison\s*(?:[:：—–-]\s*)?/i, '').trim();
+            } else if (sec.key === 'samples') {
+              sampleGroup = sec.inlineTopic ? cleanTopicTitle(sec.inlineTopic) : '';
             }
             continue;
           }
@@ -13528,10 +13777,47 @@
           }
 
           if (section === 'meaning') {
+            const rawNoBul = cleanInline(isBullet(trimmed) ? stripBullet(trimmed) : trimmed);
+            // Auto-transition leaked "Topic: ..." or colon-terminated non-POS header lines into Sample Sentences
+            const explicitTopicM = rawNoBul.match(topicPrefixRe) || stripDecor(stripHeading(trimmed)).match(topicPrefixRe);
+            if (explicitTopicM) {
+              section = 'samples';
+              sampleGroup = cleanTopicTitle(explicitTopicM[1]);
+              continue;
+            }
+            const exInMeanM = rawNoBul.match(/^(?:e\.g\.|Example(?:\s+Sentence)?|Sample(?:\s+Sentence)?)\s*[:：]\s*(.+)$/i);
+            if (exInMeanM) {
+              let en = cleanInline(exInMeanM[1]);
+              let zh = '';
+              let k = i + 1;
+              while (k < blockLines.length && !blockLines[k].trim()) k++;
+              if (k < blockLines.length && isStandaloneZhTranslation(blockLines[k].trim(), true)) {
+                zh = extractZhTranslationText(blockLines[k].trim());
+                i = k;
+              }
+              if (!zh) {
+                const inlineZh = splitTrailingBalancedParen(en, true);
+                if (inlineZh && hasCjk(inlineZh.inner)) {
+                  en = inlineZh.head;
+                  zh = inlineZh.inner;
+                }
+              }
+              if (en) obj.sample_sentences.push({ group: sampleGroup, en, zh });
+              continue;
+            }
             if (!isBullet(trimmed)) {
               const clean = cleanInline(trimmed);
               if (/^[（(].*[\u4e00-\u9fff].*[)）][.。]?$/.test(clean) && obj.meanings.length && !obj.meanings[obj.meanings.length - 1].zh) {
                 obj.meanings[obj.meanings.length - 1].zh = clean.replace(/[.。]+$/, '').replace(/^[（(]|[)）]$/g, '').trim();
+                continue;
+              }
+              if (/[:：]\s*$/.test(clean)) {
+                const labelNoColon = clean.replace(/[:：]\s*$/, '').trim();
+                const isPosOnlyLabel = /^(?:Noun|Verb|Adjective|Adverb|Preposition|Conjunction|Pronoun|Interjection|Idiom|Phrase|n\.|v\.|adj\.|adv\.|General)(?:\s*[（(][^()（）]*[)）])?$/i.test(labelNoColon);
+                if (obj.meanings.length > 0 && !isPosOnlyLabel) {
+                  section = 'samples';
+                  sampleGroup = cleanTopicTitle(labelNoColon);
+                }
                 continue;
               }
             }
@@ -13541,27 +13827,31 @@
           }
 
           if (section === 'samples') {
-            if (!isBullet(trimmed)) {
-              const clean = cleanInline(trimmed);
-              // Standalone Chinese translation line belonging to the previous sentence
-              if (/^[（(].*[\u4e00-\u9fff].*[)）][.。]?$/.test(clean) && obj.sample_sentences.length) {
-                obj.sample_sentences[obj.sample_sentences.length - 1].zh = clean.replace(/[.。]+$/, '').replace(/^[（(]|[)）]$/g, '').trim();
-                continue;
+            // 1. Standalone Chinese translation (parenthesised, bulleted, prefixed, or plain CJK) attaches to previous sentence
+            const prevNeedsZh = obj.sample_sentences.length > 0 && !obj.sample_sentences[obj.sample_sentences.length - 1].zh;
+            if (isStandaloneZhTranslation(trimmed, prevNeedsZh)) {
+              if (obj.sample_sentences.length) {
+                obj.sample_sentences[obj.sample_sentences.length - 1].zh = extractZhTranslationText(trimmed);
               }
-              // Sub-group header like "Expressing Doubt or Disbelief (懷疑的 / 持懷疑態度的):"
-              sampleGroup = clean.replace(/[:：]\s*$/, '').trim();
               continue;
             }
-            let en = cleanInline(stripBullet(trimmed));
+            // 2. Topic / usage context header (never pushed as a sample sentence)
+            const topicTitle = parseSampleTopicLine(rawLine);
+            if (topicTitle) {
+              sampleGroup = topicTitle;
+              continue;
+            }
+            // 3. Sample sentence (supports both bulleted lines and unbulleted full English sentences)
+            let en = cleanInline(isBullet(trimmed) ? stripBullet(trimmed) : trimmed);
+            en = en.replace(/^(?:e\.g\.|Example(?:\s+Sentence)?|Sample(?:\s+Sentence)?)\s*[:：]\s*/i, '').trim();
             if (!en) continue;
             let zh = '';
-            // Look ahead to next non-empty line for parenthesized Chinese translation
             let k = i + 1;
             while (k < blockLines.length && !blockLines[k].trim()) k++;
             if (k < blockLines.length) {
-              const nextClean = cleanInline(blockLines[k].trim());
-              if (/^[（(].*[\u4e00-\u9fff].*[)）][.。]?$/.test(nextClean)) {
-                zh = nextClean.replace(/[.。]+$/, '').replace(/^[（(]|[)）]$/g, '').trim();
+              const nextTrim = blockLines[k].trim();
+              if (isStandaloneZhTranslation(nextTrim, true)) {
+                zh = extractZhTranslationText(nextTrim);
                 i = k;
               }
             }
@@ -14311,7 +14601,7 @@
       const target = String(word || '').trim();
       const idx = GEMINI_SCAN_PROMPT.indexOf('Template for EACH word:');
       const template = idx >= 0 ? GEMINI_SCAN_PROMPT.slice(idx) : GEMINI_SCAN_PROMPT;
-      return `Provide the complete vocabulary study guide for the English word/phrase "${target}" in this exact readable Markdown format (NO JSON, NO code fences, NO intro/outro commentary, and omit "=== NEXT WORD ===" since this is a single word). Use Traditional Chinese written form (書面語) only. Keep the first line on ONE single line with standard ASCII outer parentheses and NO nested parentheses inside (use "；" or "/" instead, e.g., Notoriously (眾所周知地；用於負面事物 / 臭名昭著地)). Keep Pronunciation:, Part of Speech:, English Level:, and Formality Level: each on ONE single line with NO bullet prefix and NO mid-line line breaks. Always include the UK IPA pronunciation with stress marks and syllable dots (e.g., Pronunciation: /ˈsteɪkˌhəʊl.dər/), CEFR English Level (A1–C2), Related Word Forms (v., n., adj., adv., etc.), Different Tenses whenever the word is or can be used as a verb, Common Collocations, and Common Mistakes. In Practice Exercise (練習), always write the correct answer inline right before the parenthesised choices (e.g., * The city is notoriously (notorious / notoriously) crowded.) — do NOT use _____ blanks or a separate answer key.\n\n${template}`;
+      return `Provide the complete vocabulary study guide for the English word/phrase "${target}" in this exact readable Markdown format (NO JSON, NO code fences, NO intro/outro commentary, and omit "=== NEXT WORD ===" since this is a single word). Use Traditional Chinese written form (書面語) only. Keep the first line on ONE single line with standard ASCII outer parentheses and NO nested parentheses inside (use "；" or "/" instead, e.g., Notoriously (眾所周知地；用於負面事物 / 臭名昭著地)). Keep Pronunciation:, Part of Speech:, English Level:, and Formality Level: each on ONE single line with NO bullet prefix and NO mid-line line breaks. Always include the UK IPA pronunciation with stress marks and syllable dots (e.g., Pronunciation: /ˈsteɪkˌhəʊl.dər/), CEFR English Level (A1–C2), Related Word Forms (v., n., adj., adv., etc.), Different Tenses whenever the word is or can be used as a verb, Common Collocations, and Common Mistakes. Strictly separate Meaning, Sample Sentence Topics, and Sample Sentences: put ONLY concise definitions under Meaning:, leave one blank line before "Sample Sentences", write each usage group on its own NON-bullet line starting with "Topic: " (never put examples on the Topic: line), and put each sample sentence on a "* " line followed by its Chinese translation in ASCII parentheses "(...)" on the next line with NO bullet. In Practice Exercise (練習), always write the correct answer inline right before the parenthesised choices (e.g., * The city is notoriously (notorious / notoriously) crowded.) — do NOT use _____ blanks or a separate answer key.\n\n${template}`;
     }
 
     function buildLiveRichDictEntry(entry, existingLocal = null, opts = {}) {
@@ -14524,7 +14814,7 @@
             <ol class="list-decimal list-inside space-y-1.5 text-sm leading-relaxed">${d.meanings.map(m => `<li><strong>(${esc(m.pos)}):</strong> ${esc(m.def)}${(m.zhTW || m.zhCN) ? ` <span class="text-[var(--muted-foreground)]">(${esc(m.zhTW || m.zhCN)})</span>` : ''}</li>`).join('')}</ol>
           </div>` : ''}
           ${d.sampleGroups.length ? `<div class="dict-section space-y-3"><h3 class="text-sm font-semibold">Sample Sentences</h3>
-            ${d.sampleGroups.map(g => `<div class="space-y-2">${(g.titleTW || g.titleCN) ? `<div class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">${esc(g.titleTW || g.titleCN)}</div>` : ''}
+            ${d.sampleGroups.map(g => `<div class="space-y-2">${(g.titleTW || g.titleCN) ? `<div class="text-xs font-semibold tracking-wide pl-2.5 py-0.5 border-l-2" style="border-color: var(--primary); color: var(--primary);">${esc(g.titleTW || g.titleCN)}</div>` : ''}
               <ol class="space-y-2">${g.items.map(item => { sampleSeq += 1; return `<li class="flex items-start justify-between gap-2 rounded-lg bg-[var(--background)] border border-[var(--border)] px-3 py-2 text-sm">
                 <div class="min-w-0"><div><span class="text-[var(--muted-foreground)] mr-1.5 tabular-nums">${sampleSeq}.</span>${esc(item.en)}</div>${(item.zhTW || item.zhCN) ? `<div class="text-xs text-[var(--muted-foreground)] mt-0.5 pl-4">(${esc(item.zhTW || item.zhCN)})</div>` : ''}</div>
                 ${speakBtnHtml(item.en, 'Hear')}
@@ -14833,14 +15123,15 @@
       const tot = (state.stats.totalCorrect || 0) + (state.stats.totalWrong || 0);
       const acc = tot > 0 ? Math.round(((state.stats.totalCorrect || 0) / tot) * 100) + '%' : '—';
       const q = bankSearch.trim().toLowerCase();
-      const filteredRaw = all.filter(w => {
+      const baseFiltered = all.filter(w => {
         if (bankFilter === 'due' && !dueIds.has(w.id)) return false;
         if (bankFilter === 'missed' && !state.stats.missedIds.includes(w.id)) return false;
         if (bankFilter === 'mastered' && !isMastered(w.id)) return false;
         if (bankFilter === 'custom' && w.deck !== 'custom') return false;
         return matchesDictQuery(w, q);
       });
-      const filtered = sortWordList(filteredRaw, bankSortBy, bankSortDir);
+      const posFiltered = filterWordsByPos(baseFiltered, bankPosFilter);
+      const filtered = sortWordList(posFiltered, bankSortBy, bankSortDir);
       const customOnlyCount = (state.customWords || []).filter(cw => cw && !cw.builtInOverride).length;
       const filters = [
         { id: 'all', label: `All (${all.length})` }, { id: 'due', label: `Due (${dueIds.size})` },
@@ -14862,12 +15153,20 @@
           ${filters.map(f => `<button type="button" data-bank-filter="${f.id}" class="px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap"
             style="${bankFilter === f.id ? 'background: color-mix(in srgb, var(--tone-indigo) 14%, var(--card)); border-color: color-mix(in srgb, var(--tone-indigo) 46%, var(--border)); color: var(--tone-indigo);' : 'background: var(--card); border-color: var(--border); color: var(--muted-foreground);'}">${esc(f.label)}</button>`).join('')}
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="text-xs text-[var(--muted-foreground)] tabular-nums">Showing ${filtered.length} word(s)</div>
-          <div class="flex items-center gap-1.5">
-            <span class="text-xs text-[var(--muted-foreground)] shrink-0">Sort:</span>
-            ${renderWordSortControlsHtml('bankSortSelect', 'bankSortDirBtn', bankSortBy, bankSortDir, 'bg-[var(--card)]')}
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs text-[var(--muted-foreground)] tabular-nums">Showing ${filtered.length} word(s)</div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs text-[var(--muted-foreground)] shrink-0">Sort:</span>
+              ${renderWordSortControlsHtml('bankSortSelect', 'bankSortDirBtn', bankSortBy, bankSortDir, 'bg-[var(--card)]')}
+              ${renderPosMenuToggleBtnHtml({ btnId: 'bankPosMenuBtn', menuId: 'bankPosMenu', isOpen: bankPosMenuOpen, selectedPos: bankPosFilter, sortBy: bankSortBy, bgClass: 'bg-[var(--card)]', accentVar: '--tone-indigo' })}
+            </div>
           </div>
+          ${bankPosMenuOpen ? renderPosMenuPanelHtml({
+            menuId: 'bankPosMenu', closeBtnId: 'bankPosMenuCloseBtn', sortBtnId: 'bankPosSortBtn', clearBtnId: 'bankPosClearBtn',
+            chipAttr: 'bank-pos', wordsForCounts: baseFiltered, selectedPos: bankPosFilter,
+            sortBy: bankSortBy, sortDir: bankSortDir, bgClass: 'bg-[var(--card)]', accentVar: '--tone-indigo'
+          }) : ''}
         </div>
         <div class="space-y-2">
           ${all.length === 0 ? `
@@ -14878,6 +15177,10 @@
                 <button type="button" data-open-add-word="1" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Add / Import Words</button>
                 ${state.hideBuiltInWords ? `<button type="button" data-restore-builtin-words="1" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm font-medium hover:border-[var(--primary)]">Restore Built-in Words</button>` : ''}
               </div>
+            </div>` : (filtered.length === 0 ? `
+            <div class="card-surface rounded-xl p-6 text-center text-sm text-[var(--muted-foreground)] space-y-2.5">
+              <p>No words match your current filter.</p>
+              ${bankPosFilter.length > 0 ? `<button id="clearBankPosEmptyBtn" type="button" class="px-3.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-semibold text-[var(--foreground)] hover:border-[var(--primary)]">Clear POS Filter</button>` : ''}
             </div>` : filtered.map(w => {
             const dueLbl = formatDueStatus(w.id), isDue = dueIds.has(w.id);
             const famScore = getWordFamiliarityScore(w.id);
@@ -14892,6 +15195,7 @@
                   <button type="button" data-open-dict="${esc(w.id)}" class="font-semibold text-sm sm:text-base hover:underline">${esc(w.en)}</button>
                   ${speakBtnHtml(w.en, 'Hear')}
                   <span class="text-xs font-mono text-[var(--muted-foreground)]">${esc(w.ipa || '')}</span>
+                  ${w.pos ? `<span class="px-1.5 py-0.5 rounded tone-muted-badge text-xs">${esc(w.pos)}</span>` : ''}
                   ${dueLbl ? `<span class="text-xs ${isDue ? 'tone-warning-text font-medium' : 'text-[var(--muted-foreground)]'}">${esc(dueLbl)}</span>` : ''}
                 </div>
                 <div class="text-sm font-medium" style="color: var(--primary);">${esc(zh(w))}</div>
@@ -14910,7 +15214,7 @@
                 ${w.deck === 'custom' ? `<button type="button" data-delete-custom="${esc(w.id)}" class="px-2 py-1 rounded-lg border border-[var(--border)] text-xs text-[var(--muted-foreground)] hover:text-[var(--error)]">✕</button>` : ''}
               </div>
             </div>`;
-          }).join('')}
+          }).join(''))}
         </div>`;
     }
 
@@ -15633,6 +15937,27 @@
       if (fSort) fSort.onchange = () => { folderSortBy = fSort.value; render(); };
       const fSortDir = document.getElementById('folderSortDirBtn');
       if (fSortDir) fSortDir.onclick = () => { folderSortDir = folderSortDir === 'asc' ? 'desc' : 'asc'; render(); };
+      const fPosBtn = document.getElementById('folderPosMenuBtn');
+      if (fPosBtn) fPosBtn.onclick = () => { folderPosMenuOpen = !folderPosMenuOpen; render(); };
+      const fPosClose = document.getElementById('folderPosMenuCloseBtn');
+      if (fPosClose) fPosClose.onclick = () => { folderPosMenuOpen = false; render(); };
+      const fPosSort = document.getElementById('folderPosSortBtn');
+      if (fPosSort) fPosSort.onclick = () => {
+        if (folderSortBy === 'pos') folderSortDir = folderSortDir === 'asc' ? 'desc' : 'asc';
+        else { folderSortBy = 'pos'; folderSortDir = 'asc'; }
+        render();
+      };
+      const fPosClear = document.getElementById('folderPosClearBtn');
+      if (fPosClear) fPosClear.onclick = () => { folderPosFilter = []; render(); };
+      const fPosClearEmpty = document.getElementById('clearFolderPosEmptyBtn');
+      if (fPosClearEmpty) fPosClearEmpty.onclick = () => { folderPosFilter = []; render(); };
+      document.querySelectorAll('[data-folder-pos]').forEach(b => b.onclick = () => {
+        const val = b.dataset.folderPos;
+        if (val === 'all') folderPosFilter = [];
+        else if (folderPosFilter.includes(val)) folderPosFilter = folderPosFilter.filter(x => x !== val);
+        else folderPosFilter = [...folderPosFilter, val];
+        render();
+      });
       document.querySelectorAll('[data-rm-from-folder]').forEach(b => b.onclick = () => { removeWordFromFolder(b.dataset.rmFromFolder, selectedFolderId); render(); });
       document.querySelectorAll('[data-toggle-hist]').forEach(b => b.onclick = () => { const id = b.dataset.toggleHist; if (expandedHistoryIds.has(id)) expandedHistoryIds.delete(id); else expandedHistoryIds.add(id); render(); });
 
@@ -15734,6 +16059,27 @@
       if (bSort) bSort.onchange = () => { bankSortBy = bSort.value; render(); };
       const bSortDir = document.getElementById('bankSortDirBtn');
       if (bSortDir) bSortDir.onclick = () => { bankSortDir = bankSortDir === 'asc' ? 'desc' : 'asc'; render(); };
+      const bPosBtn = document.getElementById('bankPosMenuBtn');
+      if (bPosBtn) bPosBtn.onclick = () => { bankPosMenuOpen = !bankPosMenuOpen; render(); };
+      const bPosClose = document.getElementById('bankPosMenuCloseBtn');
+      if (bPosClose) bPosClose.onclick = () => { bankPosMenuOpen = false; render(); };
+      const bPosSort = document.getElementById('bankPosSortBtn');
+      if (bPosSort) bPosSort.onclick = () => {
+        if (bankSortBy === 'pos') bankSortDir = bankSortDir === 'asc' ? 'desc' : 'asc';
+        else { bankSortBy = 'pos'; bankSortDir = 'asc'; }
+        render();
+      };
+      const bPosClear = document.getElementById('bankPosClearBtn');
+      if (bPosClear) bPosClear.onclick = () => { bankPosFilter = []; render(); };
+      const bPosClearEmpty = document.getElementById('clearBankPosEmptyBtn');
+      if (bPosClearEmpty) bPosClearEmpty.onclick = () => { bankPosFilter = []; render(); };
+      document.querySelectorAll('[data-bank-pos]').forEach(b => b.onclick = () => {
+        const val = b.dataset.bankPos;
+        if (val === 'all') bankPosFilter = [];
+        else if (bankPosFilter.includes(val)) bankPosFilter = bankPosFilter.filter(x => x !== val);
+        else bankPosFilter = [...bankPosFilter, val];
+        render();
+      });
       document.querySelectorAll('[data-bank-filter]').forEach(b => b.onclick = () => { bankFilter = b.dataset.bankFilter; render(); });
       document.querySelectorAll('[data-quiz-word]').forEach(b => b.onclick = () => { activeTab = 'quiz'; buildQuestion(b.dataset.quizWord); render(); });
       document.querySelectorAll('[data-delete-custom]').forEach(b => b.onclick = () => {
