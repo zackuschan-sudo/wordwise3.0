@@ -466,16 +466,48 @@
       background: color-mix(in srgb, var(--error) 12%, var(--card));
     }
 
+    .sections-popover {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      width: 320px;
+      max-width: calc(100vw - 24px);
+      max-height: 75dvh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      z-index: 60;
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow: 0 14px 36px color-mix(in srgb, var(--foreground) 18%, transparent);
+    }
+    html[data-theme="dark"] .sections-popover {
+      background: #0c0d10;
+      border-color: color-mix(in srgb, var(--foreground) 14%, var(--border));
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.88);
+    }
+    @media (max-width: 639px) {
+      .sections-popover {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-width: calc(100vw - 24px);
+        max-height: 72dvh;
+      }
+    }
     .section-menu-item {
       width: 100%;
       display: flex;
       align-items: flex-start;
-      gap: 9px;
-      padding: 8px 10px;
-      border-radius: 9px;
+      gap: 10px;
+      padding: 10px 11px;
+      border-radius: 10px;
       border: 1px solid transparent;
       text-align: left;
-      min-height: 44px;
+      min-height: 48px;
+      white-space: normal;
+      overflow-wrap: break-word;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
     }
     .section-menu-item:hover:not(.is-active) {
       background: color-mix(in srgb, var(--sec-c, var(--primary)) 8%, var(--background));
@@ -485,6 +517,20 @@
       background: color-mix(in srgb, var(--sec-c, var(--primary)) 13%, var(--card));
       border-color: color-mix(in srgb, var(--sec-c, var(--primary)) 46%, var(--border));
     }
+    .section-menu-check {
+      display: none;
+      margin-left: auto;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--sec-c, var(--primary));
+      background: color-mix(in srgb, var(--sec-c, var(--primary)) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--sec-c, var(--primary)) 35%, transparent);
+      flex-shrink: 0;
+    }
+    .section-menu-item.is-active .section-menu-check { display: inline-flex; align-items: center; }
     .ext-blank-input {
       display: inline-block;
       min-width: 88px;
@@ -537,41 +583,60 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
             <span id="sectionsActiveDot" class="auth-status-dot hidden" style="background: var(--tone-indigo);" aria-hidden="true"></span>
           </button>
-          <div id="sectionsMenu" class="hidden settings-popover card-surface anim-pop space-y-1" style="width: 278px;">
-            <div class="px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Study Sections</div>
+          <div id="sectionsMenu" class="hidden sections-popover card-surface anim-pop space-y-1.5">
+            <div class="flex items-center justify-between gap-2 px-2 pb-1.5 border-b border-[var(--border)]">
+              <span class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Study Sections</span>
+              <button id="closeSectionsMenuBtn" type="button" aria-label="Close study sections menu"
+                class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--background)]">✕</button>
+            </div>
             <button type="button" data-section-pick="wordwise" class="section-menu-item is-active" style="--sec-c: var(--tone-teal);">
-              <span class="w-2.5 h-2.5 rounded-full mt-1 shrink-0" style="background: var(--tone-teal);" aria-hidden="true"></span>
+              <span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style="background: var(--tone-teal);" aria-hidden="true"></span>
               <span class="min-w-0 flex-1">
-                <span class="block text-xs sm:text-sm font-semibold text-[var(--foreground)]">Main WordWise</span>
-                <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug">Quiz · Recall · Dictionary · Notes</span>
+                <span class="flex items-center gap-2">
+                  <span class="text-xs sm:text-sm font-semibold text-[var(--foreground)]">Main WordWise</span>
+                  <span class="section-menu-check">Active</span>
+                </span>
+                <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">Quiz · Recall · Dictionary · Notes</span>
               </span>
             </button>
             <button type="button" data-section-pick="proficiency" class="section-menu-item" style="--sec-c: var(--tone-indigo);">
-              <span class="w-2.5 h-2.5 rounded-full mt-1 shrink-0" style="background: var(--tone-indigo);" aria-hidden="true"></span>
+              <span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style="background: var(--tone-indigo);" aria-hidden="true"></span>
               <span class="min-w-0 flex-1">
-                <span class="block text-xs sm:text-sm font-semibold text-[var(--foreground)]">Language Proficiency Exercises</span>
-                <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug">Proofreading · Cloze · Word Form · Rewrite · Register</span>
+                <span class="flex items-center gap-2">
+                  <span class="text-xs sm:text-sm font-semibold text-[var(--foreground)]">Language Proficiency Exercises</span>
+                  <span class="section-menu-check">Active</span>
+                </span>
+                <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">Proofreading · Cloze · Word Form · Rewrite · Register</span>
               </span>
             </button>
             <button type="button" data-section-pick="prepositions" class="section-menu-item" style="--sec-c: var(--tone-copper);">
-              <span class="w-2.5 h-2.5 rounded-full mt-1 shrink-0" style="background: var(--tone-copper);" aria-hidden="true"></span>
+              <span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style="background: var(--tone-copper);" aria-hidden="true"></span>
               <span class="min-w-0 flex-1">
-                <span class="block text-xs sm:text-sm font-semibold text-[var(--foreground)]">Preposition Practices</span>
-                <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug">Collocations · Phrasal Verbs · Dependent Preps</span>
+                <span class="flex items-center gap-2">
+                  <span class="text-xs sm:text-sm font-semibold text-[var(--foreground)]">Preposition Practices</span>
+                  <span class="section-menu-check">Active</span>
+                </span>
+                <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">Collocations · Phrasal Verbs · Dependent Preps</span>
               </span>
             </button>
             <button type="button" data-section-pick="grammar" class="section-menu-item" style="--sec-c: var(--tone-plum);">
-              <span class="w-2.5 h-2.5 rounded-full mt-1 shrink-0" style="background: var(--tone-plum);" aria-hidden="true"></span>
+              <span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style="background: var(--tone-plum);" aria-hidden="true"></span>
               <span class="min-w-0 flex-1">
-                <span class="block text-xs sm:text-sm font-semibold text-[var(--foreground)]">Grammar Practices</span>
-                <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug">Tenses · Conditionals · Passive · Clauses · Inversion</span>
+                <span class="flex items-center gap-2">
+                  <span class="text-xs sm:text-sm font-semibold text-[var(--foreground)]">Grammar Practices</span>
+                  <span class="section-menu-check">Active</span>
+                </span>
+                <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">Tenses · Conditionals · Passive · Clauses · Inversion</span>
               </span>
             </button>
             <button type="button" data-section-pick="paper4" class="section-menu-item" style="--sec-c: var(--tone-rose);">
-              <span class="w-2.5 h-2.5 rounded-full mt-1 shrink-0" style="background: var(--tone-rose);" aria-hidden="true"></span>
+              <span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style="background: var(--tone-rose);" aria-hidden="true"></span>
               <span class="min-w-0 flex-1">
-                <span class="block text-xs sm:text-sm font-semibold text-[var(--foreground)]">English Paper 4 Samples &amp; Exercises</span>
-                <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug">HKDSE Speaking · Part A &amp; Part B · Timer</span>
+                <span class="flex items-center gap-2">
+                  <span class="text-xs sm:text-sm font-semibold text-[var(--foreground)]">English Paper 4 Samples &amp; Exercises</span>
+                  <span class="section-menu-check">Active</span>
+                </span>
+                <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">HKDSE Speaking · Part A &amp; Part B · Timer</span>
               </span>
             </button>
           </div>
@@ -14947,10 +15012,38 @@
 
     // Static listeners
     // Centralized click delegation (guarantees Add Word, Scan, Stats, Auth, Folder Close/Done & Mobile Nav always work)
+    function positionSectionsMenu() {
+      const menu = document.getElementById('sectionsMenu');
+      const btn = document.getElementById('sectionsMenuBtn');
+      if (!menu || !btn) return;
+      if (window.innerWidth < 640) {
+        const rect = btn.getBoundingClientRect();
+        const maxTop = Math.max(8, window.innerHeight - 160);
+        const topPx = Math.min(Math.max(8, Math.round(rect.bottom + 8)), maxTop);
+        menu.style.top = topPx + 'px';
+        menu.style.maxHeight = Math.max(180, window.innerHeight - topPx - 12) + 'px';
+      } else {
+        menu.style.top = '';
+        menu.style.maxHeight = '';
+      }
+    }
+    window.addEventListener('resize', () => {
+      const menu = document.getElementById('sectionsMenu');
+      if (menu && !menu.classList.contains('hidden')) positionSectionsMenu();
+    });
+
     document.addEventListener('click', (e) => {
       const t = e.target;
       if (!t || !t.closest) return;
       if (t.closest('#headerBrandBtn')) { e.preventDefault(); switchStudySection('wordwise'); return; }
+      if (t.closest('#closeSectionsMenuBtn')) {
+        e.preventDefault();
+        const menu = document.getElementById('sectionsMenu');
+        const btn = document.getElementById('sectionsMenuBtn');
+        if (menu) menu.classList.add('hidden');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+        return;
+      }
       if (t.closest('#sectionsMenuBtn')) {
         e.preventDefault();
         const menu = document.getElementById('sectionsMenu');
@@ -14963,6 +15056,7 @@
           const opening = menu.classList.contains('hidden');
           menu.classList.toggle('hidden', !opening);
           btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+          if (opening) positionSectionsMenu();
         }
         return;
       }
