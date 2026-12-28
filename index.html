@@ -1090,6 +1090,7 @@
       <div class="space-y-2 text-xs leading-relaxed" style="color: #fecaca;">
         <p class="font-semibold">All local WordWise data on this device will be permanently erased:</p>
         <ul class="space-y-1 pl-4" style="list-style: disc; color: #fca5a5;">
+          <li>All existing built-in vocabulary words (Quiz, Recall, Dictionary &amp; Word Bank will start empty)</li>
           <li>All saved words, custom &amp; Gemini-imported dictionary entries</li>
           <li>All folders, Quiz / Practice / Recall history, streaks &amp; stats</li>
           <li>All Notes, cached dictionary lookups &amp; custom antonym pairs</li>
@@ -3345,6 +3346,7 @@
       recallFirst: false,
       recallStyle: 'type',
       recallRandomize: false,
+      hideBuiltInWords: false,
       customWords: [],
       customAntonymPairs: [],
       extStudy: {
@@ -3482,6 +3484,7 @@
         ...p,
         script: 'zhTW',
         accent: p.accent || base.accent || 'en-GB',
+        hideBuiltInWords: p.hideBuiltInWords === true,
         stateUpdatedAt: Number(p.stateUpdatedAt) || 0,
         deletedIds: {
           words: (p.deletedIds?.words && typeof p.deletedIds.words === 'object') ? p.deletedIds.words : {},
@@ -4884,6 +4887,7 @@
       lastMergeReport = null;
       lastSavedSnapshotStr = '';
       state = normalizeState(DEFAULT_STATE);
+      state.hideBuiltInWords = true;
 
       dictPracticeState = {};
       liveDictCache = {};
@@ -4891,7 +4895,7 @@
       lastImportedBatchIds = [];
       dictReturnContext = null;
       activeLiveWord = null;
-      dictWordId = 'reply';
+      dictWordId = '';
       dictSearch = '';
       activeSection = 'wordwise';
       activeTab = 'quiz';
@@ -5424,6 +5428,9 @@
     ================================================================ */
     const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
     const getAllWords = () => {
+      if (state.hideBuiltInWords) {
+        return (state.customWords || []).filter(w => w && w.id);
+      }
       const customMap = new Map();
       (state.customWords || []).forEach(w => { if (w && w.id) customMap.set(w.id, w); });
       const baseIds = new Set();
@@ -5434,6 +5441,14 @@
       const extras = (state.customWords || []).filter(w => w && w.id && !baseIds.has(w.id));
       return [...base, ...extras];
     };
+    function restoreBuiltInWords() {
+      state.hideBuiltInWords = false;
+      if (!dictWordId) dictWordId = 'reply';
+      buildQuestion();
+      saveState({ immediate: true });
+      render();
+      showToast('Built-in WordWise words restored.');
+    }
     const getWordById = (id) => getAllWords().find(w => w.id === id) || null;
     const findWordByEn = (en) => { const t = String(en || '').toLowerCase().trim(); return getAllWords().find(w => w.en.toLowerCase() === t) || null; };
     const findWordByEnVariant = (en) => {
@@ -5864,7 +5879,7 @@
       const pf = getQuizFolderState(isPractice);
       const pool = pf.active ? pf.words : getDeckWords();
       const all = getAllWords();
-      if (pf.active && !forceWordId && pool.length === 0) {
+      if (!forceWordId && pool.length === 0) {
         const emptyState = {
           ...qObj,
           word: null,
@@ -7594,6 +7609,18 @@
               <button id="quizEmptyChooseBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Choose other folders</button>
               <button id="quizExitFoldersBtn" type="button" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">${modeVerbTitle} All Decks</button>
               <button type="button" data-tab-switch="saved" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Open Saved Words</button>
+            </div>
+          </section>`;
+      }
+
+      if (!q.word) {
+        return controlsBarHtml + `
+          <section id="emptyVocabState" class="card-surface rounded-2xl p-6 sm:p-8 text-center space-y-3 anim-enter">
+            <p class="text-base font-semibold text-[var(--foreground)]">Your vocabulary is empty</p>
+            <p class="text-xs sm:text-sm text-[var(--muted-foreground)] max-w-md mx-auto">All data and existing words have been removed. Add or import your own words to start ${isPractice ? 'practicing' : 'quizzing'}, or restore the built-in starter vocabulary.</p>
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button type="button" data-open-add-word="1" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Add / Import Words</button>
+              ${state.hideBuiltInWords ? `<button type="button" data-restore-builtin-words="1" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm font-medium hover:border-[var(--primary)]">Restore Built-in Words</button>` : ''}
             </div>
           </section>`;
       }
@@ -11983,6 +12010,18 @@
           </div>
         </section>`;
 
+      if (getAllWords().length === 0) {
+        return `${topControls}
+          <section class="card-surface rounded-2xl p-6 sm:p-8 text-center space-y-3 anim-enter">
+            <h2 class="text-lg font-semibold">No words in your vocabulary yet</h2>
+            <p class="text-sm text-[var(--muted-foreground)] max-w-md mx-auto">Add or import words to begin Active Recall, or restore the built-in WordWise vocabulary.</p>
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+              <button type="button" data-open-add-word="1" class="px-4 py-2 rounded-xl text-sm font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Add / Import Words</button>
+              ${state.hideBuiltInWords ? `<button type="button" data-restore-builtin-words="1" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-sm font-medium hover:border-[var(--primary)]">Restore Built-in Words</button>` : ''}
+            </div>
+          </section>`;
+      }
+
       if (recall.sessionDone || !w) {
         return `${topControls}
           <section class="card-surface rounded-2xl p-6 sm:p-8 text-center space-y-3 anim-enter">
@@ -14696,6 +14735,17 @@
       if (activeLiveWord) return searchHeader + renderLiveDictCard(activeLiveWord);
 
       const w = getWordById(dictWordId) || getWordById('reply') || all[0];
+      if (!w) {
+        return searchHeader + `
+          <section class="card-surface rounded-2xl p-6 sm:p-8 text-center space-y-3 anim-enter">
+            <h2 class="text-base sm:text-lg font-semibold">No saved words in Dictionary yet</h2>
+            <p class="text-xs sm:text-sm text-[var(--muted-foreground)] max-w-md mx-auto">Use the search bar above to look up any word online, add or import your own words, or restore the built-in WordWise vocabulary.</p>
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button type="button" data-open-add-word="1" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Add / Import Words</button>
+              ${state.hideBuiltInWords ? `<button type="button" data-restore-builtin-words="1" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm font-medium hover:border-[var(--primary)]">Restore Built-in Words</button>` : ''}
+            </div>
+          </section>`;
+      }
       const hasBuiltInFull = !!FULL_DICTIONARY[w.id];
       const hasRichCustom = !!(w.richDict && typeof w.richDict === 'object');
       const isLiveApiRich = !!(hasRichCustom && w.richDict.source === 'live_api');
@@ -14820,7 +14870,15 @@
           </div>
         </div>
         <div class="space-y-2">
-          ${filtered.map(w => {
+          ${all.length === 0 ? `
+            <div class="card-surface rounded-2xl p-6 sm:p-8 text-center space-y-3">
+              <p class="text-base font-semibold text-[var(--foreground)]">Word Bank is empty</p>
+              <p class="text-xs sm:text-sm text-[var(--muted-foreground)] max-w-md mx-auto">Add or import your own words, or restore the built-in WordWise vocabulary.</p>
+              <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button type="button" data-open-add-word="1" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Add / Import Words</button>
+                ${state.hideBuiltInWords ? `<button type="button" data-restore-builtin-words="1" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm font-medium hover:border-[var(--primary)]">Restore Built-in Words</button>` : ''}
+              </div>
+            </div>` : filtered.map(w => {
             const dueLbl = formatDueStatus(w.id), isDue = dueIds.has(w.id);
             const famScore = getWordFamiliarityScore(w.id);
             const mastered = !!isMastered(w.id);
@@ -16362,7 +16420,8 @@
       }
       if (t.closest('#dictBackToOriginBtn')) { e.preventDefault(); returnFromDictionary(); return; }
       if (t.closest('#dictDismissReturnBtn')) { e.preventDefault(); dictReturnContext = null; render(); return; }
-      if (t.closest('#addWordBtn')) { e.preventDefault(); openWordModalWithPrefill(''); return; }
+      if (t.closest('#addWordBtn') || t.closest('[data-open-add-word]')) { e.preventDefault(); openWordModalWithPrefill(''); return; }
+      if (t.closest('[data-restore-builtin-words]')) { e.preventDefault(); restoreBuiltInWords(); return; }
       if (t.closest('#settingsBtn')) {
         e.preventDefault();
         const secM = document.getElementById('sectionsMenu');
