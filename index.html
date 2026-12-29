@@ -349,6 +349,7 @@
     [data-tab="bank"],          #mobileNavToggle[data-active-tab="bank"]          { --tab-accent: var(--tone-indigo); }
     [data-tab="notes"],         #mobileNavToggle[data-active-tab="notes"]         { --tab-accent: var(--tone-stone); }
     [data-tab="distinguish"],   #mobileNavToggle[data-active-tab="distinguish"]   { --tab-accent: var(--tone-plum); }
+    [data-tab="unprepared"],    #mobileNavToggle[data-active-tab="unprepared"]    { --tab-accent: var(--tone-slate); }
     [data-tab="antonyms"],      #mobileNavToggle[data-active-tab="antonyms"]      { --tab-accent: var(--tone-cyan); }
 
     #mainNav .nav-tab {
@@ -409,8 +410,9 @@
     .btn-tone-indigo   { --btn-c: var(--tone-indigo); }
     .btn-tone-stone    { --btn-c: var(--tone-stone); }
     .btn-tone-slate    { --btn-c: var(--tone-slate); }
-    .btn-tone-antonyms { --btn-c: var(--tone-cyan); }
-    .btn-tone-danger   { --btn-c: var(--error); }
+    .btn-tone-antonyms   { --btn-c: var(--tone-cyan); }
+    .btn-tone-unprepared { --btn-c: var(--tone-slate); }
+    .btn-tone-danger     { --btn-c: var(--error); }
 
     .study-mode-bar {
       display: inline-flex;
@@ -730,6 +732,7 @@
           <button data-tab="bank" type="button" class="nav-tab mobile-nav-item"><span>Word Bank</span></button>
           <button data-tab="notes" type="button" class="nav-tab mobile-nav-item"><span>Notes</span><span id="notesBadgeMob" class="hidden px-1.5 py-0.5 rounded-full text-xs font-semibold tabular-nums tone-muted-badge">0</span></button>
           <button data-tab="distinguish" type="button" class="nav-tab mobile-nav-item"><span>Synonyms Distinguish</span></button>
+          <button data-tab="unprepared" type="button" class="nav-tab mobile-nav-item"><span>Unprepared</span><span id="unpreparedBadgeMob" class="hidden px-1.5 py-0.5 rounded-full text-xs font-semibold tabular-nums tone-muted-badge">0</span></button>
           <button data-tab="antonyms" type="button" class="nav-tab mobile-nav-item"><span>Antonyms Testing</span></button>
         </div>
       </div>
@@ -774,6 +777,11 @@
       <button data-tab="distinguish" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg>
         <span>Synonyms Distinguish</span>
+      </button>
+      <button data-tab="unprepared" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+        <span>Unprepared</span>
+        <span id="unpreparedBadge" class="hidden px-1.5 py-0.5 rounded-full text-xs font-semibold tabular-nums tone-muted-badge">0</span>
       </button>
       <button data-tab="antonyms" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16V4m0 0L3 8m4-4 4 4"/><path d="M17 8v12m0 0 4-4m-4 4-4-4"/></svg>
@@ -3319,6 +3327,7 @@
     ================================================================ */
     const STORAGE_KEY = 'wordwise_state_v4';
     const ALL_SAVED_ID = '__ALL_SAVED__';
+    const ALL_UNPREPARED_ID = '__all_unprepared__';
 
     function dateKey(offsetDays = 0) {
       const d = new Date();
@@ -3361,6 +3370,7 @@
         { id: 'incorrect', name: 'Incorrect Words', createdAt: 0, updatedAt: 0, wordIds: [] },
         { id: 'favorites', name: 'Favorites', createdAt: 0, updatedAt: 0, wordIds: [] }
       ],
+      unpreparedFolders: [],
       wordMeta: {},
       notes: [],
       accountCreatedAt: Date.now(),
@@ -3565,7 +3575,16 @@
             promoBestRestore20261226Used: rawSr.promoBestRestore20261226Used === true
           };
         })(),
-        folders: Array.isArray(p.folders) && p.folders.length ? p.folders.map(f => ({ ...f, wordIds: Array.isArray(f.wordIds) ? [...new Set(f.wordIds)] : [] })) : JSON.parse(JSON.stringify(DEFAULT_STATE.folders))
+        folders: Array.isArray(p.folders) && p.folders.length ? p.folders.map(f => ({ ...f, wordIds: Array.isArray(f.wordIds) ? [...new Set(f.wordIds)] : [] })) : JSON.parse(JSON.stringify(DEFAULT_STATE.folders)),
+        unpreparedFolders: Array.isArray(p.unpreparedFolders) ? p.unpreparedFolders.filter(f => f && f.id).map(f => ({
+          id: String(f.id),
+          name: String(f.name || 'Imported Batch').trim() || 'Imported Batch',
+          wordIds: Array.isArray(f.wordIds) ? [...new Set(f.wordIds.filter(x => typeof x === 'string' && x))] : [],
+          targetFolderId: f.targetFolderId ? String(f.targetFolderId) : null,
+          userRenamed: f.userRenamed === true,
+          createdAt: Number(f.createdAt) || Date.now(),
+          updatedAt: Number(f.updatedAt || f.createdAt) || Date.now()
+        })) : []
       };
       if (!merged.accountCreatedAt) merged.accountCreatedAt = Date.now();
       if (!merged.folders.some(f => f.id === 'incorrect')) {
@@ -3573,6 +3592,18 @@
       }
       if (!merged.folders.some(f => f.id === 'favorites')) {
         merged.folders.push({ id: 'favorites', name: 'Favorites', createdAt: 0, updatedAt: 0, wordIds: [] });
+      }
+      // Clean tombstoned / empty unpreparedFolders and ensure referenced custom words carry unprepared=true
+      if (merged.unpreparedFolders.length) {
+        const delWords = merged.deletedIds.words || {};
+        merged.unpreparedFolders = merged.unpreparedFolders.map(uf => ({
+          ...uf,
+          wordIds: uf.wordIds.filter(id => !delWords[id])
+        })).filter(uf => uf.wordIds.length > 0);
+        const unpRefSet = new Set(merged.unpreparedFolders.flatMap(uf => uf.wordIds));
+        merged.customWords.forEach(w => {
+          if (w && unpRefSet.has(w.id)) w.unprepared = true;
+        });
       }
       // Sync missedIds into Incorrect Words folder (skipping tombstoned words)
       const inc = merged.folders.find(f => f.id === 'incorrect');
@@ -3617,7 +3648,7 @@
         const b = ex[k];
         return b && ((b.total || 0) > 0 || (b.completedIds?.length || 0) > 0 || (b.customItems?.length || 0) > 0);
       }) || !!(ex.paper4 && ((ex.paper4.practicedIds?.length || 0) > 0 || (ex.paper4.customItems?.length || 0) > 0 || Object.keys(ex.paper4.notes || {}).some(k => String(ex.paper4.notes[k] || '').trim())));
-      return s.answered > 0 || s.totalCorrect > 0 || s.totalWrong > 0 || s.customWords > 0 || s.savedWords > 0 || s.customFolders > 0 || s.srsCount > 0 || s.studyDays > 0 || s.metaCount > 0 || s.notesCount > 0 || (Array.isArray(st.customAntonymPairs) && st.customAntonymPairs.length > 0) || hasExt;
+      return s.answered > 0 || s.totalCorrect > 0 || s.totalWrong > 0 || s.customWords > 0 || s.savedWords > 0 || s.customFolders > 0 || s.srsCount > 0 || s.studyDays > 0 || s.metaCount > 0 || s.notesCount > 0 || (Array.isArray(st.unpreparedFolders) && st.unpreparedFolders.length > 0) || (Array.isArray(st.customAntonymPairs) && st.customAntonymPairs.length > 0) || hasExt;
     }
 
     const SYNC_META_KEY = 'wordwise_sync_meta_v5';
@@ -4102,6 +4133,34 @@
         return !isDeleted;
       });
 
+      // 3b. Unprepared Folders (dedup by ID, newest updatedAt wins, drop tombstoned/empty)
+      const ufMap = new Map((Array.isArray(local.unpreparedFolders) ? local.unpreparedFolders : []).map(uf => [uf.id, { ...uf, wordIds: [...new Set(uf.wordIds || [])] }]));
+      (Array.isArray(incRaw.unpreparedFolders) ? incRaw.unpreparedFolders : []).forEach(uf => {
+        if (!uf || !uf.id) return;
+        const ufTs = Number(uf.updatedAt || uf.createdAt || 0);
+        const incomingIds = (Array.isArray(uf.wordIds) ? uf.wordIds : []).map(mapWordId).filter(wid => !del.words[wid]);
+        if (!incomingIds.length) return;
+        const cur = ufMap.get(uf.id);
+        if (!cur) {
+          ufMap.set(uf.id, { ...uf, wordIds: [...new Set(incomingIds)], updatedAt: ufTs });
+        } else {
+          const curTs = Number(cur.updatedAt || cur.createdAt || 0);
+          const mergedIds = [...new Set([...cur.wordIds.filter(wid => !del.words[wid]), ...incomingIds])];
+          ufMap.set(uf.id, {
+            ...cur,
+            name: (ufTs > curTs && uf.name) ? uf.name : cur.name,
+            userRenamed: Boolean(cur.userRenamed || uf.userRenamed),
+            targetFolderId: cur.targetFolderId || uf.targetFolderId || null,
+            wordIds: mergedIds,
+            updatedAt: Math.max(curTs, ufTs)
+          });
+        }
+      });
+      out.unpreparedFolders = [...ufMap.values()].map(uf => ({
+        ...uf,
+        wordIds: (uf.wordIds || []).filter(wid => !del.words[wid])
+      })).filter(uf => uf.wordIds.length > 0);
+
       // 4. WordMeta (remapped IDs, deduped recallHistory)
       const wm = { ...(local.wordMeta || {}) };
       Object.entries(incRaw.wordMeta || {}).forEach(([rawId, b]) => {
@@ -4287,9 +4346,12 @@
       const folders = (state.folders || []).filter(f =>
         !isDelta || Number(f.updatedAt || f.createdAt || 0) > baseSyncTs
       );
+      const unpreparedFolders = (state.unpreparedFolders || []).filter(f =>
+        !isDelta || Number(f.updatedAt || f.createdAt || 0) > baseSyncTs
+      );
 
-      // 2. Referential closure: always include customWords referenced by exported folders so Saved Words never orphan
-      const referencedIds = new Set(folders.flatMap(f => f.wordIds || []));
+      // 2. Referential closure: always include customWords referenced by exported folders so Saved/Unprepared words never orphan
+      const referencedIds = new Set([...folders, ...unpreparedFolders].flatMap(f => f.wordIds || []));
       const customWords = (state.customWords || [])
         .filter(w => !isDelta || Number(w.updatedAt || w.createdAt || 0) > baseSyncTs || referencedIds.has(w.id))
         .map(stripWordDuplicates);
@@ -4333,6 +4395,7 @@
           stats: state.stats,
           customWords,
           folders,
+          unpreparedFolders,
           notes,
           srs,
           wordMeta,
@@ -4604,14 +4667,16 @@
       }
 
       let added = 0, skipped = 0;
+      const addedIds = [];
       const needsZhIds = [];
       parsedItems.forEach(it => {
         if (findWordByEn(it.en)) { skipped++; return; }
         const reg = registerVocabularyWord({
           en: it.en, pos: it.pos || (/\s/.test(it.en) ? 'phrase' : 'n.'), ipa: it.ipa || '', zhTW: it.zhTW || '', needsTranslation: !it.zhTW, def: it.def || '', ex: it.ex || ''
-        }, { level: 'Imported', addToRecall: false });
+        }, { level: 'Imported', addToRecall: false, unprepared: true });
         if (reg && reg.word) {
           added++;
+          if (reg.isNew) addedIds.push(reg.word.id);
           if (reg.word.needsTranslation) needsZhIds.push(reg.word.id);
         }
       });
@@ -4622,13 +4687,14 @@
         return false;
       }
 
+      const uf = addedIds.length ? createUnpreparedFolderBatch(addedIds) : null;
       flushSaveState({ force: true });
-      syncStatusMsg = 'Imported ' + added + ' word(s) from CSV/text' + (skipped ? ' (skipped ' + skipped + ' existing)' : '') + ' · saved ✓';
+      syncStatusMsg = 'Imported ' + added + ' word(s) from CSV/text' + (uf ? ' → Unprepared ("' + uf.name + '")' : '') + (skipped ? ' (skipped ' + skipped + ' existing)' : '') + ' · saved ✓';
       if (needsZhIds.length) setTimeout(() => retryPendingTranslations(), 1200);
       updateAuthButton();
       render();
       renderAuthModal();
-      showToast('Imported ' + added + ' word(s) ✓');
+      showToast('Added ' + added + ' word(s) to Unprepared ✓');
       return true;
     }
 
@@ -4907,6 +4973,11 @@
       folderSearch = '';
       folderPosFilter = [];
       folderPosMenuOpen = false;
+      selectedUnpreparedFolderId = ALL_UNPREPARED_ID;
+      unpreparedSearch = '';
+      unpreparedFolderFormMode = null;
+      unpreparedFolderFormValue = '';
+      unpreparedFolderFormTargetId = null;
       notesSearch = '';
       editingNoteId = null;
       pendingDeleteNoteId = null;
@@ -4988,7 +5059,7 @@
     let activeSection = 'wordwise';
     let dictReturnContext = null;
     const SECTION_META = {
-      wordwise:          { title: 'WordWise', label: 'Main WordWise', subtitle: 'Quiz · Practice · Active Recall · Pronunciation · Dictionary · Notes · Synonyms Distinguish · Antonyms Testing', colorVar: '--tone-teal' },
+      wordwise:          { title: 'WordWise', label: 'Main WordWise', subtitle: 'Quiz · Practice · Active Recall · Pronunciation · Dictionary · Notes · Synonyms Distinguish · Unprepared · Antonyms Testing', colorVar: '--tone-teal' },
       proficiency:       { title: 'Language Proficiency', label: 'Language Proficiency Exercises', subtitle: 'Proofreading · Open/Summary Cloze · Word Formation · Sentence Transformation · Register & Tone', colorVar: '--tone-indigo' },
       prepositions:      { title: 'Preposition Practices', label: 'Preposition Practices', subtitle: 'Dependent Prepositions · Collocations · Phrasal Verbs · Time & Place', colorVar: '--tone-copper' },
       grammar:           { title: 'Grammar Practices', label: 'Grammar Practices', subtitle: 'Tenses · Conditionals · Passive & Participles · Clauses · Inversion · Agreement', colorVar: '--tone-plum' },
@@ -5005,6 +5076,7 @@
       bank:          { label: 'Word Bank', colorVar: '--tone-indigo' },
       notes:         { label: 'Notes', colorVar: '--tone-stone' },
       distinguish:   { label: 'Synonyms Distinguish', colorVar: '--tone-plum' },
+      unprepared:    { label: 'Unprepared', colorVar: '--tone-slate' },
       antonyms:      { label: 'Antonyms Testing', colorVar: '--tone-cyan' }
     };
 
@@ -5104,6 +5176,11 @@
     let folderSortDir = 'asc';   // 'asc' | 'desc'
     let folderPosFilter = [];
     let folderPosMenuOpen = false;
+    let selectedUnpreparedFolderId = ALL_UNPREPARED_ID;
+    let unpreparedSearch = '';
+    let unpreparedFolderFormMode = null; // null | 'rename' | 'delete'
+    let unpreparedFolderFormValue = '';
+    let unpreparedFolderFormTargetId = null;
     let folderFormMode = null; // null | 'new' | 'rename' | 'delete'
     let folderFormValue = '';
     let notesSearch = '';
@@ -5484,14 +5561,233 @@
     };
     const zh = (w) => w.zhTW || w.zhCN || '';
     const exZh = (w) => w.exZhTW || w.exZhCN || '';
-    const getDeckWords = () => {
-      const all = getAllWords();
+    function isWordUnprepared(wordOrId) {
+      if (!wordOrId) return false;
+      const id = typeof wordOrId === 'string' ? wordOrId : wordOrId.id;
+      const w = typeof wordOrId === 'string'
+        ? (state.customWords || []).find(cw => cw && cw.id === wordOrId)
+        : wordOrId;
+      if (w && w.unprepared === true) return true;
+      if (!id) return false;
+      return (state.unpreparedFolders || []).some(uf => uf && Array.isArray(uf.wordIds) && uf.wordIds.includes(id));
+    }
+    const getPreparedWords = () => getAllWords().filter(w => !isWordUnprepared(w));
+    function getUnpreparedWordIds() {
+      const seen = new Set();
+      const out = [];
+      (state.unpreparedFolders || []).forEach(uf => {
+        (uf?.wordIds || []).forEach(id => {
+          if (!seen.has(id) && getWordById(id)) { seen.add(id); out.push(id); }
+        });
+      });
+      (state.customWords || []).forEach(w => {
+        if (w && w.id && w.unprepared === true && !seen.has(w.id) && getWordById(w.id)) {
+          seen.add(w.id); out.push(w.id);
+        }
+      });
+      return out;
+    }
+    function getUnpreparedFolderWords(ufId) {
+      if (ufId === ALL_UNPREPARED_ID) return getUnpreparedWordIds();
+      const uf = (state.unpreparedFolders || []).find(x => x && x.id === ufId);
+      return uf ? (uf.wordIds || []).filter(id => !!getWordById(id) && isWordUnprepared(id)) : [];
+    }
+    function getUnpreparedFolderName(ufId) {
+      if (ufId === ALL_UNPREPARED_ID) return 'All Unprepared';
+      const uf = (state.unpreparedFolders || []).find(x => x && x.id === ufId);
+      return uf ? uf.name : 'Unprepared Batch';
+    }
+    function isUnpreparedFolderId(fid) {
+      return fid === ALL_UNPREPARED_ID || (state.unpreparedFolders || []).some(uf => uf && uf.id === fid);
+    }
+    function cleanupUnpreparedFolders() {
+      state.unpreparedFolders = (state.unpreparedFolders || []).map(uf => {
+        if (!uf || !uf.id) return null;
+        const cleanIds = [...new Set((uf.wordIds || []).filter(id => !!getWordById(id) && isWordUnprepared(id)))];
+        return cleanIds.length ? { ...uf, wordIds: cleanIds } : null;
+      }).filter(Boolean);
+      if (selectedUnpreparedFolderId !== ALL_UNPREPARED_ID && !state.unpreparedFolders.some(uf => uf.id === selectedUnpreparedFolderId)) {
+        selectedUnpreparedFolderId = ALL_UNPREPARED_ID;
+      }
+      if (unpreparedFolderFormTargetId && !state.unpreparedFolders.some(uf => uf.id === unpreparedFolderFormTargetId)) {
+        unpreparedFolderFormMode = null;
+        unpreparedFolderFormValue = '';
+        unpreparedFolderFormTargetId = null;
+      }
+    }
+    function createUnpreparedFolderBatch(wordIds, { name = '', targetFolderId = null } = {}) {
+      const ids = [...new Set((Array.isArray(wordIds) ? wordIds : []).filter(id => id && getWordById(id)))];
+      if (!ids.length) return null;
+      const now = Date.now();
+      ids.forEach(id => {
+        const cw = (state.customWords || []).find(w => w && w.id === id);
+        if (cw) {
+          cw.unprepared = true;
+          if (targetFolderId && !cw.pendingFolderId) cw.pendingFolderId = targetFolderId;
+          cw.updatedAt = now;
+        }
+      });
+      let finalName = String(name || '').trim();
+      if (!finalName) {
+        const tgt = targetFolderId ? state.folders.find(f => f.id === targetFolderId) : null;
+        if (tgt) {
+          finalName = tgt.name;
+          let suffix = 2;
+          while ((state.unpreparedFolders || []).some(uf => uf.name.toLowerCase() === finalName.toLowerCase())) {
+            finalName = `${tgt.name} (${suffix++})`;
+          }
+        } else {
+          const first = getWordById(ids[0]);
+          const lead = first ? first.en : 'Batch';
+          const tsLbl = fmtTime(now);
+          finalName = ids.length === 1 ? `${lead} · ${tsLbl}` : `${lead} (+${ids.length - 1}) · ${tsLbl}`;
+        }
+      }
+      const uf = {
+        id: 'uf_' + now + '_' + Math.random().toString(36).slice(2, 6),
+        name: finalName,
+        wordIds: ids,
+        targetFolderId: targetFolderId || null,
+        userRenamed: false,
+        createdAt: now,
+        updatedAt: now
+      };
+      if (!Array.isArray(state.unpreparedFolders)) state.unpreparedFolders = [];
+      state.unpreparedFolders.unshift(uf);
+      return uf;
+    }
+    function findOrCreatePreparedFolderByName(folderName) {
+      const nm = String(folderName || '').trim() || 'Released Words';
+      let f = state.folders.find(x => x && x.name && x.name.toLowerCase() === nm.toLowerCase());
+      if (!f) {
+        const now = Date.now();
+        f = { id: 'fld_' + now + '_' + Math.random().toString(36).slice(2, 5), name: nm, createdAt: now, updatedAt: now, wordIds: [] };
+        state.folders.push(f);
+      }
+      return f;
+    }
+    function releaseUnpreparedWord(wordId, ufId = null, { silent = false } = {}) {
+      const cw = (state.customWords || []).find(w => w && w.id === wordId);
+      const ownerUf = ufId
+        ? (state.unpreparedFolders || []).find(uf => uf.id === ufId)
+        : (state.unpreparedFolders || []).find(uf => (uf.wordIds || []).includes(wordId));
+      const now = Date.now();
+      if (cw) {
+        cw.unprepared = false;
+        cw.updatedAt = now;
+      }
+      const targetFid = (cw && cw.pendingFolderId) || (ownerUf && ownerUf.targetFolderId) || null;
+      if (targetFid && state.folders.some(f => f.id === targetFid)) {
+        addWordToFolder(wordId, targetFid, true);
+      }
+      (state.unpreparedFolders || []).forEach(uf => {
+        if (uf && Array.isArray(uf.wordIds) && uf.wordIds.includes(wordId)) {
+          uf.wordIds = uf.wordIds.filter(x => x !== wordId);
+          uf.updatedAt = now;
+        }
+      });
+      if (cw) {
+        delete cw.pendingFolderId;
+        if (cw.pendingRecall) {
+          delete cw.pendingRecall;
+          enqueueForRecall(wordId, false);
+        }
+      }
+      cleanupUnpreparedFolders();
+      if (!silent) {
+        getQuizFolderState(true);
+        if (!quiz.word && getPreparedWords().length > 0) buildQuestion(null, false);
+        saveState({ immediate: true });
+        const wObj = getWordById(wordId);
+        showToast(wObj ? `Released "${wObj.en}" to Quiz & Active Recall ✓` : 'Word released to Quiz & Active Recall ✓');
+        render();
+      }
+      return true;
+    }
+    function releaseUnpreparedFolder(ufId, { silent = false } = {}) {
+      const uf = (state.unpreparedFolders || []).find(x => x && x.id === ufId);
+      if (!uf) return 0;
+      const ids = [...new Set(uf.wordIds || [])];
+      if (!ids.length) { cleanupUnpreparedFolders(); return 0; }
+      const targetExisting = uf.targetFolderId && state.folders.some(f => f.id === uf.targetFolderId)
+        ? state.folders.find(f => f.id === uf.targetFolderId)
+        : null;
+      const groupFolder = targetExisting || ((ids.length > 1 || uf.userRenamed) ? findOrCreatePreparedFolderByName(uf.name) : null);
+      ids.forEach(wid => {
+        releaseUnpreparedWord(wid, uf.id, { silent: true });
+        if (groupFolder && getWordById(wid)) addWordToFolder(wid, groupFolder.id, true);
+      });
+      state.unpreparedFolders = (state.unpreparedFolders || []).filter(x => x && x.id !== ufId);
+      cleanupUnpreparedFolders();
+      if (!silent) {
+        getQuizFolderState(true);
+        if (!quiz.word && getPreparedWords().length > 0) buildQuestion(null, false);
+        saveState({ immediate: true });
+        showToast(`Released folder "${uf.name}" (${ids.length} word(s)) to Quiz & Active Recall ✓`);
+        render();
+      }
+      return ids.length;
+    }
+    function releaseAllUnprepared() {
+      const snap = [...(state.unpreparedFolders || [])];
+      let total = 0;
+      snap.forEach(uf => { total += releaseUnpreparedFolder(uf.id, { silent: true }); });
+      (state.customWords || []).forEach(cw => {
+        if (cw && cw.unprepared === true) {
+          releaseUnpreparedWord(cw.id, null, { silent: true });
+          total += 1;
+        }
+      });
+      cleanupUnpreparedFolders();
+      getQuizFolderState(true);
+      if (!quiz.word && getPreparedWords().length > 0) buildQuestion(null, false);
+      saveState({ immediate: true });
+      showToast(total > 0 ? `Released all ${total} word(s) to Quiz & Active Recall ✓` : 'No unprepared words to release');
+      render();
+    }
+    function deleteUnpreparedWord(wordId, ufId = null, { silent = false } = {}) {
+      const wObj = getWordById(wordId);
+      state.customWords = (state.customWords || []).filter(w => w.id !== wordId);
+      recordTombstone('words', wordId);
+      delete state.srs[wordId];
+      delete state.wordMeta[wordId];
+      const now = Date.now();
+      (state.folders || []).forEach(f => {
+        if ((f.wordIds || []).includes(wordId)) { f.wordIds = f.wordIds.filter(x => x !== wordId); f.updatedAt = now; }
+      });
+      (state.unpreparedFolders || []).forEach(uf => {
+        if ((uf.wordIds || []).includes(wordId)) { uf.wordIds = uf.wordIds.filter(x => x !== wordId); uf.updatedAt = now; }
+      });
+      if (dictWordId === wordId) dictWordId = getAllWords()[0]?.id || '';
+      cleanupUnpreparedFolders();
+      if (!silent) {
+        getQuizFolderState(true);
+        saveState({ immediate: true, allowEmptyOverwrite: true });
+        showToast(wObj ? `Deleted unprepared word "${wObj.en}"` : 'Deleted unprepared word');
+        render();
+      }
+    }
+    function deleteUnpreparedFolder(ufId) {
+      const uf = (state.unpreparedFolders || []).find(x => x && x.id === ufId);
+      if (!uf) return;
+      const ids = [...(uf.wordIds || [])];
+      ids.forEach(wid => deleteUnpreparedWord(wid, uf.id, { silent: true }));
+      state.unpreparedFolders = (state.unpreparedFolders || []).filter(x => x && x.id !== ufId);
+      cleanupUnpreparedFolders();
+      getQuizFolderState(true);
+      saveState({ immediate: true, allowEmptyOverwrite: true });
+      showToast(`Deleted unprepared folder "${uf.name}" (${ids.length} word(s))`);
+      render();
+    }
+
+    const getDeckWords = (allowUnprepared = false) => {
+      const all = allowUnprepared ? getAllWords() : getPreparedWords();
       if (state.deck === 'all') return all;
       if (state.deck === 'custom') {
         const c = all.filter(w => w.deck === 'custom' || w.globalPool);
         return c.length ? c : all;
       }
-      // Keep user-added global vocabulary eligible in Quiz across decks
+      // Keep user-added global vocabulary eligible across decks
       const f = all.filter(w => w.deck === state.deck || w.deck === 'custom' || w.globalPool);
       return f.length ? f : all;
     };
@@ -5537,6 +5833,9 @@
           pos,
           deck: 'custom',
           globalPool: true,
+          unprepared: opts.unprepared === true,
+          pendingFolderId: opts.unprepared === true ? (opts.folderId || null) : null,
+          pendingRecall: opts.unprepared === true ? !!opts.addToRecall : false,
           level: opts.level || data.level || 'Custom',
           ipa: (data.ipa || '').trim(),
           audio: (data.audio || '').trim(),
@@ -5560,8 +5859,10 @@
       }
 
       ensureMeta(wordObj.id);
-      if (opts.folderId) addWordToFolder(wordObj.id, opts.folderId, true);
-      if (opts.addToRecall) enqueueForRecall(wordObj.id, false);
+      if (!(isNew && opts.unprepared === true) && !isWordUnprepared(wordObj)) {
+        if (opts.folderId) addWordToFolder(wordObj.id, opts.folderId, true);
+        if (opts.addToRecall) enqueueForRecall(wordObj.id, false);
+      }
       return { word: wordObj, isNew };
     }
     const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -5582,47 +5883,66 @@
 
     function getAllSavedWordIds() {
       const s = new Set();
-      state.folders.forEach(f => (f.wordIds || []).forEach(id => { if (getWordById(id)) s.add(id); }));
+      state.folders.forEach(f => (f.wordIds || []).forEach(id => { if (getWordById(id) && !isWordUnprepared(id)) s.add(id); }));
       return [...s];
     }
     function getFolderWords(folderId) {
       if (folderId === ALL_SAVED_ID) return getAllSavedWordIds();
       const f = state.folders.find(x => x.id === folderId);
-      return f ? (f.wordIds || []).filter(id => !!getWordById(id)) : [];
+      return f ? (f.wordIds || []).filter(id => !!getWordById(id) && !isWordUnprepared(id)) : [];
     }
     function getFolderName(folderId) {
       if (folderId === ALL_SAVED_ID) return 'All Saved Words';
       const f = state.folders.find(x => x.id === folderId);
       return f ? f.name : 'Folder';
     }
+    function getAnyFolderWords(folderId, allowUnprepared = false) {
+      if (allowUnprepared && isUnpreparedFolderId(folderId)) return getUnpreparedFolderWords(folderId);
+      return getFolderWords(folderId);
+    }
+    function getAnyFolderName(folderId) {
+      if (isUnpreparedFolderId(folderId)) return getUnpreparedFolderName(folderId);
+      return getFolderName(folderId);
+    }
     function getQuizFolderState(isPractice = false) {
       const qObj = isPractice ? practiceQuiz : quiz;
       const rawIds = Array.isArray(qObj.folderIds) ? qObj.folderIds : [];
-      const validIds = [...new Set(rawIds)].filter(fid => fid === ALL_SAVED_ID || state.folders.some(f => f.id === fid));
+      const validIds = [...new Set(rawIds)].filter(fid => {
+        if (fid === ALL_SAVED_ID || state.folders.some(f => f.id === fid)) return true;
+        if (isPractice && isUnpreparedFolderId(fid)) return true;
+        return false;
+      });
       if (validIds.length !== rawIds.length) qObj.folderIds = validIds;
       const wordIdSet = new Set();
-      validIds.forEach(fid => getFolderWords(fid).forEach(wid => wordIdSet.add(wid)));
-      const words = [...wordIdSet].map(id => getWordById(id)).filter(Boolean);
+      validIds.forEach(fid => getAnyFolderWords(fid, isPractice).forEach(wid => wordIdSet.add(wid)));
+      const words = [...wordIdSet].map(id => getWordById(id)).filter(w => !!w && (isPractice || !isWordUnprepared(w)));
       return {
         active: validIds.length > 0,
         folderIds: validIds,
         words,
-        labels: validIds.map(getFolderName)
+        labels: validIds.map(getAnyFolderName)
       };
     }
     function toggleQuizFolder(folderId, isPractice = false) {
       if (!folderId) return;
+      if (!isPractice && isUnpreparedFolderId(folderId)) return;
       const qObj = isPractice ? practiceQuiz : quiz;
       const curIds = Array.isArray(qObj.folderIds) ? qObj.folderIds : [];
+      const isUnp = isUnpreparedFolderId(folderId);
       if (folderId === ALL_SAVED_ID) {
-        qObj.folderIds = (curIds.length === 1 && curIds[0] === ALL_SAVED_ID)
-          ? []
-          : [ALL_SAVED_ID];
+        const hasAllSaved = curIds.includes(ALL_SAVED_ID);
+        const keepUnp = curIds.filter(isUnpreparedFolderId);
+        qObj.folderIds = hasAllSaved ? keepUnp : [...keepUnp, ALL_SAVED_ID];
+      } else if (folderId === ALL_UNPREPARED_ID) {
+        const hasAllUnp = curIds.includes(ALL_UNPREPARED_ID);
+        const keepPrep = curIds.filter(fid => !isUnpreparedFolderId(fid));
+        qObj.folderIds = hasAllUnp ? keepPrep : [...keepPrep, ALL_UNPREPARED_ID];
+      } else if (isUnp) {
+        const cur = curIds.filter(fid => fid !== ALL_UNPREPARED_ID);
+        qObj.folderIds = cur.includes(folderId) ? cur.filter(fid => fid !== folderId) : [...cur, folderId];
       } else {
         const cur = curIds.filter(fid => fid !== ALL_SAVED_ID);
-        qObj.folderIds = cur.includes(folderId)
-          ? cur.filter(fid => fid !== folderId)
-          : [...cur, folderId];
+        qObj.folderIds = cur.includes(folderId) ? cur.filter(fid => fid !== folderId) : [...cur, folderId];
       }
       qObj.recentIds = [];
       buildQuestion(null, isPractice);
@@ -5631,11 +5951,12 @@
     function startFolderQuiz(folderIds = [], isPractice = false) {
       const qObj = isPractice ? practiceQuiz : quiz;
       const cleaned = Array.isArray(folderIds)
-        ? [...new Set(folderIds)].filter(fid => fid === ALL_SAVED_ID || state.folders.some(f => f.id === fid))
+        ? [...new Set(folderIds)].filter(fid => fid === ALL_SAVED_ID || state.folders.some(f => f.id === fid) || (isPractice && isUnpreparedFolderId(fid)))
         : [];
       qObj.folderIds = cleaned;
       qObj.folderPickerOpen = false;
       qObj.recentIds = [];
+      activeSection = 'wordwise';
       activeTab = isPractice ? 'practice' : 'quiz';
       buildQuestion(null, isPractice);
       render();
@@ -5777,12 +6098,16 @@
       c.lastStep = step.id; c.u = now; state.srs[id] = c; saveState(); return step;
     }
     function enqueueForRecall(id, notify = true) {
+      if (isWordUnprepared(id)) {
+        if (notify) { const w = getWordById(id); showToast(w ? `Release "${w.en}" from Unprepared before adding to Active Recall` : 'Release from Unprepared first'); }
+        return;
+      }
       const ex = state.srs[id];
       if (!ex || ex.due > Date.now()) state.srs[id] = { reps: ex ? ex.reps : 0, interval: ex ? ex.interval : 0, ease: ex ? ex.ease : 2.5, due: Date.now() - 1000, lapses: ex ? ex.lapses : 0, u: Date.now() };
       saveState(); updateHeaderMeta();
       if (notify) { const w = getWordById(id); showToast(w ? `Added "${w.en}" to Active Recall` : 'Added to Active Recall'); }
     }
-    const getDueIds = () => { const now = Date.now(); return getAllWords().filter(w => state.srs[w.id] && state.srs[w.id].due <= now).sort((a, b) => (state.srs[a.id].due || 0) - (state.srs[b.id].due || 0)).map(w => w.id); };
+    const getDueIds = () => { const now = Date.now(); return getPreparedWords().filter(w => state.srs[w.id] && state.srs[w.id].due <= now).sort((a, b) => (state.srs[a.id].due || 0) - (state.srs[b.id].due || 0)).map(w => w.id); };
     const isMastered = (id) => { const s = state.srs[id]; return s && s.reps >= 2 && s.interval >= 4; };
 
     const POS_CATEGORIES = [
@@ -5996,8 +6321,9 @@
     function buildQuestion(forceWordId = null, isPractice = false) {
       const qObj = isPractice ? practiceQuiz : quiz;
       const pf = getQuizFolderState(isPractice);
-      const pool = pf.active ? pf.words : getDeckWords();
-      const all = getAllWords();
+      if (!isPractice && forceWordId && isWordUnprepared(forceWordId)) forceWordId = null;
+      const pool = pf.active ? pf.words : getDeckWords(isPractice);
+      const all = isPractice ? getAllWords() : getPreparedWords();
       if (!forceWordId && pool.length === 0) {
         const emptyState = {
           ...qObj,
@@ -6033,7 +6359,7 @@
       }
       qObj.recentIds = [...qObj.recentIds.slice(-10), word.id];
       const distractors = [], used = new Set([word.id]);
-      const add = (w) => { if (w && !used.has(w.id) && distractors.length < 3 && !isSpellingMatch(w.en, word.en)) { used.add(w.id); distractors.push(w); } };
+      const add = (w) => { if (w && (isPractice || !isWordUnprepared(w)) && !used.has(w.id) && distractors.length < 3 && !isSpellingMatch(w.en, word.en)) { used.add(w.id); distractors.push(w); } };
       if (Array.isArray(word.confusables)) shuffle(word.confusables).forEach(cid => add(getWordById(cid)));
       shuffle(all.filter(w => w.pos === word.pos)).forEach(add);
       shuffle(all.filter(w => w.deck === word.deck)).forEach(add);
@@ -6354,10 +6680,10 @@
     function initRecallSession(folderId = null) {
       let queue = [];
       if (folderId) {
-        const raw = getFolderWords(folderId);
+        const raw = getFolderWords(folderId).filter(id => !isWordUnprepared(id));
         queue = state.recallRandomize ? shuffle(raw) : [...raw];
       } else {
-        const due = getDueIds(), all = getDeckWords();
+        const due = getDueIds(), all = getDeckWords(false);
         queue = [...due];
         if (queue.length < 5) {
           const extra = shuffle(all.filter(w => !queue.includes(w.id) && !isMastered(w.id))).map(w => w.id);
@@ -6370,7 +6696,7 @@
     }
 
     function initRecallSessionForIds(ids, label = 'Imported batch') {
-      const validIds = [...new Set((Array.isArray(ids) ? ids : []).filter(id => id && getWordById(id)))];
+      const validIds = [...new Set((Array.isArray(ids) ? ids : []).filter(id => id && getWordById(id) && !isWordUnprepared(id)))];
       const queue = state.recallRandomize ? shuffle(validIds) : [...validIds];
       recall = { queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0, checkResult: null, matchedSyn: null, acceptedOriginal: null, reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: null, customBatchIds: [...validIds], customBatchLabel: label, pendingAttempt: null };
     }
@@ -7277,25 +7603,34 @@
       const folderId = document.getElementById('scanTargetFolder').value || state.folders[0]?.id;
       const chosen = scanExtractedItems.filter(i => i.selected);
       if (!chosen.length) return showToast('Select at least one word to save');
+      const newIds = [];
       chosen.forEach(it => {
         if (it.existingId) {
           ensureMeta(it.existingId);
-          if (folderId) addWordToFolder(it.existingId, folderId, true);
+          if (folderId && !isWordUnprepared(it.existingId)) addWordToFolder(it.existingId, folderId, true);
         } else {
           const zhText = it.zhTW.trim() || '（待補充中文釋義）';
-          registerVocabularyWord({
+          const reg = registerVocabularyWord({
             id: 'scan_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
             en: it.word,
             pos: /\s/.test(it.word) ? 'phrase' : 'n.',
             zhTW: zhText,
             def: it.def || 'Imported from image scan.',
             note: 'Added via Scan Image'
-          }, { level: 'Scanned', folderId, addToRecall: false });
+          }, { level: 'Scanned', folderId, addToRecall: false, unprepared: true });
+          if (reg && reg.isNew && reg.word) newIds.push(reg.word.id);
         }
       });
+      const uf = newIds.length ? createUnpreparedFolderBatch(newIds, { targetFolderId: folderId || null }) : null;
       saveState(); closeScanModal();
-      showToast('Saved ' + chosen.length + ' word(s) to "' + getFolderName(folderId) + '"');
-      if (folderId) { selectedFolderId = folderId; activeTab = 'saved'; }
+      if (uf) {
+        selectedUnpreparedFolderId = uf.id;
+        activeTab = 'unprepared';
+        showToast(`Added ${newIds.length} new word(s) to Unprepared "${uf.name}"`);
+      } else {
+        showToast('Saved ' + chosen.length + ' existing word(s) to "' + getFolderName(folderId) + '"');
+        if (folderId) { selectedFolderId = folderId; activeTab = 'saved'; }
+      }
       render();
     }
 
@@ -7314,12 +7649,17 @@
       sBadge.textContent = savedCount; sBadge.classList.toggle('hidden', savedCount === 0);
       const sMob = document.getElementById('savedBadgeMob');
       if (sMob) { sMob.textContent = savedCount; sMob.classList.toggle('hidden', savedCount === 0); }
+      const unpCount = getUnpreparedWordIds().length;
+      const uBadge = document.getElementById('unpreparedBadge');
+      if (uBadge) { uBadge.textContent = unpCount; uBadge.classList.toggle('hidden', unpCount === 0); }
+      const uMob = document.getElementById('unpreparedBadgeMob');
+      if (uMob) { uMob.textContent = unpCount; uMob.classList.toggle('hidden', unpCount === 0); }
       const notesCount = (state.notes || []).length;
       const nBadge = document.getElementById('notesBadge');
       if (nBadge) { nBadge.textContent = notesCount; nBadge.classList.toggle('hidden', notesCount === 0); }
       const nMob = document.getElementById('notesBadgeMob');
       if (nMob) { nMob.textContent = notesCount; nMob.classList.toggle('hidden', notesCount === 0); }
-      const tabNames = { quiz: 'Quiz', practice: 'Practice', distinguish: 'Synonyms Distinguish', antonyms: 'Antonyms Testing', recall: 'Active Recall', pronunciation: 'Pronunciation', dict: 'Dictionary', saved: 'Saved Words', bank: 'Word Bank', notes: 'Notes' };
+      const tabNames = { quiz: 'Quiz', practice: 'Practice', distinguish: 'Synonyms Distinguish', unprepared: 'Unprepared', antonyms: 'Antonyms Testing', recall: 'Active Recall', pronunciation: 'Pronunciation', dict: 'Dictionary', saved: 'Saved Words', bank: 'Word Bank', notes: 'Notes' };
       const mobLbl = document.getElementById('mobileNavCurrentLabel');
       if (mobLbl) mobLbl.textContent = tabNames[activeTab] || 'Quiz';
       const mobToggle = document.getElementById('mobileNavToggle');
@@ -7363,7 +7703,8 @@
         bar.innerHTML = `<span><strong>${esc(secMeta.label)}</strong> · Progress stored separately from WordWise stats · Tap any <strong>Dictionary →</strong> button to look up words and return right back.</span>`;
         return;
       }
-      if (activeTab === 'quiz' || activeTab === 'practice') bar.innerHTML = '<span><kbd class="kbd">1</kbd>–<kbd class="kbd">4</kbd> choose</span><span><kbd class="kbd">Space</kbd> reveal</span><span><kbd class="kbd">E</kbd> expand wrong options</span><span><kbd class="kbd">Enter</kbd> next</span>';
+      if (activeTab === 'unprepared') bar.innerHTML = '<span><strong>Unprepared</strong> · Visible in Dictionary &amp; Practice only until released · Release a word, a folder, or all to unlock Quiz &amp; Active Recall.</span>';
+      else if (activeTab === 'quiz' || activeTab === 'practice') bar.innerHTML = '<span><kbd class="kbd">1</kbd>–<kbd class="kbd">4</kbd> choose</span><span><kbd class="kbd">Space</kbd> reveal</span><span><kbd class="kbd">E</kbd> expand wrong options</span><span><kbd class="kbd">Enter</kbd> next</span>';
       else if (activeTab === 'distinguish') {
         bar.innerHTML = distinguish.studyMode === 'recall'
           ? '<span><kbd class="kbd">Space</kbd> reveal</span><span><kbd class="kbd">1</kbd>–<kbd class="kbd">7</kbd> schedule</span><span><kbd class="kbd">C</kbd> toggle comparison</span><span><kbd class="kbd">Enter</kbd> next pair</span>'
@@ -7619,12 +7960,14 @@
           buildQuestion(null, isPractice);
           q = isPractice ? practiceQuiz : quiz;
         }
-      } else if (!q.word || !getWordById(q.word.id)) {
+      } else if (!q.word || !getWordById(q.word.id) || (!isPractice && isWordUnprepared(q.word.id))) {
         buildQuestion(null, isPractice);
         q = isPractice ? practiceQuiz : quiz;
       }
-      const customOnlyCount = (state.customWords || []).filter(cw => cw && !cw.builtInOverride).length;
+      const customOnlyCount = (state.customWords || []).filter(cw => cw && !cw.builtInOverride && (isPractice || !isWordUnprepared(cw))).length;
       const hasCustom = customOnlyCount > 0;
+      const unpFolders = state.unpreparedFolders || [];
+      const allUnpCount = getUnpreparedWordIds().length;
       const decks = [
         { id: 'all', label: 'All Decks' }, { id: 'academic', label: 'Academic' },
         { id: 'business', label: 'Business' }, { id: 'nuance', label: 'Nuance & Idioms' },
@@ -7656,12 +7999,53 @@
           { id: ALL_SAVED_ID, name: 'All Saved Words', count: allSavedCount },
           ...state.folders.map(f => ({ id: f.id, name: f.name, count: getFolderWords(f.id).length }))
         ];
+        const preparedChipsHtml = folderChips.map(fc => {
+          const selected = pf.folderIds.includes(fc.id);
+          return `<button type="button" data-quiz-folder="${esc(fc.id)}" aria-pressed="${selected ? 'true' : 'false'}" class="px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors"
+            style="${selected ? 'border-color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, var(--card)); color: var(--primary);' : 'border-color: var(--border); background: var(--background); color: var(--foreground);'}">
+            ${selected ? '<span aria-hidden="true">✓</span>' : ''}
+            <span>${esc(fc.name)}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums tone-muted-badge">${fc.count}</span>
+          </button>`;
+        }).join('');
         const activeDeckLabel = decks.find(d => d.id === state.deck)?.label || 'All Decks';
+        const singleAllLabel = pf.folderIds.length === 1 && pf.folderIds[0] === ALL_SAVED_ID
+          ? 'All Saved Words'
+          : (pf.folderIds.length === 1 && pf.folderIds[0] === ALL_UNPREPARED_ID
+            ? 'All Unprepared'
+            : `${pf.folderIds.length} folder${pf.folderIds.length === 1 ? '' : 's'}`);
         const summaryHtml = pf.active
           ? (pf.words.length > 0
-            ? `<span class="text-[var(--muted-foreground)]">${modeVerbGerund} across <strong>${pf.folderIds.length === 1 && pf.folderIds[0] === ALL_SAVED_ID ? 'All Saved Words' : `${pf.folderIds.length} folder${pf.folderIds.length === 1 ? '' : 's'}`}</strong> · ${pf.words.length} unique word(s)</span>`
+            ? `<span class="text-[var(--muted-foreground)]">${modeVerbGerund} across <strong>${singleAllLabel}</strong> · ${pf.words.length} unique word(s)</span>`
             : `<span class="tone-warning-text font-medium">Selected folder(s) have 0 words — pick another folder or clear to use a deck.</span>`)
           : `<span class="text-[var(--muted-foreground)]">No folder filter active — currently using deck (<strong>${esc(activeDeckLabel)}</strong>). Tap any folders above to combine them.</span>`;
+
+        const unpreparedGroupHtml = isPractice ? `
+          <div id="practiceUnpreparedFoldersGroup" class="pt-3 border-t border-[var(--border)] space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-semibold uppercase tracking-wide" style="color: var(--tone-amber);">Unprepared Folders</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-medium border border-[var(--border)] tone-muted-badge">Not in Quiz / Recall</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                ${unpFolders.length > 0 ? `<button id="practiceSelectAllUnpreparedFoldersBtn" type="button" class="px-2 py-0.5 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--tone-amber)]">Select All Unprepared</button>` : ''}
+                <button type="button" data-open-unprepared="1" class="px-2 py-0.5 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--tone-slate)]">Open Unprepared →</button>
+              </div>
+            </div>
+            ${unpFolders.length > 0 ? `
+              <div class="flex flex-wrap gap-1.5">
+                ${[{ id: ALL_UNPREPARED_ID, name: 'All Unprepared', count: allUnpCount }, ...unpFolders.map(uf => ({ id: uf.id, name: uf.name, count: getUnpreparedFolderWords(uf.id).length }))].map(uc => {
+                  const selected = pf.folderIds.includes(uc.id);
+                  return `<button type="button" data-quiz-folder="${esc(uc.id)}" aria-pressed="${selected ? 'true' : 'false'}" class="px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors max-w-full"
+                    style="${selected ? 'border-color: var(--tone-amber); background: color-mix(in srgb, var(--tone-amber) 14%, var(--card)); color: var(--tone-amber);' : 'border-color: var(--border); background: var(--background); color: var(--foreground);'}">
+                    ${selected ? '<span aria-hidden="true">✓</span>' : ''}
+                    <span class="truncate max-w-[200px]">${esc(uc.name)}</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums tone-muted-badge shrink-0">${uc.count}</span>
+                  </button>`;
+                }).join('')}
+              </div>` : `<p class="text-xs text-[var(--muted-foreground)]">No unprepared folders right now — newly added or imported words appear here for practice before release.</p>`}
+          </div>` : '';
+
         quizFolderPanelHtml = `
           <div id="quizFolderPanel" class="card-surface rounded-2xl p-3.5 sm:p-4 space-y-3 anim-pop">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -7673,17 +8057,13 @@
                 <button id="quizCloseFolderPanelBtn" type="button" class="px-3 py-1 rounded-lg font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Done</button>
               </div>
             </div>
-            <div class="flex flex-wrap gap-1.5">
-              ${folderChips.map(fc => {
-                const selected = pf.folderIds.includes(fc.id);
-                return `<button type="button" data-quiz-folder="${esc(fc.id)}" aria-pressed="${selected ? 'true' : 'false'}" class="px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors"
-                  style="${selected ? 'border-color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, var(--card)); color: var(--primary);' : 'border-color: var(--border); background: var(--background); color: var(--foreground);'}">
-                  ${selected ? '<span aria-hidden="true">✓</span>' : ''}
-                  <span>${esc(fc.name)}</span>
-                  <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums tone-muted-badge">${fc.count}</span>
-                </button>`;
-              }).join('')}
-            </div>
+            ${isPractice ? `
+              <div id="practicePreparedFoldersGroup" class="space-y-2">
+                <div class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Home (Prepared) Folders</div>
+                <div class="flex flex-wrap gap-1.5">${preparedChipsHtml}</div>
+              </div>
+              ${unpreparedGroupHtml}` : `
+              <div class="flex flex-wrap gap-1.5">${preparedChipsHtml}</div>`}
             <div class="text-xs pt-1 border-t border-[var(--border)]">${summaryHtml}</div>
           </div>`;
       } else if (pf.active) {
@@ -7696,6 +8076,20 @@
             </div>
           </div>`;
       }
+
+      const practiceUnpreparedHomeBannerHtml = (isPractice && unpFolders.length > 0 && !pf.active && !isPickerOpen) ? `
+        <div id="practiceUnpreparedHomeBanner" class="rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+          style="border-color: color-mix(in srgb, var(--tone-amber) 40%, var(--border)); background: color-mix(in srgb, var(--tone-amber) 10%, var(--card));">
+          <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide border" style="border-color: color-mix(in srgb, var(--tone-amber) 45%, var(--border)); color: var(--tone-amber);">Unprepared</span>
+            <span><strong>${unpFolders.length} folder${unpFolders.length === 1 ? '' : 's'} · ${allUnpCount} word${allUnpCount === 1 ? '' : 's'}</strong> ready to practice <span class="text-[var(--muted-foreground)]">(hidden from Quiz &amp; Recall)</span></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="openPracticeUnpreparedPickerBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--tone-amber)]">Choose Unprepared Folders</button>
+            <button id="practiceAllUnpreparedQuickBtn" type="button" class="px-2.5 py-1 rounded-lg border font-semibold" style="border-color: color-mix(in srgb, var(--tone-amber) 50%, var(--border)); background: color-mix(in srgb, var(--tone-amber) 18%, var(--card)); color: var(--foreground);">Practice All Unprepared</button>
+            <button type="button" data-open-unprepared="1" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--tone-slate)]">Manage Unprepared →</button>
+          </div>
+        </div>` : '';
 
       const controlsBarHtml = `
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -7717,7 +8111,8 @@
           </div>
         </div>
         ${quizFolderPanelHtml}
-        ${quizFolderBannerHtml}`;
+        ${quizFolderBannerHtml}
+        ${practiceUnpreparedHomeBannerHtml}`;
 
       if (pf.active && pf.words.length === 0) {
         return controlsBarHtml + `
@@ -7735,9 +8130,12 @@
       if (!q.word) {
         return controlsBarHtml + `
           <section id="emptyVocabState" class="card-surface rounded-2xl p-6 sm:p-8 text-center space-y-3 anim-enter">
-            <p class="text-base font-semibold text-[var(--foreground)]">Your vocabulary is empty</p>
-            <p class="text-xs sm:text-sm text-[var(--muted-foreground)] max-w-md mx-auto">All data and existing words have been removed. Add or import your own words to start ${isPractice ? 'practicing' : 'quizzing'}, or restore the built-in starter vocabulary.</p>
+            <p class="text-base font-semibold text-[var(--foreground)]">${!isPractice && allUnpCount > 0 ? 'No prepared words ready for Quiz yet' : 'Your vocabulary is empty'}</p>
+            <p class="text-xs sm:text-sm text-[var(--muted-foreground)] max-w-md mx-auto">${!isPractice && allUnpCount > 0
+              ? `${allUnpCount} word(s) are currently staged in Unprepared (hidden from Quiz &amp; Active Recall). Release them when ready, or practice them in Practice mode.`
+              : `All data and existing words have been removed. Add or import your own words to start ${isPractice ? 'practicing' : 'quizzing'}, or restore the built-in starter vocabulary.`}</p>
             <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+              ${!isPractice && allUnpCount > 0 ? `<button type="button" data-open-unprepared="1" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border btn-tone btn-tone-unprepared">Open Unprepared (${allUnpCount})</button>` : ''}
               <button type="button" data-open-add-word="1" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Add / Import Words</button>
               ${state.hideBuiltInWords ? `<button type="button" data-restore-builtin-words="1" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm font-medium hover:border-[var(--primary)]">Restore Built-in Words</button>` : ''}
             </div>
@@ -7745,12 +8143,15 @@
       }
 
       const w = q.word, dir = q.direction;
+      const wordIsUnp = isWordUnprepared(w);
+      const unpBadgeHtml = `<span class="px-2 py-0.5 rounded-md border text-[11px] font-semibold" style="border-color: color-mix(in srgb, var(--tone-amber) 45%, var(--border)); background: color-mix(in srgb, var(--tone-amber) 12%, var(--card)); color: var(--tone-amber);">Unprepared</span>`;
       const dirLabel = dir === 'en-zh' ? 'English → Chinese' : (dir === 'zh-en' ? 'Chinese → English' : 'English → Definition');
 
       const promptHtml = dir === 'zh-en'
         ? `<div class="text-2xl sm:text-3xl font-semibold tracking-tight leading-snug">${esc(zh(w))}</div>
            <div class="flex flex-wrap items-center gap-2 mt-2 text-xs text-[var(--muted-foreground)]">
              <span class="px-2 py-0.5 rounded-md tone-muted-badge font-medium">${esc(w.pos)}</span>
+             ${wordIsUnp ? unpBadgeHtml : ''}
              <span>Choose the matching English expression</span>
            </div>`
         : `<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -7761,7 +8162,7 @@
            <div class="flex flex-wrap items-center gap-2 mt-2.5">
              <span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs font-medium">${esc(w.pos)}</span>
              <span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs font-medium">${esc(w.level || 'B2')}</span>
-             ${folderBtnHtml(w.id)}
+             ${wordIsUnp ? unpBadgeHtml : folderBtnHtml(w.id)}
            </div>`;
 
       const incorrectOpts = q.options.filter(o => o.id !== w.id);
@@ -7780,9 +8181,11 @@
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             ${speakBtnHtml(w.en, 'Hear')}
-            ${folderBtnHtml(w.id)}
+            ${wordIsUnp ? '' : folderBtnHtml(w.id)}
             <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-dict">Dictionary →</button>
-            <button type="button" data-save-recall="${esc(w.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium border ${correctInRecall ? 'tone-success tone-success-text' : 'btn-tone btn-tone-recall'}">${correctInRecall ? 'In Recall ✓' : '+ Recall'}</button>
+            ${wordIsUnp
+              ? `<button type="button" data-release-unprepared-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg text-xs font-semibold border tone-success tone-success-text">Release to Quiz &amp; Recall</button>`
+              : `<button type="button" data-save-recall="${esc(w.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium border ${correctInRecall ? 'tone-success tone-success-text' : 'btn-tone btn-tone-recall'}">${correctInRecall ? 'In Recall ✓' : '+ Recall'}</button>`}
             ${geminiBtnHtml(w.en, 'Ask Gemini')}
           </div>
           <div class="text-sm"><span class="font-medium">${esc(zh(w))}</span> <span class="text-[var(--muted-foreground)]">— ${esc(w.def)}</span></div>
@@ -7829,6 +8232,7 @@
         let inlineExplanation = '';
         if (isExpanded) {
           const contrastNote = getPairContrast(w.id, opt.id);
+          const optIsUnp = isWordUnprepared(opt);
           const inRecall = state.srs[opt.id] && state.srs[opt.id].due <= Date.now();
           inlineExplanation = `
             <div class="px-3.5 sm:px-4 pb-3.5 pt-3 border-t border-[var(--border)] bg-[var(--background)] rounded-b-xl space-y-2.5 anim-pop">
@@ -7839,15 +8243,18 @@
                     ${speakBtnHtml(opt.en, 'Hear')}
                     <span class="text-xs font-mono text-[var(--muted-foreground)]">${esc(opt.ipa || '')}</span>
                     <span class="px-1.5 py-0.5 rounded tone-muted-badge text-xs">${esc(opt.pos)}</span>
+                    ${optIsUnp ? unpBadgeHtml : ''}
                   </div>
                   <div class="text-sm font-medium mt-0.5" style="color: var(--primary);">${esc(zh(opt))}</div>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
-                  ${folderBtnHtml(opt.id)}
+                  ${optIsUnp ? '' : folderBtnHtml(opt.id)}
                   <button type="button" data-open-dict="${esc(opt.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-dict">Dictionary →</button>
-                  <button type="button" data-save-recall="${esc(opt.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium border ${inRecall ? 'tone-success tone-success-text' : 'btn-tone btn-tone-recall'}">
-                    ${inRecall ? 'In Recall ✓' : '+ Recall'}
-                  </button>
+                  ${optIsUnp
+                    ? `<button type="button" data-release-unprepared-word="${esc(opt.id)}" class="px-2.5 py-1 rounded-lg text-xs font-semibold border tone-success tone-success-text">Release</button>`
+                    : `<button type="button" data-save-recall="${esc(opt.id)}" class="px-2.5 py-1 rounded-lg text-xs font-medium border ${inRecall ? 'tone-success tone-success-text' : 'btn-tone btn-tone-recall'}">
+                        ${inRecall ? 'In Recall ✓' : '+ Recall'}
+                      </button>`}
                   ${geminiBtnHtml(opt.en, 'Ask Gemini')}
                 </div>
               </div>
@@ -7906,26 +8313,35 @@
                 style="background: var(--primary); color: var(--primary-foreground);">Next question →</button>
             </div>
 
-            <!-- Quiz-to-Recall Immediate First-Recall Interval Picker -->
-            <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span class="font-semibold text-[var(--foreground)]">Queue “${esc(w.en)}” for Active Recall</span>
-                <span class="text-[var(--muted-foreground)]">${q.scheduledLabel ? `<span class="tone-success-text font-semibold">✓ Scheduled: ${esc(q.scheduledLabel)}</span>` : 'Pick first-recall interval'}</span>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                ${SCHEDULE_STEPS.map(step => {
-                  const disp = step.fixedMs ? step.sub : (step.sm2 === 'good' ? '1d' : '4d');
-                  const picked = q.scheduledStepId === step.id;
-                  return `<button type="button" data-quiz-schedule="${step.id}" class="quiz-sched-pill ${picked ? 'is-picked' : ''}">${esc(step.label)} (${esc(disp)})</button>`;
-                }).join('')}
-              </div>
-            </div>
+            ${wordIsUnp ? `
+              <div class="rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                style="border-color: color-mix(in srgb, var(--tone-amber) 42%, var(--border)); background: color-mix(in srgb, var(--tone-amber) 9%, var(--background));">
+                <span>“<strong>${esc(w.en)}</strong>” is in <strong>Unprepared</strong> <span class="text-[var(--muted-foreground)]">(hidden from Quiz &amp; Active Recall)</span></span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" data-release-unprepared-word="${esc(w.id)}" class="px-3 py-1.5 rounded-lg text-xs font-semibold border tone-success tone-success-text">Release to Quiz &amp; Recall</button>
+                  <button type="button" data-open-unprepared="1" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium">Open Unprepared →</button>
+                </div>
+              </div>` : `
+              <!-- Quiz-to-Recall Immediate First-Recall Interval Picker -->
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span class="font-semibold text-[var(--foreground)]">Queue “${esc(w.en)}” for Active Recall</span>
+                  <span class="text-[var(--muted-foreground)]">${q.scheduledLabel ? `<span class="tone-success-text font-semibold">✓ Scheduled: ${esc(q.scheduledLabel)}</span>` : 'Pick first-recall interval'}</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${SCHEDULE_STEPS.map(step => {
+                    const disp = step.fixedMs ? step.sub : (step.sm2 === 'good' ? '1d' : '4d');
+                    const picked = q.scheduledStepId === step.id;
+                    return `<button type="button" data-quiz-schedule="${step.id}" class="quiz-sched-pill ${picked ? 'is-picked' : ''}">${esc(step.label)} (${esc(disp)})</button>`;
+                  }).join('')}
+                </div>
+              </div>`}
           </div>`;
       }
 
-      const wordFolderTag = (pf && pf.active && !(pf.folderIds.length === 1 && pf.folderIds[0] === ALL_SAVED_ID))
+      const wordFolderTag = (pf && pf.active && !(pf.folderIds.length === 1 && (pf.folderIds[0] === ALL_SAVED_ID || pf.folderIds[0] === ALL_UNPREPARED_ID)))
         ? (() => {
-            const names = pf.folderIds.filter(fid => getFolderWords(fid).includes(w.id)).map(getFolderName);
+            const names = pf.folderIds.filter(fid => getAnyFolderWords(fid, isPractice).includes(w.id)).map(getAnyFolderName);
             return names.length ? `<span class="px-2 py-0.5 rounded-full tone-muted-badge text-[11px] font-medium truncate max-w-[180px]" title="${esc(names.join(', '))}">${esc(names.join(', '))}</span>` : '';
           })()
         : '';
@@ -12085,7 +12501,7 @@
       Object.entries(state.wordMeta || {}).forEach(([wid, m]) => {
         if (!m || !Array.isArray(m.recallHistory) || !m.recallHistory.length) return;
         const wordObj = getWordById(wid);
-        if (!wordObj) return;
+        if (!wordObj || isWordUnprepared(wordObj)) return;
         m.recallHistory.forEach(h => {
           if (h) recentHistory.push({ ...h, wordId: wid, wordEn: wordObj.en, wordZh: zh(wordObj) });
         });
@@ -12129,12 +12545,16 @@
           </div>
         </section>`;
 
-      if (getAllWords().length === 0) {
+      if (getPreparedWords().length === 0) {
+        const unpCnt = getUnpreparedWordIds().length;
         return `${topControls}
           <section class="card-surface rounded-2xl p-6 sm:p-8 text-center space-y-3 anim-enter">
-            <h2 class="text-lg font-semibold">No words in your vocabulary yet</h2>
-            <p class="text-sm text-[var(--muted-foreground)] max-w-md mx-auto">Add or import words to begin Active Recall, or restore the built-in WordWise vocabulary.</p>
+            <h2 class="text-lg font-semibold">${unpCnt > 0 ? 'No prepared words ready for Active Recall yet' : 'No words in your vocabulary yet'}</h2>
+            <p class="text-sm text-[var(--muted-foreground)] max-w-md mx-auto">${unpCnt > 0
+              ? `${unpCnt} word(s) are currently waiting in Unprepared (hidden from Quiz &amp; Active Recall). Release them when ready, or practice them in Practice mode.`
+              : 'Add or import words to begin Active Recall, or restore the built-in WordWise vocabulary.'}</p>
             <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+              ${unpCnt > 0 ? `<button type="button" data-open-unprepared="1" class="px-4 py-2 rounded-xl text-sm font-semibold border btn-tone btn-tone-unprepared">Open Unprepared (${unpCnt})</button>` : ''}
               <button type="button" data-open-add-word="1" class="px-4 py-2 rounded-xl text-sm font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Add / Import Words</button>
               ${state.hideBuiltInWords ? `<button type="button" data-restore-builtin-words="1" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-sm font-medium hover:border-[var(--primary)]">Restore Built-in Words</button>` : ''}
             </div>
@@ -14216,6 +14636,7 @@
       const dupMode = opts.dupMode || opts.duplicateMode || 'skip';
       const folderId = opts.folderId || null;
       const addToRecall = !!opts.addToRecall;
+      const stageUnp = opts.stageUnprepared !== false;
 
       const imported = [];
       const updated = [];
@@ -14277,7 +14698,7 @@
             def: it.def || '',
             ex: it.ex || '',
             customSynonyms: it.customSynonyms || []
-          }, { level: 'Imported', folderId, addToRecall });
+          }, { level: 'Imported', folderId, addToRecall, unprepared: stageUnp });
           if (reg && reg.word) {
             imported.push(reg.word);
             if (missingZh) needsZhQueued = true;
@@ -14291,6 +14712,9 @@
           return { ok: false, error: errors.length ? errors.slice(0, 3).join(' ') : 'No valid word entries found.', duplicates, errors };
         }
 
+        const unpreparedFolder = (stageUnp && imported.length > 0)
+          ? createUnpreparedFolderBatch(imported.map(w => w.id), { targetFolderId: folderId || null })
+          : null;
         const allSaved = [...imported, ...updated];
         lastImportedBatchIds = allSaved.map(w => w.id);
         saveState({ immediate: true, force: true });
@@ -14298,7 +14722,7 @@
         const firstWord = allSaved[0];
         if (firstWord) { activeLiveWord = null; dictWordId = firstWord.id; }
         render();
-        return { ok: true, imported, updated, allSaved, duplicates, errors, firstWord, salvaged: false, format };
+        return { ok: true, imported, updated, allSaved, duplicates, errors, firstWord, salvaged: false, format, unpreparedFolder };
       }
 
       // Route B: Rich readable Markdown format OR backward-compatible legacy JSON array / object
@@ -14394,7 +14818,7 @@
           })),
           customAntonyms: norm.flatAntonyms,
           richDict: norm.richDict
-        }, { level: norm.cefrLevel || 'Rich', folderId, addToRecall });
+        }, { level: norm.cefrLevel || 'Rich', folderId, addToRecall, unprepared: stageUnp });
         if (reg && reg.word) {
           imported.push(reg.word);
           if (reg.word.needsTranslation) needsZhQueued = true;
@@ -14407,6 +14831,9 @@
         return { ok: false, error: 'No valid word entries found.' };
       }
 
+      const unpreparedFolder = (stageUnp && imported.length > 0)
+        ? createUnpreparedFolderBatch(imported.map(w => w.id), { targetFolderId: folderId || null })
+        : null;
       const allSaved = [...imported, ...updated];
       lastImportedBatchIds = allSaved.map(w => w.id);
       saveState({ immediate: true, force: true });
@@ -14414,7 +14841,7 @@
       const firstWord = allSaved[0];
       if (firstWord) { activeLiveWord = null; dictWordId = firstWord.id; }
       render();
-      return { ok: true, imported, updated, allSaved, duplicates, errors, firstWord, salvaged, format };
+      return { ok: true, imported, updated, allSaved, duplicates, errors, firstWord, salvaged, format, unpreparedFolder };
     }
 
     function formatPosTitle(rawPos) {
@@ -14932,6 +15359,7 @@
                 <span class="px-2 py-0.5 rounded-full tone-primary-soft border" style="color: var(--primary);">${entry.fromCache ? 'Cached' : 'Live API'} · ${esc(entry.accent || accent)}</span>
                 <button type="button" data-refresh-lookup="${esc(displayWord)}" class="underline text-xs hover:text-[var(--foreground)]">Refresh</button>
                 ${entry.needsTranslation ? `<button type="button" data-retry-zh-live="${esc(displayWord)}" class="underline text-xs font-medium" style="color: var(--primary);">Retry Traditional Chinese</button>` : ''}
+                ${existingLocal && isWordUnprepared(existingLocal) ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold border" style="border-color: color-mix(in srgb, var(--tone-amber) 45%, var(--border)); background: color-mix(in srgb, var(--tone-amber) 12%, var(--card)); color: var(--tone-amber);">Unprepared</span>` : ''}
                 ${existingLocal ? `<button type="button" data-dict-pick="${esc(existingLocal.id)}" class="underline text-xs" style="color: var(--primary);">View saved entry</button>` : ''}
               </div>
             </div>
@@ -14939,7 +15367,9 @@
               ${speakBtnHtml(displayWord, 'Pronounce')}
               ${entry.audio ? `<button type="button" data-play-url="${esc(entry.audio)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Native Audio</button>` : ''}
               ${existingLocal
-                ? `${folderBtnHtml(existingLocal.id)}<button type="button" data-quiz-word="${esc(existingLocal.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-quiz">Quiz</button>`
+                ? (isWordUnprepared(existingLocal)
+                  ? `<button type="button" data-practice-word="${esc(existingLocal.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-practice">Practice</button><button type="button" data-release-unprepared-word="${esc(existingLocal.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-semibold tone-success tone-success-text">Release</button>`
+                  : `${folderBtnHtml(existingLocal.id)}<button type="button" data-quiz-word="${esc(existingLocal.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-quiz">Quiz</button>`)
                 : `<button type="button" data-save-live-word="${esc(displayWord)}" class="px-3 py-1 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Save Word</button>
                    <button type="button" data-prefill-new="${esc(displayWord)}" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium">Edit</button>`}
               ${geminiBtnHtml(displayWord, 'Ask Gemini')}
@@ -15043,6 +15473,7 @@
       const rawD = hasRichCustom ? w.richDict : (hasBuiltInFull ? FULL_DICTIONARY[w.id] : buildDynamicDictEntry(w));
 
       const validBatch = lastImportedBatchIds.filter(id => !!getWordById(id));
+      const batchHasUnp = validBatch.some(id => isWordUnprepared(id));
       const batchIdx = validBatch.indexOf(w.id);
       const batchBar = (validBatch.length > 1 && batchIdx !== -1) ? (() => {
         const prevId = validBatch[(batchIdx - 1 + validBatch.length) % validBatch.length];
@@ -15053,7 +15484,10 @@
             <div class="flex flex-wrap items-center gap-1.5">
               <button type="button" data-open-dict="${esc(prevId)}" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--primary)]">← Prev</button>
               <button type="button" data-open-dict="${esc(nextId)}" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--primary)]">Next →</button>
-              <button type="button" data-recall-imported-batch="1" class="px-2.5 py-1 rounded-lg font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Recall batch (${validBatch.length})</button>
+              ${batchHasUnp
+                ? `<button type="button" data-practice-imported-batch="1" class="px-2.5 py-1 rounded-lg font-semibold border btn-tone btn-tone-practice">Practice batch (${validBatch.length})</button>
+                   <button type="button" data-open-unprepared="1" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium hover:border-[var(--tone-slate)]">Open Unprepared</button>`
+                : `<button type="button" data-recall-imported-batch="1" class="px-2.5 py-1 rounded-lg font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Recall batch (${validBatch.length})</button>`}
               <button id="dismissDictBatchBtn" type="button" class="px-1.5 py-1 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]" title="Dismiss batch bar" aria-label="Dismiss batch bar">✕</button>
             </div>
           </div>
@@ -15084,6 +15518,7 @@
       }
       const shortLevel = extractShortCefrLevel(d.englishLevel || (w.level && /^(?:A1|A2|B1|B2|C1|C2)/i.test(w.level) ? w.level : ''));
       const isCefrTag = /^(?:A1|A2|B1|B2|C1|C2)(?:–(?:A1|A2|B1|B2|C1|C2))?$/i.test(shortLevel);
+      const wIsUnp = isWordUnprepared(w);
       const dictAnimCls = skipNextDictAnim ? '' : ' anim-enter';
       skipNextDictAnim = false;
 
@@ -15097,6 +15532,7 @@
                   ${w.ipa ? `<span class="font-mono text-sm">${esc(w.ipa)}</span>` : ''}
                   ${(() => { const spPair = getUsUkSpellingPair(w.en); return spPair ? `<span class="px-2 py-0.5 rounded-full text-xs font-medium tone-muted-badge border border-[var(--border)]">UK: ${esc(spPair.uk)} · US: ${esc(spPair.us)}</span>` : ''; })()}
                   ${isCefrTag ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold tone-muted-badge border border-[var(--border)]">${esc(w.en)} : ${esc(shortLevel)}</span>` : ''}
+                  ${wIsUnp ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold border" style="border-color: color-mix(in srgb, var(--tone-amber) 45%, var(--border)); background: color-mix(in srgb, var(--tone-amber) 12%, var(--card)); color: var(--tone-amber);">Unprepared</span>` : ''}
                   ${isFull ? '<span class="px-2 py-0.5 rounded-full text-xs font-medium tone-primary-soft border" style="color: var(--primary);">Complete Guide</span>' : ''}
                   ${isLiveApiRich ? '<span class="px-2 py-0.5 rounded-full text-xs font-medium tone-primary-soft border" style="color: var(--primary);">Live API · Saved</span>' : ''}
                   ${(w.needsTranslation || isPlaceholderZh(w.zhTW)) ? `<button type="button" data-retry-zh-word="${esc(w.id)}" class="px-2 py-0.5 rounded-full text-xs font-medium border tone-warning">Needs Chinese · Retry</button>` : ''}
@@ -15104,8 +15540,11 @@
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
                 ${speakBtnHtml(w.en, 'Pronounce')}
-                ${folderBtnHtml(w.id)}
-                <button type="button" data-quiz-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-quiz">Quiz</button>
+                ${wIsUnp
+                  ? `<button type="button" data-practice-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-practice">Practice</button>
+                     <button type="button" data-release-unprepared-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-semibold tone-success tone-success-text">Release</button>`
+                  : `${folderBtnHtml(w.id)}
+                     <button type="button" data-quiz-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-quiz">Quiz</button>`}
                 ${geminiBtnHtml(w.en, 'Ask Gemini')}
               </div>
             </div>
@@ -15116,10 +15555,153 @@
     }
 
     /* ================================================================
+       VIEW: UNPREPARED STAGING (Per-Word, Per-Folder, Release All)
+    ================================================================ */
+    function renderUnpreparedView() {
+      cleanupUnpreparedFolders();
+      const unpFolders = state.unpreparedFolders || [];
+      const totalWordIds = getUnpreparedWordIds();
+      const totalCount = totalWordIds.length;
+      const q = unpreparedSearch.trim().toLowerCase();
+
+      const folderChipsHtml = unpFolders.length > 0 ? `
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-xs">
+          <button type="button" data-select-unprepared-folder="${esc(ALL_UNPREPARED_ID)}" aria-pressed="${selectedUnpreparedFolderId === ALL_UNPREPARED_ID ? 'true' : 'false'}"
+            class="px-3 py-1.5 rounded-xl border font-medium whitespace-nowrap inline-flex items-center gap-1.5 transition-colors"
+            style="${selectedUnpreparedFolderId === ALL_UNPREPARED_ID ? 'border-color: var(--tone-slate); background: color-mix(in srgb, var(--tone-slate) 18%, var(--card)); color: var(--foreground);' : 'border-color: var(--border); background: var(--background); color: var(--muted-foreground);'}">
+            <span>All Unprepared</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums tone-muted-badge">${totalCount}</span>
+          </button>
+          ${unpFolders.map(uf => {
+            const cnt = getUnpreparedFolderWords(uf.id).length;
+            const active = selectedUnpreparedFolderId === uf.id;
+            return `<button type="button" data-select-unprepared-folder="${esc(uf.id)}" aria-pressed="${active ? 'true' : 'false'}"
+              class="px-3 py-1.5 rounded-xl border font-medium whitespace-nowrap inline-flex items-center gap-1.5 transition-colors max-w-[240px]"
+              style="${active ? 'border-color: var(--tone-slate); background: color-mix(in srgb, var(--tone-slate) 18%, var(--card)); color: var(--foreground);' : 'border-color: var(--border); background: var(--background); color: var(--muted-foreground);'}">
+              <span class="truncate">${esc(uf.name)}</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums tone-muted-badge shrink-0">${cnt}</span>
+            </button>`;
+          }).join('')}
+        </div>` : '';
+
+      const formTarget = unpreparedFolderFormTargetId ? unpFolders.find(u => u.id === unpreparedFolderFormTargetId) : null;
+      let inlineFormHtml = '';
+      if (unpreparedFolderFormMode === 'rename' && formTarget) {
+        inlineFormHtml = `
+          <form id="unpreparedRenameForm" class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 flex flex-wrap items-center gap-2 text-xs anim-pop">
+            <label for="unpreparedRenameInput" class="font-semibold shrink-0">Rename folder:</label>
+            <input id="unpreparedRenameInput" type="text" value="${esc(unpreparedFolderFormValue || formTarget.name)}" maxlength="80"
+              class="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-sm" />
+            <button type="submit" class="px-3 py-1.5 rounded-lg font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Save Name</button>
+            <button id="cancelUnpreparedFolderFormBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium">Cancel</button>
+          </form>`;
+      } else if (unpreparedFolderFormMode === 'delete' && formTarget) {
+        const delCnt = getUnpreparedFolderWords(formTarget.id).length;
+        inlineFormHtml = `
+          <div class="rounded-xl border tone-error p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs anim-pop">
+            <span>Delete unprepared folder “<strong>${esc(formTarget.name)}</strong>” and its <strong>${delCnt} word${delCnt === 1 ? '' : 's'}</strong>? This cannot be undone.</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="confirmDeleteUnpreparedFolderBtn" type="button" class="px-3 py-1.5 rounded-lg font-semibold" style="background: var(--destructive); color: #fff;">Delete Folder</button>
+              <button id="cancelUnpreparedFolderFormBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium">Cancel</button>
+            </div>
+          </div>`;
+      }
+
+      const shownFolders = selectedUnpreparedFolderId === ALL_UNPREPARED_ID
+        ? unpFolders
+        : unpFolders.filter(uf => uf.id === selectedUnpreparedFolderId);
+
+      const folderCardsHtml = shownFolders.map(uf => {
+        const allIds = getUnpreparedFolderWords(uf.id);
+        const allWords = allIds.map(id => getWordById(id)).filter(Boolean);
+        const filteredWords = q ? allWords.filter(w => matchesDictQuery(w, q)) : allWords;
+        if (q && filteredWords.length === 0) return '';
+        const targetFolderObj = uf.targetFolderId ? state.folders.find(f => f.id === uf.targetFolderId) : null;
+        return `
+          <section data-unprepared-folder-card="${esc(uf.id)}" class="card-surface rounded-2xl p-4 sm:p-5 space-y-3 anim-enter">
+            <div class="flex flex-wrap items-start justify-between gap-2.5 pb-3 border-b border-[var(--border)]">
+              <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="text-sm sm:text-base font-semibold tracking-tight break-words">${esc(uf.name)}</h3>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-medium tone-muted-badge tabular-nums">${allWords.length} word${allWords.length === 1 ? '' : 's'}</span>
+                  ${targetFolderObj ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium border border-[var(--border)] text-[var(--muted-foreground)]">→ Will save to: ${esc(targetFolderObj.name)}</span>` : ''}
+                </div>
+                <p class="text-[11px] text-[var(--muted-foreground)] tabular-nums">Added ${esc(fmtTime(uf.createdAt))}</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <button type="button" data-practice-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border font-medium btn-tone btn-tone-practice">Practice Folder (${allWords.length})</button>
+                <button type="button" data-rename-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--tone-slate)]">Rename</button>
+                <button type="button" data-release-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border font-semibold tone-success tone-success-text">Release Folder (${allWords.length})</button>
+                <button type="button" data-delete-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border tone-error tone-error-text font-medium">Delete</button>
+              </div>
+            </div>
+            <div class="divide-y divide-[var(--border)]">
+              ${filteredWords.map(w => `
+                <div data-unprepared-word-row="${esc(w.id)}" class="py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div class="min-w-0 space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button type="button" data-open-dict="${esc(w.id)}" class="text-sm sm:text-base font-semibold hover:underline text-left">${esc(w.en)}</button>
+                      ${speakBtnHtml(w.en, 'Hear')}
+                      ${w.ipa ? `<span class="text-xs font-mono text-[var(--muted-foreground)]">${esc(w.ipa)}</span>` : ''}
+                      <span class="px-1.5 py-0.5 rounded tone-muted-badge text-[11px] font-medium">${esc(w.pos || 'word')}</span>
+                      ${w.level && /^(?:A1|A2|B1|B2|C1|C2)/i.test(w.level) ? `<span class="px-1.5 py-0.5 rounded border border-[var(--border)] text-[11px] font-medium text-[var(--muted-foreground)]">${esc(extractShortCefrLevel(w.level) || w.level)}</span>` : ''}
+                    </div>
+                    <div class="text-xs sm:text-sm font-medium" style="color: var(--primary);">${esc(zh(w))}</div>
+                    ${w.def ? `<p class="text-xs text-[var(--muted-foreground)] line-clamp-2">${esc(w.def)}</p>` : ''}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 shrink-0 text-xs">
+                    <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border font-medium btn-tone btn-tone-dict">Dictionary →</button>
+                    <button type="button" data-practice-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border font-medium btn-tone btn-tone-practice">Practice</button>
+                    <button type="button" data-release-unprepared-word="${esc(w.id)}" data-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1 rounded-lg border font-semibold tone-success tone-success-text">Release</button>
+                    <button type="button" data-delete-unprepared-word="${esc(w.id)}" data-unprepared-folder="${esc(uf.id)}" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--destructive)]" title="Delete unprepared word" aria-label="Delete ${esc(w.en)}">✕</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </section>`;
+      }).filter(Boolean).join('');
+
+      return `
+        <div class="card-surface rounded-2xl p-4 sm:p-5 space-y-3.5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-lg sm:text-xl font-semibold tracking-tight">Unprepared Words &amp; Folders</h2>
+                <span class="px-2 py-0.5 rounded-full text-xs font-medium border border-[var(--border)] tone-muted-badge tabular-nums">${unpFolders.length} folder${unpFolders.length === 1 ? '' : 's'} · ${totalCount} word${totalCount === 1 ? '' : 's'}</span>
+              </div>
+              <p class="text-xs sm:text-sm text-[var(--muted-foreground)] max-w-2xl">Every batch of newly added or imported words is staged here first. They stay hidden from <strong>Quiz</strong>, <strong>Active Recall</strong>, and <strong>Word Bank</strong> until released, while staying fully available in <strong>Dictionary</strong> and <strong>Practice</strong>.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              ${totalCount > 0 ? `<button id="practiceAllUnpreparedBtn" type="button" class="px-3 py-1.5 rounded-lg border font-semibold btn-tone btn-tone-practice">Practice All Unprepared (${totalCount})</button>` : ''}
+              ${totalCount > 0 ? `<button id="releaseAllUnpreparedBtn" type="button" class="px-3 py-1.5 rounded-lg border font-semibold tone-success tone-success-text">Release All (${totalCount})</button>` : ''}
+              <button type="button" data-open-add-word="1" class="px-3 py-1.5 rounded-lg font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Add / Import Words</button>
+            </div>
+          </div>
+          ${folderChipsHtml}
+          ${inlineFormHtml}
+          ${unpFolders.length > 0 ? `
+            <input id="unpreparedSearchInput" type="search" value="${esc(unpreparedSearch)}" placeholder="Search unprepared words or Chinese meanings..."
+              class="w-full px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />` : ''}
+        </div>
+        ${unpFolders.length === 0 ? `
+          <section class="card-surface rounded-2xl p-6 sm:p-8 text-center space-y-3 anim-enter">
+            <p class="text-base font-semibold text-[var(--foreground)]">No unprepared words waiting</p>
+            <p class="text-xs sm:text-sm text-[var(--muted-foreground)] max-w-md mx-auto">When you add, scan, or bulk-import new words, each batch is grouped into its own folder here so you can review it in Dictionary or Practice before releasing to Quiz and Active Recall.</p>
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button type="button" data-open-add-word="1" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Add / Import Words</button>
+              <button type="button" data-tab-switch="practice" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm font-medium hover:border-[var(--primary)]">Go to Practice</button>
+            </div>
+          </section>` : (folderCardsHtml || `
+          <section class="card-surface rounded-2xl p-6 text-center space-y-2 text-xs text-[var(--muted-foreground)]">
+            <p>No unprepared words match “<strong>${esc(unpreparedSearch)}</strong>”.</p>
+          </section>`)}`;
+    }
+
+    /* ================================================================
        VIEW 6: WORD BANK
     ================================================================ */
     function renderBankView() {
-      const all = getAllWords(), dueIds = new Set(getDueIds());
+      const all = getPreparedWords(), dueIds = new Set(getDueIds());
       const tot = (state.stats.totalCorrect || 0) + (state.stats.totalWrong || 0);
       const acc = tot > 0 ? Math.round(((state.stats.totalCorrect || 0) / tot) * 100) + '%' : '—';
       const q = bankSearch.trim().toLowerCase();
@@ -15338,6 +15920,7 @@
     function openFolderPicker(wordId) {
       folderPickerWordId = wordId;
       const w = getWordById(wordId); if (!w) return;
+      if (isWordUnprepared(w)) { showToast(`Release "${w.en}" from Unprepared before saving to Home folders`); return; }
       const sub = document.getElementById('folderModalSub');
       if (sub) sub.textContent = `Choose one or more folders for "${w.en}"`;
       const hint = document.getElementById('quickFolderHint');
@@ -15551,7 +16134,12 @@
       const allSaved = Array.isArray(res.allSaved) && res.allSaved.length ? res.allSaved : [...(res.imported || []), ...(res.updated || [])];
       const parts = [];
       if (res.salvaged) parts.push(`<span class="tone-warning-text"><strong>Note:</strong> Legacy JSON looked truncated — recovered complete word entries before the cut-off point.</span>`);
-      if (res.imported.length) parts.push(`<strong class="tone-success-text">✓ Imported ${res.imported.length} new word(s):</strong> ${esc(res.imported.map(w => w.en).join(', '))}`);
+      if (res.imported.length) {
+        const stageNote = res.unpreparedFolder
+          ? ` — staged in Unprepared folder “${esc(res.unpreparedFolder.name)}” (Practice &amp; Dictionary ready)`
+          : '';
+        parts.push(`<strong class="tone-success-text">✓ Imported ${res.imported.length} new word(s):</strong> ${esc(res.imported.map(w => w.en).join(', '))}${stageNote}`);
+      }
       if (res.updated.length) parts.push(`<strong>Updated ${res.updated.length} existing word(s):</strong> ${esc(res.updated.map(w => w.en).join(', '))}`);
       if (res.duplicates.length) parts.push(`<span class="tone-warning-text"><strong>Skipped ${res.duplicates.length} duplicate(s):</strong> ${esc(res.duplicates.join(', '))}</span>`);
       if (res.errors.length) parts.push(`<span class="tone-error-text"><strong>Skipped ${res.errors.length} incomplete/invalid item(s):</strong> ${esc(res.errors.slice(0, 3).join(' '))}</span>`);
@@ -15569,17 +16157,23 @@
           : `View “${esc(res.firstWord.en)}” in Dictionary →`;
         actions.push(`<button type="button" data-open-imported-dict="${esc(res.firstWord.id)}" class="px-3 py-1.5 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">${dictLbl}</button>`);
       }
-      if (allSaved.length >= 1) {
+      if (res.unpreparedFolder) {
+        const uCount = res.unpreparedFolder.wordIds.length;
+        actions.push(`<button type="button" data-practice-unprepared-folder="${esc(res.unpreparedFolder.id)}" class="px-3 py-1.5 rounded-lg border text-xs font-semibold btn-tone btn-tone-practice">Practice These ${uCount} Word${uCount === 1 ? '' : 's'}</button>`);
+        actions.push(`<button type="button" data-open-unprepared-folder="${esc(res.unpreparedFolder.id)}" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--tone-slate)] text-xs font-semibold">Open in Unprepared →</button>`);
+      } else if (allSaved.length >= 1) {
         actions.push(`<button type="button" data-recall-imported-batch="1" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-semibold">Recall These ${allSaved.length} Word${allSaved.length === 1 ? '' : 's'}</button>`);
       }
-      if (folderId) {
+      if (folderId && !res.unpreparedFolder) {
         actions.push(`<button type="button" data-open-imported-folder="${esc(folderId)}" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-xs font-semibold">Open Folder</button>`);
       }
       const actionsRow = actions.length ? `<div class="flex flex-wrap items-center gap-1.5 pt-1">${actions.join('')}</div>` : '';
 
       const tone = (res.duplicates.length || res.errors.length) ? 'warning' : 'success';
       setGeminiJsonStatus(parts.map(p => `<div>${p}</div>`).join('') + chipsRow + actionsRow, tone);
-      showToast(`Saved ${allSaved.length} word(s) to vocabulary pool ✓`);
+      showToast(res.unpreparedFolder
+        ? `Staged ${res.unpreparedFolder.wordIds.length} word(s) in Unprepared ✓`
+        : `Saved ${allSaved.length} word(s) to vocabulary pool ✓`);
     }
 
     function openWordModalWithPrefill(word = '', mode = 'single') {
@@ -15634,6 +16228,7 @@
       else if (activeTab === 'quiz') main.innerHTML = renderQuizView(false);
       else if (activeTab === 'practice') main.innerHTML = renderQuizView(true);
       else if (activeTab === 'distinguish') main.innerHTML = renderDistinguishView();
+      else if (activeTab === 'unprepared') main.innerHTML = renderUnpreparedView();
       else if (activeTab === 'antonyms') main.innerHTML = renderAntonymsView();
       else if (activeTab === 'recall') {
         main.innerHTML = renderRecallView();
@@ -15685,6 +16280,19 @@
         render();
       };
       document.querySelectorAll('[data-quiz-folder]').forEach(b => b.onclick = () => toggleQuizFolder(b.dataset.quizFolder, isPrac));
+      const opup = document.getElementById('openPracticeUnpreparedPickerBtn');
+      if (opup) opup.onclick = () => { practiceQuiz.folderPickerOpen = true; render(); };
+      const pauq = document.getElementById('practiceAllUnpreparedQuickBtn');
+      if (pauq) pauq.onclick = () => startFolderPractice([ALL_UNPREPARED_ID]);
+      const psauf = document.getElementById('practiceSelectAllUnpreparedFoldersBtn');
+      if (psauf) psauf.onclick = () => {
+        const keepPrep = (Array.isArray(practiceQuiz.folderIds) ? practiceQuiz.folderIds : []).filter(fid => !isUnpreparedFolderId(fid));
+        const unpIds = (state.unpreparedFolders || []).filter(uf => getUnpreparedFolderWords(uf.id).length > 0).map(uf => uf.id);
+        practiceQuiz.folderIds = unpIds.length ? [...new Set([...keepPrep, ...unpIds])] : keepPrep;
+        practiceQuiz.recentIds = [];
+        buildQuestion(null, true);
+        render();
+      };
       const qrsb = document.getElementById('quizRestoreStreakBtn'); if (qrsb) qrsb.onclick = restoreAnswerStreak;
       const ms = document.getElementById('modeSelect'); if (ms) ms.onchange = () => { state.quizMode = ms.value; saveState(); buildQuestion(null, isPrac); render(); };
       const rf = document.getElementById('recallFirstToggle'); if (rf) rf.onchange = () => { state.recallFirst = rf.checked; if (!curQ.solved) curQ.choicesHidden = state.recallFirst; saveState(); render(); };
@@ -15698,6 +16306,10 @@
       document.querySelectorAll('[data-toggle-correct]').forEach(b => b.onclick = (e) => { e.stopPropagation(); curQ.correctExpanded = !curQ.correctExpanded; render(); });
       document.querySelectorAll('[data-quiz-schedule]').forEach(b => b.onclick = () => {
         if (!curQ.word) return;
+        if (isWordUnprepared(curQ.word.id)) {
+          showToast(`Release "${curQ.word.en}" from Unprepared before scheduling Active Recall`);
+          return;
+        }
         const stepId = b.dataset.quizSchedule;
         const step = applyScheduleStep(curQ.word.id, stepId);
         ensureMeta(curQ.word.id);
@@ -15708,7 +16320,17 @@
         render();
       });
       const nq = document.getElementById('nextQuestionBtn'); if (nq) nq.onclick = () => { buildQuestion(null, isPrac); render(); };
-      document.querySelectorAll('[data-save-recall]').forEach(b => b.onclick = (e) => { e.stopPropagation(); enqueueForRecall(b.dataset.saveRecall, true); render(); });
+      document.querySelectorAll('[data-save-recall]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        const wid = b.dataset.saveRecall;
+        if (isWordUnprepared(wid)) {
+          const wObj = getWordById(wid);
+          showToast(wObj ? `Release "${wObj.en}" from Unprepared before adding to Active Recall` : 'Release from Unprepared first');
+          return;
+        }
+        enqueueForRecall(wid, true);
+        render();
+      });
       document.querySelectorAll('[data-tab-switch]').forEach(b => b.onclick = () => { activeTab = b.dataset.tabSwitch; render(); });
 
       // Synonyms Distinguish
@@ -16024,14 +16646,17 @@
           customSynonyms: (entry.synonyms || []).map(sw => ({ word: sw, zhTW: zhVal || '（待補譯）', zhCN: zhVal || '（待補譯）', diff: `Synonym for "${entry.word || wStr}" — check tone and context.` })),
           customAntonyms: (entry.antonyms || []).map(aw => ({ word: aw, zhTW: '', zhCN: '' })),
           richDict: buildCompactLiveRichDictForSave(entry)
-        }, { level: 'Custom', addToRecall: false });
+        }, { level: 'Custom', addToRecall: false, unprepared: true });
         if (reg && reg.word) {
+          if (reg.isNew) createUnpreparedFolderBatch([reg.word.id]);
           if (liveDictCache[slot]) liveDictCache[slot].localId = reg.word.id;
           if (altSlot && liveDictCache[altSlot]) liveDictCache[altSlot].localId = reg.word.id;
           saveState();
-          showToast(reg.word.needsTranslation
-            ? `Saved "${reg.word.en}" (Chinese translation queued for retry)`
-            : `Saved "${reg.word.en}" to vocabulary pool ✓`);
+          showToast(reg.isNew
+            ? (reg.word.needsTranslation
+              ? `Added "${reg.word.en}" to Unprepared (Chinese translation queued)`
+              : `Added "${reg.word.en}" to Unprepared (Dictionary & Practice ready)`)
+            : `Updated "${reg.word.en}" in vocabulary pool ✓`);
           if (reg.word.needsTranslation) setTimeout(() => retryPendingTranslations(reg.word.id), 1500);
           render();
         }
@@ -16081,7 +16706,88 @@
         render();
       });
       document.querySelectorAll('[data-bank-filter]').forEach(b => b.onclick = () => { bankFilter = b.dataset.bankFilter; render(); });
-      document.querySelectorAll('[data-quiz-word]').forEach(b => b.onclick = () => { activeTab = 'quiz'; buildQuestion(b.dataset.quizWord); render(); });
+      document.querySelectorAll('[data-quiz-word]').forEach(b => b.onclick = () => {
+        const wid = b.dataset.quizWord;
+        if (isWordUnprepared(wid)) {
+          activeSection = 'wordwise';
+          activeTab = 'practice';
+          practiceQuiz.folderIds = [];
+          practiceQuiz.folderPickerOpen = false;
+          buildQuestion(wid, true);
+          render();
+          showToast('Opened unprepared word in Practice mode');
+          return;
+        }
+        activeTab = 'quiz';
+        buildQuestion(wid);
+        render();
+      });
+      // Unprepared Staging View
+      const pauBtn = document.getElementById('practiceAllUnpreparedBtn');
+      if (pauBtn) pauBtn.onclick = () => startFolderPractice([ALL_UNPREPARED_ID]);
+      const rauBtn = document.getElementById('releaseAllUnpreparedBtn');
+      if (rauBtn) rauBtn.onclick = () => releaseAllUnprepared();
+      const usInp = document.getElementById('unpreparedSearchInput');
+      if (usInp) usInp.oninput = () => { const pos = usInp.selectionStart; unpreparedSearch = usInp.value; render(); const n = document.getElementById('unpreparedSearchInput'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+      document.querySelectorAll('[data-select-unprepared-folder]').forEach(b => b.onclick = () => {
+        selectedUnpreparedFolderId = b.dataset.selectUnpreparedFolder || ALL_UNPREPARED_ID;
+        unpreparedFolderFormMode = null;
+        unpreparedFolderFormValue = '';
+        unpreparedFolderFormTargetId = null;
+        render();
+      });
+      document.querySelectorAll('[data-rename-unprepared-folder]').forEach(b => b.onclick = () => {
+        const fid = b.dataset.renameUnpreparedFolder;
+        const uf = (state.unpreparedFolders || []).find(x => x && x.id === fid);
+        if (!uf) return;
+        unpreparedFolderFormMode = 'rename';
+        unpreparedFolderFormTargetId = fid;
+        unpreparedFolderFormValue = uf.name;
+        render();
+        setTimeout(() => { const inp = document.getElementById('unpreparedRenameInput'); if (inp) { inp.focus(); inp.select(); } }, 20);
+      });
+      document.querySelectorAll('[data-delete-unprepared-folder]').forEach(b => b.onclick = () => {
+        const fid = b.dataset.deleteUnpreparedFolder;
+        if (!(state.unpreparedFolders || []).some(x => x && x.id === fid)) return;
+        unpreparedFolderFormMode = 'delete';
+        unpreparedFolderFormTargetId = fid;
+        unpreparedFolderFormValue = '';
+        render();
+      });
+      const urf = document.getElementById('unpreparedRenameForm');
+      if (urf) urf.onsubmit = (e) => {
+        e.preventDefault();
+        const nm = (document.getElementById('unpreparedRenameInput')?.value || '').trim();
+        const uf = (state.unpreparedFolders || []).find(x => x && x.id === unpreparedFolderFormTargetId);
+        if (!uf || !nm) { showToast('Enter a folder name'); return; }
+        uf.name = nm;
+        uf.userRenamed = true;
+        uf.updatedAt = Date.now();
+        unpreparedFolderFormMode = null;
+        unpreparedFolderFormValue = '';
+        unpreparedFolderFormTargetId = null;
+        saveState({ immediate: true });
+        showToast(`Renamed folder to "${nm}"`);
+        render();
+      };
+      const cduf = document.getElementById('confirmDeleteUnpreparedFolderBtn');
+      if (cduf) cduf.onclick = () => {
+        const fid = unpreparedFolderFormTargetId;
+        unpreparedFolderFormMode = null;
+        unpreparedFolderFormValue = '';
+        unpreparedFolderFormTargetId = null;
+        if (fid) deleteUnpreparedFolder(fid);
+      };
+      const cuff = document.getElementById('cancelUnpreparedFolderFormBtn');
+      if (cuff) cuff.onclick = () => {
+        unpreparedFolderFormMode = null;
+        unpreparedFolderFormValue = '';
+        unpreparedFolderFormTargetId = null;
+        render();
+      };
+      document.querySelectorAll('[data-delete-unprepared-word]').forEach(b => b.onclick = () => {
+        deleteUnpreparedWord(b.dataset.deleteUnpreparedWord, b.dataset.unpreparedFolder || null);
+      });
       document.querySelectorAll('[data-delete-custom]').forEach(b => b.onclick = () => {
         const id = b.dataset.deleteCustom;
         state.customWords = state.customWords.filter(w => w.id !== id);
@@ -16826,10 +17532,94 @@
       if (t.closest('#scanOpenGeminiJsonBtn')) { e.preventDefault(); closeScanModal(); openWordModalWithPrefill('', 'json'); return; }
       const openImp = t.closest('[data-open-imported-dict]');
       if (openImp) { e.preventDefault(); const wid = openImp.dataset.openImportedDict; closeWordModal(); openDictionary(wid); return; }
-      if (t.closest('[data-recall-imported-batch]')) {
+      const openUnp = t.closest('[data-open-unprepared]');
+      if (openUnp) {
+        e.preventDefault();
+        closeWordModal();
+        activeSection = 'wordwise';
+        activeTab = 'unprepared';
+        selectedUnpreparedFolderId = ALL_UNPREPARED_ID;
+        unpreparedFolderFormMode = null;
+        unpreparedFolderFormTargetId = null;
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      const openUnpFld = t.closest('[data-open-unprepared-folder]');
+      if (openUnpFld) {
+        e.preventDefault();
+        const fid = openUnpFld.dataset.openUnpreparedFolder;
+        closeWordModal();
+        activeSection = 'wordwise';
+        activeTab = 'unprepared';
+        selectedUnpreparedFolderId = (fid && (state.unpreparedFolders || []).some(uf => uf.id === fid)) ? fid : ALL_UNPREPARED_ID;
+        unpreparedFolderFormMode = null;
+        unpreparedFolderFormTargetId = null;
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      const pracUnpFld = t.closest('[data-practice-unprepared-folder]');
+      if (pracUnpFld) {
+        e.preventDefault();
+        const fid = pracUnpFld.dataset.practiceUnpreparedFolder;
+        if (!fid) return;
+        closeWordModal();
+        startFolderPractice([fid]);
+        return;
+      }
+      const pracWord = t.closest('[data-practice-word]');
+      if (pracWord) {
+        e.preventDefault();
+        const wid = pracWord.dataset.practiceWord;
+        if (!wid || !getWordById(wid)) return;
+        closeWordModal();
+        activeSection = 'wordwise';
+        activeTab = 'practice';
+        practiceQuiz.folderIds = [];
+        practiceQuiz.folderPickerOpen = false;
+        buildQuestion(wid, true);
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (t.closest('[data-practice-imported-batch]')) {
         e.preventDefault();
         const valid = lastImportedBatchIds.filter(id => !!getWordById(id));
         if (!valid.length) { showToast('No imported batch available'); return; }
+        closeWordModal();
+        const matchedUfs = (state.unpreparedFolders || []).filter(uf => (uf.wordIds || []).some(id => valid.includes(id)));
+        if (matchedUfs.length === 1) startFolderPractice([matchedUfs[0].id]);
+        else if (matchedUfs.length > 1) startFolderPractice([ALL_UNPREPARED_ID]);
+        else {
+          activeSection = 'wordwise';
+          activeTab = 'practice';
+          practiceQuiz.folderIds = [];
+          practiceQuiz.folderPickerOpen = false;
+          buildQuestion(valid[0], true);
+          render();
+        }
+        return;
+      }
+      const relUnpWord = t.closest('[data-release-unprepared-word]');
+      if (relUnpWord) {
+        e.preventDefault();
+        const wid = relUnpWord.dataset.releaseUnpreparedWord;
+        const ufId = relUnpWord.dataset.unpreparedFolder || null;
+        if (wid) releaseUnpreparedWord(wid, ufId);
+        return;
+      }
+      const relUnpFld = t.closest('[data-release-unprepared-folder]');
+      if (relUnpFld) {
+        e.preventDefault();
+        const ufId = relUnpFld.dataset.releaseUnpreparedFolder;
+        if (ufId) releaseUnpreparedFolder(ufId);
+        return;
+      }
+      if (t.closest('[data-recall-imported-batch]')) {
+        e.preventDefault();
+        const valid = lastImportedBatchIds.filter(id => !!getWordById(id) && !isWordUnprepared(id));
+        if (!valid.length) { showToast('Release words from Unprepared first, or practice them in Practice mode'); return; }
         closeWordModal();
         initRecallSessionForIds(valid, `Imported batch (${valid.length})`);
         activeTab = 'recall';
@@ -17300,12 +18090,21 @@
         const customAntonyms = antsRaw ? antsRaw.split(',').map(s => s.trim()).filter(Boolean).map(word => ({ word, zhTW: '', zhCN: '' })) : [];
         const reg = registerVocabularyWord({
           en, pos, ipa, audio, zhTW: zhVal, needsTranslation, def, ex, exZhTW, customSynonyms, customAntonyms
-        }, { level: 'Custom', folderId: targetFolder || null, addToRecall: alsoRecall });
+        }, { level: 'Custom', folderId: targetFolder || null, addToRecall: alsoRecall, unprepared: true });
+        if (reg && reg.isNew && reg.word) {
+          createUnpreparedFolderBatch([reg.word.id], { targetFolderId: targetFolder || null });
+        }
         saveState();
         closeWordModal();
         if (reg && reg.word && reg.word.needsTranslation) {
-          showToast(`Saved "${reg.word.en}" — Chinese translation will retry automatically`);
+          showToast(reg.isNew
+            ? `Added "${reg.word.en}" to Unprepared — Chinese translation will retry automatically`
+            : `Updated "${reg.word.en}" — Chinese translation will retry automatically`);
           setTimeout(() => retryPendingTranslations(reg.word.id), 2500);
+        } else if (reg && reg.isNew) {
+          showToast(fetched && fetched.fetchedAny
+            ? `Added "${reg.word.en}" to Unprepared (ready in Dictionary & Practice)`
+            : `Added "${reg.word.en}" to Unprepared (ready in Dictionary & Practice)`);
         } else {
           showToast(fetched && fetched.fetchedAny
             ? `Saved "${reg.word.en}" to vocabulary pool (auto-enriched)`
