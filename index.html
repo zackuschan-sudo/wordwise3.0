@@ -3514,7 +3514,17 @@
           return st;
         })(),
         srs: (p.srs && typeof p.srs === 'object') ? p.srs : {},
-        customWords: Array.isArray(p.customWords) ? p.customWords : [],
+        customWords: Array.isArray(p.customWords) ? p.customWords.map(w => {
+          if (!w || typeof w !== 'object') return w;
+          const nextEn = typeof w.en === 'string' && w.en.trim() ? (w.en.trim().charAt(0).toLowerCase() + w.en.trim().slice(1)) : w.en;
+          if (w.richDict && typeof w.richDict === 'object' && typeof w.richDict.word === 'string' && w.richDict.word.trim()) {
+            const nextRw = w.richDict.word.trim().charAt(0).toLowerCase() + w.richDict.word.trim().slice(1);
+            if (nextEn !== w.en || nextRw !== w.richDict.word) {
+              return { ...w, en: nextEn, richDict: { ...w.richDict, word: nextRw } };
+            }
+          }
+          return nextEn !== w.en ? { ...w, en: nextEn } : w;
+        }) : [],
         customAntonymPairs: Array.isArray(p.customAntonymPairs)
           ? p.customAntonymPairs.filter(x => x && typeof x.a === 'string' && typeof x.b === 'string' && x.a.trim() && x.b.trim()).slice(0, 500)
           : [],
@@ -5597,6 +5607,11 @@
       }
       return false;
     };
+    const normalizeVocabLower = (raw) => {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      return s.charAt(0).toLowerCase() + s.slice(1);
+    };
     const zh = (w) => w.zhTW || w.zhCN || '';
     const exZh = (w) => w.exZhTW || w.exZhCN || '';
     function isWordUnprepared(wordOrId) {
@@ -5992,7 +6007,7 @@
     };
 
     function registerVocabularyWord(data, opts = {}) {
-      const en = String(data?.en || '').trim();
+      const en = normalizeVocabLower(data?.en);
       if (!en) return null;
       const existing = findWordByEn(en);
       let wordObj = existing;
@@ -6000,6 +6015,7 @@
 
       if (existing) {
         if (existing.deck === 'custom' || existing.globalPool) {
+          existing.en = normalizeVocabLower(existing.en);
           if (data.ipa && !existing.ipa) existing.ipa = data.ipa;
           if (data.audio && !existing.audio) existing.audio = data.audio;
           if (data.zhTW && !isPlaceholderZh(data.zhTW) && (!existing.zhTW || isPlaceholderZh(existing.zhTW))) {
@@ -13151,28 +13167,31 @@
     ================================================================ */
     const GEMINI_SCAN_PROMPT =
       'Extract ALL English vocabulary words and phrases from this image (or list). Output EVERY word in full — do NOT skip words, summarize, or write "etc.".\n' +
-      'Format rules:\n' +
-      '- Use this exact readable Markdown format for each word (NO JSON, NO code fences, NO numbering like "1." or "Word 1:", NO intro/outro commentary).\n' +
+      'Format rules (follow strictly to avoid disjointed or broken output):\n' +
+      '- Use this exact plain readable Markdown format for each word: NO JSON, NO code fences (```), NO Markdown headings (#, ##, ###), NO numbering like "1." or "Word 1:", and NO intro/outro commentary (do NOT write "Sure!", "Here is...", or extra notes).\n' +
+      '- ALWAYS start every English vocabulary headword with a lowercase letter (non-capitalized start), e.g., "complimentary" (NOT "Complimentary"), "notoriously" (NOT "Notoriously"), "take advantage of" (NOT "Take advantage of").\n' +
       '- Between different words, put a single line containing ONLY:\n' +
       '=== NEXT WORD ===\n' +
-      '- Do NOT use --- anywhere inside or between entries.\n' +
+      '- Do NOT use --- anywhere inside or between entries, and NEVER split a single word entry across multiple "=== NEXT WORD ===" blocks or multiple code blocks.\n' +
+      '- Keep EVERY section in the EXACT fixed order shown in the template below — do NOT reorder sections, rename section headings, add bold ** around labels, or insert extra unrelated headings/remarks.\n' +
       '- Use Traditional Chinese written form (書面語) only.\n' +
-      '- Keep the first line of each entry on ONE single line using standard ASCII outer parentheses with NO nested parentheses inside: Word (繁體中文釋義1 / 繁體中文釋義2). Use "；" or "/" instead of nested parentheses (e.g., Notoriously (眾所周知地；用於負面事物 / 臭名昭著地)).\n' +
-      '- Keep Pronunciation:, Part of Speech:, English Level:, and Formality Level: each on ONE single line right under the word header, with NO bullet points before these 4 labels and NO mid-line line breaks.\n' +
+      '- Keep the first line of each entry on ONE single line using standard ASCII outer parentheses with NO nested parentheses inside: word (繁體中文釋義1 / 繁體中文釋義2). Use "；" or "/" instead of nested parentheses (e.g., notoriously (眾所周知地；用於負面事物 / 臭名昭著地)).\n' +
+      '- Keep Pronunciation:, Part of Speech:, English Level:, and Formality Level: each on ONE single line right under the word header, with NO bullet points, NO bold ** wrappers, and NO mid-line line breaks.\n' +
       '- Always include the UK IPA pronunciation with stress marks and syllable dots (e.g., Pronunciation: /ˈsteɪkˌhəʊl.dər/).\n' +
-      '- Always include the CEFR English Level (A1, A2, B1, B2, C1, or C2) for each word (e.g., "English Level: B2" — like Feasible : B2).\n' +
+      '- Always include the CEFR English Level (A1, A2, B1, B2, C1, or C2) for each word (e.g., "English Level: B2" — like feasible : B2).\n' +
       '- Always include Related Word Forms covering all available parts of speech (v., n., adj., adv., etc.).\n' +
-      '- Whenever the word is (or can be used as) a verb, ALWAYS include the Different Tenses of the Verb "Word" (動詞時態) table (Base Form, Present Simple, Past Simple, Future Simple, Present Continuous, Present Perfect, Past Perfect, Gerund / Participle). Omit the tenses table only if the word has no verb form.\n' +
+      '- Whenever the word is (or can be used as) a verb, ALWAYS include the Different Tenses of the Verb "word" (動詞時態) table (Base Form, Present Simple, Past Simple, Future Simple, Present Continuous, Present Perfect, Past Perfect, Gerund / Participle). Omit the tenses table only if the word has no verb form.\n' +
       '- Always include Common Collocations (常用搭配) and Common Mistakes (常見錯誤).\n' +
+      '- Format every table using standard single-line Markdown pipe rows (| col | col |) with a header row and separator row (|---|---|); NEVER put line breaks inside a table cell or leave empty placeholder rows.\n' +
       '- In Practice Exercise (練習), always write the correct answer inline right before the parenthesised choices (e.g., * The city is notoriously (notorious / notoriously) crowded.) — do NOT use _____ blanks or a separate answer key.\n' +
       '- Strictly separate Meaning, Sample Sentence Topics, and Sample Sentences — NEVER mix or overlap them:\n' +
       '  • Under Meaning:, put ONLY concise definitions formatted as "* (Part of Speech): Clear English definition (繁體中文釋義)." — NEVER put example sentences or usage topics inside Meaning:.\n' +
       '  • Leave one blank line after Meaning:, then write a standalone heading line "Sample Sentences".\n' +
       '  • Under Sample Sentences, introduce each usage group on its own standalone NON-bullet line starting with "Topic: " (e.g., "Topic: Expressing Doubt or Disbelief (表達懷疑)" or "Topic: As a Verb (作為動詞)") — NEVER put * or 1. before "Topic:", and NEVER put an example sentence on the Topic: line.\n' +
       '  • Directly under each Topic: line, write each sample sentence as a "* " bulleted complete English sentence, followed on the next indented line by its Traditional Chinese translation in ASCII parentheses "(繁體中文書面語翻譯。)" with NO bullet before the Chinese line.\n' +
-      '- When extracting 3+ words, keep each entry crisp (3–4 sample sentences, 4–5 synonyms/antonyms, 3–4 table rows, 3–4 practice items), but DO NOT omit Pronunciation, Related Word Forms, Different Tenses (for verbs), Common Collocations, or Common Mistakes. If approaching output limits, finish the current word completely and stop after a complete word rather than cutting off mid-entry.\n\n' +
+      '- When extracting 3+ words, keep each entry crisp (3–4 sample sentences, 4–5 synonyms/antonyms, 3–4 table rows, 3–4 practice items), but DO NOT omit Pronunciation, Related Word Forms, Different Tenses (for verbs), Common Collocations, or Common Mistakes. Always finish each entry completely through Practice Exercise (練習) before starting the next word — if approaching output limits, stop after a complete word rather than cutting off mid-entry.\n\n' +
       'Template for EACH word:\n\n' +
-      'Word (繁體中文釋義1 / 繁體中文釋義2)\n' +
+      'word (繁體中文釋義1 / 繁體中文釋義2)\n' +
       'Pronunciation: /ˈsteɪkˌhəʊl.dər/\n' +
       'Part of Speech: Adjective\n' +
       'English Level: B2\n' +
@@ -13187,18 +13206,18 @@
       ' * Another natural English example sentence.\n' +
       '   (繁體中文書面語翻譯。)\n' +
       'Synonyms (同義詞):\n' +
-      ' * Word1 (繁體中文), Word2 (繁體中文), Word3 (繁體中文)\n' +
+      ' * word1 (繁體中文), word2 (繁體中文), word3 (繁體中文)\n' +
       'Antonyms (反義詞):\n' +
-      ' * Word1 (繁體中文)\n' +
-      ' * Word2 (繁體中文)\n' +
+      ' * word1 (繁體中文)\n' +
+      ' * word2 (繁體中文)\n' +
       'Related Word Forms\n' +
       '| Word | Part of Speech | Formality | Meaning | Chinese |\n' +
       '|---|---|---|---|---|\n' +
-      '| Word (v.) | Verb | Neutral / Formal | Concise English meaning | 繁體中文 |\n' +
-      '| Word (n.) | Noun | Neutral / Formal | Concise English meaning | 繁體中文 |\n' +
-      '| Word (adj.) | Adjective | Neutral / Formal | Concise English meaning | 繁體中文 |\n' +
-      '| Word (adv.) | Adverb | Neutral / Formal | Concise English meaning | 繁體中文 |\n' +
-      'Different Tenses of the Verb "Word" (動詞時態)\n' +
+      '| word (v.) | Verb | Neutral / Formal | Concise English meaning | 繁體中文 |\n' +
+      '| word (n.) | Noun | Neutral / Formal | Concise English meaning | 繁體中文 |\n' +
+      '| word (adj.) | Adjective | Neutral / Formal | Concise English meaning | 繁體中文 |\n' +
+      '| word (adv.) | Adverb | Neutral / Formal | Concise English meaning | 繁體中文 |\n' +
+      'Different Tenses of the Verb "word" (動詞時態)\n' +
       '| Tense | Form | Example Sentence |\n' +
       '|---|---|---|\n' +
       '| Base Form | word | Example sentence. |\n' +
@@ -13216,11 +13235,11 @@
       'Common Collocations (常用搭配)\n' +
       '| Collocation | Chinese | Example |\n' +
       '|---|---|---|\n' +
-      '| Phrase | 繁體中文 | Example sentence. |\n' +
-      'Comparison: Word vs. Confusable1 vs. Confusable2\n' +
+      '| phrase | 繁體中文 | Example sentence. |\n' +
+      'Comparison: word vs. confusable1 vs. confusable2\n' +
       '| Word | Chinese | Nuance |\n' +
       '|---|---|---|\n' +
-      '| Word | 繁體中文 | Key nuance explanation |\n' +
+      '| word | 繁體中文 | Key nuance explanation |\n' +
       'Example:\n' +
       ' * Comparison example sentence 1.\n' +
       ' * Comparison example sentence 2.\n' +
@@ -13410,7 +13429,7 @@
     }
 
     function normalizeRichDictSchema(rawObj) {
-      const word = String(rawObj.word || '').trim();
+      const word = normalizeVocabLower(rawObj.word);
       const chineseSummary = String(rawObj.chinese_summary || rawObj.chinese || rawObj.zhTW || '').trim();
       const posLabel = String(rawObj.part_of_speech || rawObj.posLabel || rawObj.pos || '').trim();
       const formality = String(rawObj.formality_level || rawObj.formality || '').trim();
@@ -13692,6 +13711,7 @@
           if (ipaM) { ipa = ipaM[1]; en = en.replace(ipaM[1], '').trim(); }
           const headPosM = en.match(/^(.+?)\s*\(([^()]+)\)$/);
           if (headPosM && posRe.test(headPosM[2].trim())) { en = headPosM[1].trim(); pos = headPosM[2].trim(); }
+          en = normalizeVocabLower(en);
 
           if (!en || !/[A-Za-z]/.test(en) || en.length > 80) {
             errors.push(`Line ${idx + 1}: missing valid English word.`);
@@ -13995,19 +14015,19 @@
         if (sp) {
           const cleanHead = sp.head.replace(/\s*\((?:n|v|adj|adv|prep|conj|pron|interj|vt|vi)\.\)\s*$/i, '').trim() || sp.head;
           if (isValidEnglishHeadword(cleanHead) && (allowBare || hasCjk(sp.inner))) {
-            return { word: cleanHead, chinese_summary: sp.inner, ipa, english_level };
+            return { word: normalizeVocabLower(cleanHead), chinese_summary: sp.inner, ipa, english_level };
           }
         }
 
         // 2. Handle "Word — 中文..." / "Word – 中文..." / "Word - 中文..." / "Word: 中文..."
         const sepM = s.match(/^(.+?)\s*(?:[—–:：]|\s+-\s+)\s*(.+)$/);
         if (sepM && isValidEnglishHeadword(sepM[1]) && hasCjk(sepM[2])) {
-          return { word: sepM[1].trim(), chinese_summary: sepM[2].trim(), ipa, english_level };
+          return { word: normalizeVocabLower(sepM[1]), chinese_summary: sepM[2].trim(), ipa, english_level };
         }
 
         // 3. Bare English headword when metadata follows immediately
         if (allowBare && isValidEnglishHeadword(s)) {
-          return { word: s, chinese_summary: '', ipa, english_level };
+          return { word: normalizeVocabLower(s), chinese_summary: '', ipa, english_level };
         }
         return null;
       };
@@ -14743,6 +14763,7 @@
       let target = (state.customWords || []).find(w => w && w.id === existing.id);
       if (target) {
         Object.assign(target, updates);
+        if (target.deck === 'custom' || target.globalPool) target.en = normalizeVocabLower(updates.en || target.en);
         target.globalPool = true;
         target.updatedAt = now;
       } else {
@@ -14936,7 +14957,7 @@
       if (isRichMd) {
         arr = parseRichMarkdownToWords(cleaned);
         if (!arr.length) {
-          return { ok: false, error: 'Could not find a word entry in the pasted Markdown. Start with a line like "Notoriously (眾所周知地；用於負面事物 / 臭名昭著地)" followed by "Pronunciation: /.../" and "Part of Speech: ...".' };
+          return { ok: false, error: 'Could not find a word entry in the pasted Markdown. Start with a line like "notoriously (眾所周知地；用於負面事物 / 臭名昭著地)" followed by "Pronunciation: /.../" and "Part of Speech: ...".' };
         }
       } else {
         try {
@@ -15231,14 +15252,14 @@
     }
 
     function buildSingleWordGeminiPrompt(word) {
-      const target = String(word || '').trim();
+      const target = normalizeVocabLower(word);
       const idx = GEMINI_SCAN_PROMPT.indexOf('Template for EACH word:');
       const template = idx >= 0 ? GEMINI_SCAN_PROMPT.slice(idx) : GEMINI_SCAN_PROMPT;
-      return `Provide the complete vocabulary study guide for the English word/phrase "${target}" in this exact readable Markdown format (NO JSON, NO code fences, NO intro/outro commentary, and omit "=== NEXT WORD ===" since this is a single word). Use Traditional Chinese written form (書面語) only. Keep the first line on ONE single line with standard ASCII outer parentheses and NO nested parentheses inside (use "；" or "/" instead, e.g., Notoriously (眾所周知地；用於負面事物 / 臭名昭著地)). Keep Pronunciation:, Part of Speech:, English Level:, and Formality Level: each on ONE single line with NO bullet prefix and NO mid-line line breaks. Always include the UK IPA pronunciation with stress marks and syllable dots (e.g., Pronunciation: /ˈsteɪkˌhəʊl.dər/), CEFR English Level (A1–C2), Related Word Forms (v., n., adj., adv., etc.), Different Tenses whenever the word is or can be used as a verb, Common Collocations, and Common Mistakes. Strictly separate Meaning, Sample Sentence Topics, and Sample Sentences: put ONLY concise definitions under Meaning:, leave one blank line before "Sample Sentences", write each usage group on its own NON-bullet line starting with "Topic: " (never put examples on the Topic: line), and put each sample sentence on a "* " line followed by its Chinese translation in ASCII parentheses "(...)" on the next line with NO bullet. In Practice Exercise (練習), always write the correct answer inline right before the parenthesised choices (e.g., * The city is notoriously (notorious / notoriously) crowded.) — do NOT use _____ blanks or a separate answer key.\n\n${template}`;
+      return `Provide the complete vocabulary study guide for the English word/phrase "${target}" in this exact readable Markdown format (NO JSON, NO code fences (\`\`\`), NO # / ## / ### headings, NO bold (**) around metadata labels, NO intro/outro commentary, NO --- horizontal rules, and omit "=== NEXT WORD ===" since this is a single word). Use Traditional Chinese written form (書面語) only. ALWAYS start the vocabulary headword with a lowercase letter (e.g., "complimentary" (NOT "Complimentary"), "notoriously", "take advantage of") — never capitalize the first letter unless it is an acronym. Keep the first line on ONE single line with standard ASCII outer parentheses and NO nested parentheses inside (use "；" or "/" instead, e.g., notoriously (眾所周知地；用於負面事物 / 臭名昭著地)). Keep Pronunciation:, Part of Speech:, English Level:, and Formality Level: each on ONE single plain line with NO bullet prefix, NO bold (**), and NO mid-line line breaks. Always follow the EXACT fixed section order below, never split one entry across separate blocks, keep every Markdown table row on ONE single line with header + |---|---| separator, and finish the entry completely through Practice Exercise (練習). Always include the UK IPA pronunciation with stress marks and syllable dots (e.g., Pronunciation: /ˈsteɪkˌhəʊl.dər/), CEFR English Level (A1–C2), Related Word Forms (v., n., adj., adv., etc.), Different Tenses whenever the word is or can be used as a verb, Common Collocations, and Common Mistakes. Strictly separate Meaning, Sample Sentence Topics, and Sample Sentences: put ONLY concise definitions under Meaning:, leave one blank line before "Sample Sentences", write each usage group on its own NON-bullet line starting with "Topic: " (never put examples on the Topic: line), and put each sample sentence on a "* " line followed by its Chinese translation in ASCII parentheses "(...)" on the next line with NO bullet. In Practice Exercise (練習), always write the correct answer inline right before the parenthesised choices (e.g., * The city is notoriously (notorious / notoriously) crowded.) — do NOT use _____ blanks or a separate answer key.\n\n${template}`;
     }
 
     function buildLiveRichDictEntry(entry, existingLocal = null, opts = {}) {
-      const wordStr = String(entry?.word || existingLocal?.en || '').trim();
+      const wordStr = normalizeVocabLower(entry?.word || existingLocal?.en || '');
       const rawMeanings = Array.isArray(entry?.meanings) ? entry.meanings : [];
       const posList = [];
       rawMeanings.forEach(m => {
