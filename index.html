@@ -732,8 +732,8 @@
           <button data-tab="bank" type="button" class="nav-tab mobile-nav-item"><span>Word Bank</span></button>
           <button data-tab="notes" type="button" class="nav-tab mobile-nav-item"><span>Notes</span><span id="notesBadgeMob" class="hidden px-1.5 py-0.5 rounded-full text-xs font-semibold tabular-nums tone-muted-badge">0</span></button>
           <button data-tab="distinguish" type="button" class="nav-tab mobile-nav-item"><span>Synonyms Distinguish</span></button>
-          <button data-tab="unprepared" type="button" class="nav-tab mobile-nav-item"><span>Unprepared</span><span id="unpreparedBadgeMob" class="hidden px-1.5 py-0.5 rounded-full text-xs font-semibold tabular-nums tone-muted-badge">0</span></button>
           <button data-tab="antonyms" type="button" class="nav-tab mobile-nav-item"><span>Antonyms Testing</span></button>
+          <button data-tab="unprepared" type="button" class="nav-tab mobile-nav-item"><span>Unprepared</span><span id="unpreparedBadgeMob" class="hidden px-1.5 py-0.5 rounded-full text-xs font-semibold tabular-nums tone-muted-badge">0</span></button>
         </div>
       </div>
     </div>
@@ -778,14 +778,14 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></svg>
         <span>Synonyms Distinguish</span>
       </button>
+      <button data-tab="antonyms" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16V4m0 0L3 8m4-4 4 4"/><path d="M17 8v12m0 0 4-4m-4 4-4-4"/></svg>
+        <span>Antonyms Testing</span>
+      </button>
       <button data-tab="unprepared" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
         <span>Unprepared</span>
         <span id="unpreparedBadge" class="hidden px-1.5 py-0.5 rounded-full text-xs font-semibold tabular-nums tone-muted-badge">0</span>
-      </button>
-      <button data-tab="antonyms" type="button" class="nav-tab rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16V4m0 0L3 8m4-4 4 4"/><path d="M17 8v12m0 0 4-4m-4 4-4-4"/></svg>
-        <span>Antonyms Testing</span>
       </button>
       <div class="ml-auto hidden sm:flex items-center gap-3 text-xs text-[var(--muted-foreground)] shrink-0 pl-2">
         <span id="headerStreak" class="tabular-nums">Streak: 0</span>
@@ -5059,7 +5059,7 @@
     let activeSection = 'wordwise';
     let dictReturnContext = null;
     const SECTION_META = {
-      wordwise:          { title: 'WordWise', label: 'Main WordWise', subtitle: 'Quiz · Practice · Active Recall · Pronunciation · Dictionary · Notes · Synonyms Distinguish · Unprepared · Antonyms Testing', colorVar: '--tone-teal' },
+      wordwise:          { title: 'WordWise', label: 'Main WordWise', subtitle: 'Quiz · Practice · Active Recall · Pronunciation · Dictionary · Notes · Synonyms Distinguish · Antonyms Testing · Unprepared', colorVar: '--tone-teal' },
       proficiency:       { title: 'Language Proficiency', label: 'Language Proficiency Exercises', subtitle: 'Proofreading · Open/Summary Cloze · Word Formation · Sentence Transformation · Register & Tone', colorVar: '--tone-indigo' },
       prepositions:      { title: 'Preposition Practices', label: 'Preposition Practices', subtitle: 'Dependent Prepositions · Collocations · Phrasal Verbs · Time & Place', colorVar: '--tone-copper' },
       grammar:           { title: 'Grammar Practices', label: 'Grammar Practices', subtitle: 'Tenses · Conditionals · Passive & Participles · Clauses · Inversion · Agreement', colorVar: '--tone-plum' },
