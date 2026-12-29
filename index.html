@@ -3581,6 +3581,10 @@
           name: String(f.name || 'Imported Batch').trim() || 'Imported Batch',
           wordIds: Array.isArray(f.wordIds) ? [...new Set(f.wordIds.filter(x => typeof x === 'string' && x))] : [],
           targetFolderId: f.targetFolderId ? String(f.targetFolderId) : null,
+          originFolderName: f.originFolderName ? String(f.originFolderName).trim() : '',
+          wordOriginFolders: (f.wordOriginFolders && typeof f.wordOriginFolders === 'object' && !Array.isArray(f.wordOriginFolders))
+            ? Object.fromEntries(Object.entries(f.wordOriginFolders).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [String(k), [...new Set(v.filter(x => typeof x === 'string' && x))]]))
+            : {},
           userRenamed: f.userRenamed === true,
           createdAt: Number(f.createdAt) || Date.now(),
           updatedAt: Number(f.updatedAt || f.createdAt) || Date.now()
@@ -3594,22 +3598,24 @@
         merged.folders.push({ id: 'favorites', name: 'Favorites', createdAt: 0, updatedAt: 0, wordIds: [] });
       }
       // Clean tombstoned / empty unpreparedFolders and ensure referenced custom words carry unprepared=true
+      let unpRefSet = new Set();
       if (merged.unpreparedFolders.length) {
         const delWords = merged.deletedIds.words || {};
         merged.unpreparedFolders = merged.unpreparedFolders.map(uf => ({
           ...uf,
           wordIds: uf.wordIds.filter(id => !delWords[id])
         })).filter(uf => uf.wordIds.length > 0);
-        const unpRefSet = new Set(merged.unpreparedFolders.flatMap(uf => uf.wordIds));
+        unpRefSet = new Set(merged.unpreparedFolders.flatMap(uf => uf.wordIds));
         merged.customWords.forEach(w => {
           if (w && unpRefSet.has(w.id)) w.unprepared = true;
         });
       }
-      // Sync missedIds into Incorrect Words folder (skipping tombstoned words)
+      // Sync missedIds into Incorrect Words folder (skipping tombstoned or unprepared words)
       const inc = merged.folders.find(f => f.id === 'incorrect');
       if (inc && Array.isArray(merged.stats.missedIds)) {
         merged.stats.missedIds.forEach(id => {
           if (merged.deletedIds.words && merged.deletedIds.words[id]) return;
+          if (unpRefSet.has(id)) return;
           if (!inc.wordIds.includes(id)) inc.wordIds.push(id);
           if (!merged.wordMeta[id]) {
             merged.wordMeta[id] = { addedAt: Date.now(), firstAttemptCorrect: false, quizAttempts: 1, quizWrongCount: 1, quizCorrectCount: 0, lastWrongAt: Date.now(), recallHistory: [], u: Date.now() };
@@ -4141,16 +4147,32 @@
         const incomingIds = (Array.isArray(uf.wordIds) ? uf.wordIds : []).map(mapWordId).filter(wid => !del.words[wid]);
         if (!incomingIds.length) return;
         const cur = ufMap.get(uf.id);
+        const normOrigins = (obj) => {
+          const outObj = {};
+          if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+            Object.entries(obj).forEach(([wid, arr]) => {
+              if (Array.isArray(arr)) outObj[mapWordId(wid)] = [...new Set(arr.filter(x => typeof x === 'string' && x))];
+            });
+          }
+          return outObj;
+        };
         if (!cur) {
-          ufMap.set(uf.id, { ...uf, wordIds: [...new Set(incomingIds)], updatedAt: ufTs });
+          ufMap.set(uf.id, { ...uf, wordIds: [...new Set(incomingIds)], originFolderName: uf.originFolderName || '', wordOriginFolders: normOrigins(uf.wordOriginFolders), updatedAt: ufTs });
         } else {
           const curTs = Number(cur.updatedAt || cur.createdAt || 0);
           const mergedIds = [...new Set([...cur.wordIds.filter(wid => !del.words[wid]), ...incomingIds])];
+          const mergedOrigins = normOrigins(cur.wordOriginFolders);
+          const incOrigins = normOrigins(uf.wordOriginFolders);
+          Object.entries(incOrigins).forEach(([wid, arr]) => {
+            mergedOrigins[wid] = [...new Set([...(mergedOrigins[wid] || []), ...arr])];
+          });
           ufMap.set(uf.id, {
             ...cur,
             name: (ufTs > curTs && uf.name) ? uf.name : cur.name,
             userRenamed: Boolean(cur.userRenamed || uf.userRenamed),
             targetFolderId: cur.targetFolderId || uf.targetFolderId || null,
+            originFolderName: cur.originFolderName || uf.originFolderName || '',
+            wordOriginFolders: mergedOrigins,
             wordIds: mergedIds,
             updatedAt: Math.max(curTs, ufTs)
           });
@@ -4978,6 +5000,13 @@
       unpreparedFolderFormMode = null;
       unpreparedFolderFormValue = '';
       unpreparedFolderFormTargetId = null;
+      unpreparedMovePanelOpen = false;
+      unpreparedMoveTab = 'folders';
+      unpreparedMoveSource = 'saved';
+      unpreparedMoveSearch = '';
+      unpreparedMoveDestId = '';
+      unpreparedMoveNewName = '';
+      unpreparedMoveSelectedIds = new Set();
       notesSearch = '';
       editingNoteId = null;
       pendingDeleteNoteId = null;
@@ -5181,6 +5210,13 @@
     let unpreparedFolderFormMode = null; // null | 'rename' | 'delete'
     let unpreparedFolderFormValue = '';
     let unpreparedFolderFormTargetId = null;
+    let unpreparedMovePanelOpen = false;
+    let unpreparedMoveTab = 'folders'; // 'folders' | 'words'
+    let unpreparedMoveSource = 'saved'; // 'saved' | 'all'
+    let unpreparedMoveSearch = '';
+    let unpreparedMoveDestId = '';
+    let unpreparedMoveNewName = '';
+    let unpreparedMoveSelectedIds = new Set();
     let folderFormMode = null; // null | 'new' | 'rename' | 'delete'
     let folderFormValue = '';
     let notesSearch = '';
@@ -5615,7 +5651,7 @@
         unpreparedFolderFormTargetId = null;
       }
     }
-    function createUnpreparedFolderBatch(wordIds, { name = '', targetFolderId = null } = {}) {
+    function createUnpreparedFolderBatch(wordIds, { name = '', targetFolderId = null, originFolderName = '', wordOriginFolders = null, userRenamed = false } = {}) {
       const ids = [...new Set((Array.isArray(wordIds) ? wordIds : []).filter(id => id && getWordById(id)))];
       if (!ids.length) return null;
       const now = Date.now();
@@ -5648,7 +5684,9 @@
         name: finalName,
         wordIds: ids,
         targetFolderId: targetFolderId || null,
-        userRenamed: false,
+        originFolderName: String(originFolderName || '').trim(),
+        wordOriginFolders: (wordOriginFolders && typeof wordOriginFolders === 'object') ? { ...wordOriginFolders } : {},
+        userRenamed: Boolean(userRenamed),
         createdAt: now,
         updatedAt: now
       };
@@ -5679,6 +5717,16 @@
       const targetFid = (cw && cw.pendingFolderId) || (ownerUf && ownerUf.targetFolderId) || null;
       if (targetFid && state.folders.some(f => f.id === targetFid)) {
         addWordToFolder(wordId, targetFid, true);
+      }
+      if (ownerUf && ownerUf.wordOriginFolders && Array.isArray(ownerUf.wordOriginFolders[wordId])) {
+        ownerUf.wordOriginFolders[wordId].forEach(origFid => {
+          if (state.folders.some(f => f.id === origFid)) addWordToFolder(wordId, origFid, true);
+        });
+        delete ownerUf.wordOriginFolders[wordId];
+      }
+      if (ownerUf && ownerUf.originFolderName) {
+        const origF = findOrCreatePreparedFolderByName(ownerUf.originFolderName);
+        addWordToFolder(wordId, origF.id, true);
       }
       (state.unpreparedFolders || []).forEach(uf => {
         if (uf && Array.isArray(uf.wordIds) && uf.wordIds.includes(wordId)) {
@@ -5747,16 +5795,41 @@
     }
     function deleteUnpreparedWord(wordId, ufId = null, { silent = false } = {}) {
       const wObj = getWordById(wordId);
+      const isBuiltIn = BASE_VOCAB.some(b => b.id === wordId);
+      const now = Date.now();
+      if (isBuiltIn) {
+        const cw = (state.customWords || []).find(w => w && w.id === wordId);
+        if (cw) { cw.unprepared = false; cw.updatedAt = now; }
+        (state.unpreparedFolders || []).forEach(uf => {
+          if ((uf.wordIds || []).includes(wordId)) {
+            uf.wordIds = uf.wordIds.filter(x => x !== wordId);
+            if (uf.wordOriginFolders) delete uf.wordOriginFolders[wordId];
+            uf.updatedAt = now;
+          }
+        });
+        cleanupUnpreparedFolders();
+        if (!silent) {
+          getQuizFolderState(true);
+          if (!quiz.word && getPreparedWords().length > 0) buildQuestion(null, false);
+          saveState({ immediate: true, allowEmptyOverwrite: true });
+          showToast(wObj ? `Removed “${wObj.en}” from Unprepared (kept in Word Bank)` : 'Removed from Unprepared (kept in Word Bank)');
+          render();
+        }
+        return;
+      }
       state.customWords = (state.customWords || []).filter(w => w.id !== wordId);
       recordTombstone('words', wordId);
       delete state.srs[wordId];
       delete state.wordMeta[wordId];
-      const now = Date.now();
       (state.folders || []).forEach(f => {
         if ((f.wordIds || []).includes(wordId)) { f.wordIds = f.wordIds.filter(x => x !== wordId); f.updatedAt = now; }
       });
       (state.unpreparedFolders || []).forEach(uf => {
-        if ((uf.wordIds || []).includes(wordId)) { uf.wordIds = uf.wordIds.filter(x => x !== wordId); uf.updatedAt = now; }
+        if ((uf.wordIds || []).includes(wordId)) {
+          uf.wordIds = uf.wordIds.filter(x => x !== wordId);
+          if (uf.wordOriginFolders) delete uf.wordOriginFolders[wordId];
+          uf.updatedAt = now;
+        }
       });
       if (dictWordId === wordId) dictWordId = getAllWords()[0]?.id || '';
       cleanupUnpreparedFolders();
@@ -5778,6 +5851,126 @@
       saveState({ immediate: true, allowEmptyOverwrite: true });
       showToast(`Deleted unprepared folder "${uf.name}" (${ids.length} word(s))`);
       render();
+    }
+    function moveWordsToUnprepared(wordIds, { targetUnpFolderId = null, folderName = '', sourceFolderId = null, removeSourceFolder = false, reuseBySource = false, silent = false } = {}) {
+      const ids = [...new Set((Array.isArray(wordIds) ? wordIds : []).filter(id => id && getWordById(id) && !isWordUnprepared(id)))];
+      if (!ids.length) {
+        if (!silent) showToast('No prepared words to move to Unprepared');
+        return null;
+      }
+      const now = Date.now();
+      const originMap = {};
+      ids.forEach(wid => {
+        originMap[wid] = state.folders.filter(f => (f.wordIds || []).includes(wid)).map(f => f.id);
+        state.folders.forEach(f => {
+          if ((f.wordIds || []).includes(wid)) {
+            f.wordIds = f.wordIds.filter(x => x !== wid);
+            f.updatedAt = now;
+            setFolderWordState(f.id, wid, false);
+          }
+        });
+        const cw = (state.customWords || []).find(w => w && w.id === wid);
+        if (cw) {
+          cw.unprepared = true;
+          cw.updatedAt = now;
+        }
+      });
+      const srcFolder = sourceFolderId ? state.folders.find(f => f.id === sourceFolderId) : null;
+      const isCustomSrcFolder = !!(srcFolder && srcFolder.id !== 'incorrect' && srcFolder.id !== 'favorites');
+      const existingDest = targetUnpFolderId ? (state.unpreparedFolders || []).find(u => u && u.id === targetUnpFolderId) : null;
+      const fallbackName = String(folderName || '').trim() || (srcFolder ? srcFolder.name : 'Moved from Saved Words');
+      let uf = null;
+      if (existingDest) {
+        existingDest.wordIds = [...new Set([...(existingDest.wordIds || []), ...ids])];
+        if (!existingDest.wordOriginFolders || typeof existingDest.wordOriginFolders !== 'object') existingDest.wordOriginFolders = {};
+        Object.entries(originMap).forEach(([wid, arr]) => {
+          existingDest.wordOriginFolders[wid] = [...new Set([...(existingDest.wordOriginFolders[wid] || []), ...arr])];
+        });
+        existingDest.updatedAt = now;
+        uf = existingDest;
+      } else if (reuseBySource) {
+        const match = (state.unpreparedFolders || []).find(u => u && !u.userRenamed && (
+          srcFolder ? (u.targetFolderId === srcFolder.id) : (u.name === fallbackName)
+        ));
+        if (match) {
+          match.wordIds = [...new Set([...(match.wordIds || []), ...ids])];
+          if (!match.wordOriginFolders || typeof match.wordOriginFolders !== 'object') match.wordOriginFolders = {};
+          Object.entries(originMap).forEach(([wid, arr]) => {
+            match.wordOriginFolders[wid] = [...new Set([...(match.wordOriginFolders[wid] || []), ...arr])];
+          });
+          match.updatedAt = now;
+          uf = match;
+        } else {
+          uf = createUnpreparedFolderBatch(ids, {
+            name: fallbackName,
+            targetFolderId: srcFolder ? srcFolder.id : null,
+            wordOriginFolders: originMap
+          });
+        }
+      } else if (removeSourceFolder && isCustomSrcFolder) {
+        uf = createUnpreparedFolderBatch(ids, {
+          name: String(folderName || '').trim() || srcFolder.name,
+          targetFolderId: null,
+          originFolderName: srcFolder.name,
+          wordOriginFolders: originMap,
+          userRenamed: true
+        });
+        state.folders = state.folders.filter(f => f.id !== srcFolder.id);
+        recordTombstone('folders', srcFolder.id);
+        if (selectedFolderId === srcFolder.id) selectedFolderId = ALL_SAVED_ID;
+      } else {
+        uf = createUnpreparedFolderBatch(ids, {
+          name: String(folderName || '').trim() || (srcFolder ? srcFolder.name : ''),
+          targetFolderId: srcFolder ? srcFolder.id : null,
+          wordOriginFolders: originMap,
+          userRenamed: Boolean(String(folderName || '').trim())
+        });
+      }
+      ids.forEach(wid => { if (unpreparedMoveSelectedIds && unpreparedMoveSelectedIds.has(wid)) unpreparedMoveSelectedIds.delete(wid); });
+      getQuizFolderState(false);
+      if (quiz.word && isWordUnprepared(quiz.word.id)) buildQuestion(null, false);
+      recall.queue = (recall.queue || []).filter(id => !isWordUnprepared(id));
+      if (recall.currentId && isWordUnprepared(recall.currentId)) {
+        recall.currentId = null;
+        recall.revealed = false;
+        recall.sessionDone = false;
+      }
+      saveState({ immediate: true, allowEmptyOverwrite: true });
+      if (!silent) {
+        const label = ids.length === 1 ? `“${getWordById(ids[0])?.en || 'word'}”` : `${ids.length} word(s)`;
+        showToast(`Moved ${label} to Unprepared (“${uf?.name || 'Batch'}”)`);
+        render();
+      }
+      return uf;
+    }
+    function moveFolderToUnprepared(folderId, { targetUnpFolderId = null, silent = false } = {}) {
+      if (folderId === ALL_SAVED_ID) {
+        const ids = getAllSavedWordIds();
+        if (!ids.length) {
+          if (!silent) showToast('No saved words to move to Unprepared');
+          return null;
+        }
+        return moveWordsToUnprepared(ids, {
+          targetUnpFolderId,
+          folderName: targetUnpFolderId ? '' : 'Saved Words · ' + fmtTime(Date.now()),
+          silent
+        });
+      }
+      const f = state.folders.find(x => x && x.id === folderId);
+      if (!f) return null;
+      const ids = getFolderWords(f.id);
+      if (!ids.length) {
+        if (!silent) showToast(`Folder “${f.name}” has no prepared words to move`);
+        return null;
+      }
+      const isCustom = f.id !== 'incorrect' && f.id !== 'favorites';
+      return moveWordsToUnprepared(ids, {
+        targetUnpFolderId,
+        folderName: f.name,
+        sourceFolderId: f.id,
+        removeSourceFolder: isCustom && !targetUnpFolderId,
+        silent
+      });
     }
 
     const getDeckWords = (allowUnprepared = false) => {
@@ -7977,7 +8170,7 @@
         { id: 'mixed', label: 'Mixed' }, { id: 'en-zh', label: 'EN → 中文' },
         { id: 'zh-en', label: '中文 → EN' }, { id: 'en-def', label: 'EN → Def' }
       ];
-      const incCount = (state.folders.find(f => f.id === 'incorrect')?.wordIds || []).length;
+      const incCount = getFolderWords('incorrect').length;
       const modeVerbTitle = isPractice ? 'Practice' : 'Quiz';
       const modeVerbGerund = isPractice ? 'Practicing' : 'Quizzing';
 
@@ -12850,6 +13043,7 @@
               <button id="practiceFolderBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border text-xs font-semibold btn-tone btn-tone-practice ${activeIds.length === 0 ? 'opacity-50' : ''}">${selectedFolderId === ALL_SAVED_ID ? 'Practice all saved' : 'Practice this folder'} (${activeIds.length})</button>
               <button id="recallFolderBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border text-xs font-semibold ${activeIds.length === 0 ? 'opacity-50' : 'hover:opacity-95'}"
                 style="background: color-mix(in srgb, var(--tone-amber) 18%, var(--card)); border-color: color-mix(in srgb, var(--tone-amber) 50%, var(--border)); color: var(--tone-amber);">Recall this folder (${activeIds.length})</button>
+              <button id="moveFolderToUnpreparedBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border text-xs font-semibold btn-tone btn-tone-unprepared ${activeIds.length === 0 ? 'opacity-50' : ''}">${selectedFolderId === ALL_SAVED_ID ? 'Move all to Unprepared' : 'Move folder to Unprepared'} (${activeIds.length})</button>
             </div>
           </div>
           <div class="flex flex-col sm:flex-row gap-2">
@@ -12916,6 +13110,7 @@
                     ${folderBtnHtml(w.id)}
                     <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-dict">Dictionary →</button>
                     <button type="button" data-quiz-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-quiz">Quiz</button>
+                    <button type="button" data-move-word-unprepared="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-unprepared" title="Move word to Unprepared">→ Unprepared</button>
                     <button type="button" data-rm-from-folder="${esc(w.id)}" class="px-2 py-1 rounded-lg border border-[var(--border)] text-xs text-[var(--muted-foreground)] hover:text-[var(--error)]" title="Remove">✕</button>
                   </div>
                 </div>
@@ -15564,6 +15759,145 @@
       const totalCount = totalWordIds.length;
       const q = unpreparedSearch.trim().toLowerCase();
 
+      if (unpreparedMoveDestId && !unpFolders.some(u => u.id === unpreparedMoveDestId)) {
+        unpreparedMoveDestId = '';
+      }
+      if (unpreparedMoveSelectedIds && unpreparedMoveSelectedIds.size) {
+        [...unpreparedMoveSelectedIds].forEach(id => {
+          if (!getWordById(id) || isWordUnprepared(id)) unpreparedMoveSelectedIds.delete(id);
+        });
+      }
+
+      const movableFolders = state.folders
+        .map(f => ({ f, count: getFolderWords(f.id).length, isBuiltIn: f.id === 'incorrect' || f.id === 'favorites' }))
+        .filter(item => item.count > 0);
+      const savedPrepIds = getAllSavedWordIds();
+      const allPrepWords = getPreparedWords();
+      const savedPrepWords = savedPrepIds.map(id => getWordById(id)).filter(Boolean);
+
+      let movePanelHtml = '';
+      if (unpreparedMovePanelOpen) {
+        const destOptionsHtml = (emptyLabel) =>
+          `<option value="" ${unpreparedMoveDestId === '' ? 'selected' : ''}>${esc(emptyLabel)}</option>` +
+          unpFolders.map(u => `<option value="${esc(u.id)}" ${unpreparedMoveDestId === u.id ? 'selected' : ''}>${esc(emptyLabel.startsWith('Keep') ? 'Merge into: ' : 'Add to: ')}${esc(u.name)} (${getUnpreparedFolderWords(u.id).length})</option>`).join('');
+
+        let tabBodyHtml = '';
+        if (unpreparedMoveTab === 'folders') {
+          const allSavedRowHtml = savedPrepIds.length > 0 ? `
+            <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0 flex flex-wrap items-center gap-2">
+                <span class="text-sm font-semibold">All Saved Words</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums tone-muted-badge">${savedPrepIds.length}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] border border-[var(--border)] text-[var(--muted-foreground)]">Combined</span>
+              </div>
+              <button type="button" data-unp-move-home-folder="${esc(ALL_SAVED_ID)}" class="px-2.5 py-1 rounded-lg border text-xs font-semibold btn-tone btn-tone-unprepared shrink-0">Move All →</button>
+            </div>` : '';
+          const homeRowsHtml = movableFolders.map(({ f, count, isBuiltIn }) => `
+            <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0 flex flex-wrap items-center gap-2">
+                <span class="text-sm font-semibold break-words">${esc(f.name)}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums tone-muted-badge">${count}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] border border-[var(--border)] text-[var(--muted-foreground)]">${isBuiltIn ? 'Built-in' : 'Custom folder'}</span>
+              </div>
+              <button type="button" data-unp-move-home-folder="${esc(f.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-semibold btn-tone btn-tone-unprepared shrink-0">Move Folder →</button>
+            </div>`).join('');
+          tabBodyHtml = `
+            <div class="space-y-2.5">
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <label for="unpMoveDestSelect" class="font-medium text-[var(--muted-foreground)] shrink-0">Destination:</label>
+                <select id="unpMoveDestSelect" class="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs">
+                  ${destOptionsHtml('Keep as separate Unprepared folder')}
+                </select>
+              </div>
+              ${(movableFolders.length > 0 || savedPrepIds.length > 0) ? `
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 divide-y divide-[var(--border)] max-h-[260px] overflow-y-auto">
+                  ${allSavedRowHtml}
+                  ${homeRowsHtml}
+                </div>` : `
+                <div class="rounded-xl border border-dashed border-[var(--border)] bg-[var(--card)] px-3.5 py-5 text-center text-xs text-[var(--muted-foreground)]">
+                  No Home folders currently contain prepared words. Switch to <strong>Move Words</strong> to pick from all prepared words in your Word Bank.
+                </div>`}
+            </div>`;
+        } else {
+          const sourcePool = unpreparedMoveSource === 'all' ? allPrepWords : savedPrepWords;
+          const mq = unpreparedMoveSearch.trim().toLowerCase();
+          const matchedWords = (mq ? sourcePool.filter(w => matchesDictQuery(w, mq)) : sourcePool).slice(0, 80);
+          const totalMatches = mq ? sourcePool.filter(w => matchesDictQuery(w, mq)).length : sourcePool.length;
+          const selCount = unpreparedMoveSelectedIds.size;
+          tabBodyHtml = `
+            <div class="space-y-2.5">
+              <div class="flex flex-col sm:flex-row gap-2 text-xs">
+                <select id="unpMoveWordDestSelect" aria-label="Destination Unprepared folder" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs">
+                  ${destOptionsHtml('New Unprepared folder')}
+                </select>
+                ${unpreparedMoveDestId === '' ? `
+                  <input id="unpMoveNewFolderName" type="text" value="${esc(unpreparedMoveNewName)}" maxlength="80" placeholder="Optional folder name (e.g. Review Batch)"
+                    class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs" />` : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <button type="button" data-unp-move-source="saved" aria-pressed="${unpreparedMoveSource === 'saved' ? 'true' : 'false'}"
+                  class="px-2.5 py-1 rounded-lg border font-medium"
+                  style="${unpreparedMoveSource === 'saved' ? 'border-color: var(--tone-slate); background: color-mix(in srgb, var(--tone-slate) 20%, var(--card)); color: var(--foreground);' : 'border-color: var(--border); background: var(--card); color: var(--muted-foreground);'}">Saved Words (${savedPrepWords.length})</button>
+                <button type="button" data-unp-move-source="all" aria-pressed="${unpreparedMoveSource === 'all' ? 'true' : 'false'}"
+                  class="px-2.5 py-1 rounded-lg border font-medium"
+                  style="${unpreparedMoveSource === 'all' ? 'border-color: var(--tone-slate); background: color-mix(in srgb, var(--tone-slate) 20%, var(--card)); color: var(--foreground);' : 'border-color: var(--border); background: var(--card); color: var(--muted-foreground);'}">All Prepared Words (${allPrepWords.length})</button>
+              </div>
+              <input id="unpMoveWordSearchInput" type="search" value="${esc(unpreparedMoveSearch)}" placeholder="Search prepared words to move..."
+                class="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-sm" />
+              ${matchedWords.length > 0 ? `
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] divide-y divide-[var(--border)] max-h-[280px] overflow-y-auto">
+                  ${matchedWords.map(w => {
+                    const checked = unpreparedMoveSelectedIds.has(w.id);
+                    return `<div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                      <label class="flex items-start gap-2 min-w-0 flex-1 cursor-pointer">
+                        <input type="checkbox" data-unp-pick-word="${esc(w.id)}" ${checked ? 'checked' : ''} class="mt-0.5 accent-[var(--primary)] shrink-0" />
+                        <span class="min-w-0">
+                          <span class="flex flex-wrap items-center gap-1.5">
+                            <strong class="text-sm font-semibold text-[var(--foreground)]">${esc(w.en)}</strong>
+                            <span class="px-1.5 py-0.5 rounded tone-muted-badge text-[10px]">${esc(w.pos || 'word')}</span>
+                          </span>
+                          <span class="block text-[11px] text-[var(--muted-foreground)] truncate">${esc(zh(w))}</span>
+                        </span>
+                      </label>
+                      <button type="button" data-unp-quick-move-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold btn-tone btn-tone-unprepared shrink-0">+ Move</button>
+                    </div>`;
+                  }).join('')}
+                </div>
+                ${totalMatches > 80 ? `<p class="text-[11px] text-[var(--muted-foreground)]">Showing first 80 of ${totalMatches} matching words — type to narrow down.</p>` : ''}` : `
+                <div class="rounded-xl border border-dashed border-[var(--border)] bg-[var(--card)] px-3.5 py-5 text-center text-xs text-[var(--muted-foreground)]">
+                  ${sourcePool.length === 0 ? (unpreparedMoveSource === 'saved' ? 'No prepared words in Saved Words yet — try <strong>All Prepared Words</strong>.' : 'All words are already in Unprepared.') : 'No prepared words match your search.'}
+                </div>`}
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                <span id="unpMoveSelectedSummary" class="text-[var(--muted-foreground)] tabular-nums">${selCount} selected</span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button id="unpClearMoveSelectionBtn" type="button" ${selCount === 0 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium ${selCount === 0 ? 'opacity-50' : ''}">Clear</button>
+                  <button id="unpMoveSelectedWordsBtn" type="button" ${selCount === 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-semibold ${selCount === 0 ? 'opacity-50' : ''}" style="background: var(--primary); color: var(--primary-foreground);">Move Selected (${selCount})</button>
+                </div>
+              </div>
+            </div>`;
+        }
+
+        movePanelHtml = `
+          <div id="unpreparedMovePanel" class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-3 anim-pop">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="text-sm font-semibold">Move Folders or Words to Unprepared</h3>
+                <p class="text-[11px] text-[var(--muted-foreground)]">Moved items stay visible in Dictionary &amp; Practice and are hidden from Quiz, Active Recall &amp; Word Bank until released.</p>
+              </div>
+              <button id="closeUnpMovePanelBtn" type="button" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] shrink-0" aria-label="Close move panel">✕</button>
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <button type="button" data-unp-move-tab="folders" aria-pressed="${unpreparedMoveTab === 'folders' ? 'true' : 'false'}"
+                class="px-3 py-1.5 rounded-lg border font-semibold"
+                style="${unpreparedMoveTab === 'folders' ? 'border-color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, var(--card)); color: var(--primary);' : 'border-color: var(--border); background: var(--card); color: var(--muted-foreground);'}">Move Folders (${movableFolders.length})</button>
+              <button type="button" data-unp-move-tab="words" aria-pressed="${unpreparedMoveTab === 'words' ? 'true' : 'false'}"
+                class="px-3 py-1.5 rounded-lg border font-semibold"
+                style="${unpreparedMoveTab === 'words' ? 'border-color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, var(--card)); color: var(--primary);' : 'border-color: var(--border); background: var(--card); color: var(--muted-foreground);'}">Move Words (${allPrepWords.length})</button>
+            </div>
+            ${tabBodyHtml}
+          </div>`;
+      }
+
       const folderChipsHtml = unpFolders.length > 0 ? `
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-xs">
           <button type="button" data-select-unprepared-folder="${esc(ALL_UNPREPARED_ID)}" aria-pressed="${selectedUnpreparedFolderId === ALL_UNPREPARED_ID ? 'true' : 'false'}"
@@ -15599,7 +15933,7 @@
         const delCnt = getUnpreparedFolderWords(formTarget.id).length;
         inlineFormHtml = `
           <div class="rounded-xl border tone-error p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs anim-pop">
-            <span>Delete unprepared folder “<strong>${esc(formTarget.name)}</strong>” and its <strong>${delCnt} word${delCnt === 1 ? '' : 's'}</strong>? This cannot be undone.</span>
+            <span>Delete unprepared folder “<strong>${esc(formTarget.name)}</strong>” and remove its <strong>${delCnt} word${delCnt === 1 ? '' : 's'}</strong>? Built-in words stay safely in Word Bank.</span>
             <div class="flex flex-wrap items-center gap-1.5">
               <button id="confirmDeleteUnpreparedFolderBtn" type="button" class="px-3 py-1.5 rounded-lg font-semibold" style="background: var(--destructive); color: #fff;">Delete Folder</button>
               <button id="cancelUnpreparedFolderFormBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium">Cancel</button>
@@ -15624,19 +15958,23 @@
                 <div class="flex flex-wrap items-center gap-2">
                   <h3 class="text-sm sm:text-base font-semibold tracking-tight break-words">${esc(uf.name)}</h3>
                   <span class="px-2 py-0.5 rounded-full text-[11px] font-medium tone-muted-badge tabular-nums">${allWords.length} word${allWords.length === 1 ? '' : 's'}</span>
-                  ${targetFolderObj ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium border border-[var(--border)] text-[var(--muted-foreground)]">→ Will save to: ${esc(targetFolderObj.name)}</span>` : ''}
+                  ${targetFolderObj ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium border border-[var(--border)] text-[var(--muted-foreground)]">→ Will save to: ${esc(targetFolderObj.name)}</span>` : (uf.originFolderName ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium border border-[var(--border)] text-[var(--muted-foreground)]">→ Will restore to: ${esc(uf.originFolderName)}</span>` : '')}
                 </div>
                 <p class="text-[11px] text-[var(--muted-foreground)] tabular-nums">Added ${esc(fmtTime(uf.createdAt))}</p>
               </div>
               <div class="flex flex-wrap items-center gap-1.5 text-xs">
                 <button type="button" data-practice-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border font-medium btn-tone btn-tone-practice">Practice Folder (${allWords.length})</button>
+                <button type="button" data-add-words-to-unp-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--tone-slate)]">+ Add Words</button>
                 <button type="button" data-rename-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--tone-slate)]">Rename</button>
                 <button type="button" data-release-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border font-semibold tone-success tone-success-text">Release Folder (${allWords.length})</button>
                 <button type="button" data-delete-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border tone-error tone-error-text font-medium">Delete</button>
               </div>
             </div>
             <div class="divide-y divide-[var(--border)]">
-              ${filteredWords.map(w => `
+              ${filteredWords.map(w => {
+                const isBuiltInWord = BASE_VOCAB.some(b => b.id === w.id);
+                const delTitle = isBuiltInWord ? 'Remove from Unprepared (keeps word in Word Bank)' : 'Delete unprepared word';
+                return `
                 <div data-unprepared-word-row="${esc(w.id)}" class="py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div class="min-w-0 space-y-1">
                     <div class="flex flex-wrap items-center gap-2">
@@ -15653,10 +15991,10 @@
                     <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border font-medium btn-tone btn-tone-dict">Dictionary →</button>
                     <button type="button" data-practice-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border font-medium btn-tone btn-tone-practice">Practice</button>
                     <button type="button" data-release-unprepared-word="${esc(w.id)}" data-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1 rounded-lg border font-semibold tone-success tone-success-text">Release</button>
-                    <button type="button" data-delete-unprepared-word="${esc(w.id)}" data-unprepared-folder="${esc(uf.id)}" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--destructive)]" title="Delete unprepared word" aria-label="Delete ${esc(w.en)}">✕</button>
+                    <button type="button" data-delete-unprepared-word="${esc(w.id)}" data-unprepared-folder="${esc(uf.id)}" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--destructive)]" title="${esc(delTitle)}" aria-label="${esc(delTitle)}: ${esc(w.en)}">✕</button>
                   </div>
-                </div>
-              `).join('')}
+                </div>`;
+              }).join('')}
             </div>
           </section>`;
       }).filter(Boolean).join('');
@@ -15669,16 +16007,18 @@
                 <h2 class="text-lg sm:text-xl font-semibold tracking-tight">Unprepared Words &amp; Folders</h2>
                 <span class="px-2 py-0.5 rounded-full text-xs font-medium border border-[var(--border)] tone-muted-badge tabular-nums">${unpFolders.length} folder${unpFolders.length === 1 ? '' : 's'} · ${totalCount} word${totalCount === 1 ? '' : 's'}</span>
               </div>
-              <p class="text-xs sm:text-sm text-[var(--muted-foreground)] max-w-2xl">Every batch of newly added or imported words is staged here first. They stay hidden from <strong>Quiz</strong>, <strong>Active Recall</strong>, and <strong>Word Bank</strong> until released, while staying fully available in <strong>Dictionary</strong> and <strong>Practice</strong>.</p>
+              <p class="text-xs sm:text-sm text-[var(--muted-foreground)] max-w-2xl">Every batch of newly added or imported words is staged here first. You can also move existing folders or words here from <strong>Saved Words</strong> or below. They stay hidden from <strong>Quiz</strong>, <strong>Active Recall</strong>, and <strong>Word Bank</strong> until released, while staying fully available in <strong>Dictionary</strong> and <strong>Practice</strong>.</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
               ${totalCount > 0 ? `<button id="practiceAllUnpreparedBtn" type="button" class="px-3 py-1.5 rounded-lg border font-semibold btn-tone btn-tone-practice">Practice All Unprepared (${totalCount})</button>` : ''}
               ${totalCount > 0 ? `<button id="releaseAllUnpreparedBtn" type="button" class="px-3 py-1.5 rounded-lg border font-semibold tone-success tone-success-text">Release All (${totalCount})</button>` : ''}
+              <button id="toggleUnpMovePanelBtn" type="button" aria-expanded="${unpreparedMovePanelOpen ? 'true' : 'false'}" class="px-3 py-1.5 rounded-lg border font-semibold btn-tone btn-tone-unprepared">${unpreparedMovePanelOpen ? 'Close Move Panel' : '+ Move from Saved / Bank'}</button>
               <button type="button" data-open-add-word="1" class="px-3 py-1.5 rounded-lg font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Add / Import Words</button>
             </div>
           </div>
           ${folderChipsHtml}
           ${inlineFormHtml}
+          ${movePanelHtml}
           ${unpFolders.length > 0 ? `
             <input id="unpreparedSearchInput" type="search" value="${esc(unpreparedSearch)}" placeholder="Search unprepared words or Chinese meanings..."
               class="w-full px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />` : ''}
@@ -15686,8 +16026,9 @@
         ${unpFolders.length === 0 ? `
           <section class="card-surface rounded-2xl p-6 sm:p-8 text-center space-y-3 anim-enter">
             <p class="text-base font-semibold text-[var(--foreground)]">No unprepared words waiting</p>
-            <p class="text-xs sm:text-sm text-[var(--muted-foreground)] max-w-md mx-auto">When you add, scan, or bulk-import new words, each batch is grouped into its own folder here so you can review it in Dictionary or Practice before releasing to Quiz and Active Recall.</p>
+            <p class="text-xs sm:text-sm text-[var(--muted-foreground)] max-w-md mx-auto">When you add, scan, or bulk-import new words, each batch is grouped into its own folder here. You can also move existing folders or words here to review in Dictionary or Practice before releasing to Quiz and Active Recall.</p>
             <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button type="button" data-open-unp-move="1" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border btn-tone btn-tone-unprepared">+ Move from Saved / Bank</button>
               <button type="button" data-open-add-word="1" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Add / Import Words</button>
               <button type="button" data-tab-switch="practice" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm font-medium hover:border-[var(--primary)]">Go to Practice</button>
             </div>
@@ -16554,6 +16895,7 @@
       const quizFBtn = document.getElementById('quizFolderBtn'); if (quizFBtn) quizFBtn.onclick = () => startFolderQuiz([selectedFolderId], false);
       const pracFBtn = document.getElementById('practiceFolderBtn'); if (pracFBtn) pracFBtn.onclick = () => startFolderPractice([selectedFolderId]);
       const recFBtn = document.getElementById('recallFolderBtn'); if (recFBtn) recFBtn.onclick = () => { activeTab = 'recall'; initRecallSession(selectedFolderId); render(); };
+      const moveFUnpBtn = document.getElementById('moveFolderToUnpreparedBtn'); if (moveFUnpBtn) moveFUnpBtn.onclick = () => moveFolderToUnprepared(selectedFolderId);
       const fsi = document.getElementById('folderSearchInput'); if (fsi) fsi.oninput = () => { const pos = fsi.selectionStart; folderSearch = fsi.value; render(); const n = document.getElementById('folderSearchInput'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
       const fSort = document.getElementById('folderSortSelect');
       if (fSort) fSort.onchange = () => { folderSortBy = fSort.value; render(); };
@@ -16579,6 +16921,12 @@
         else if (folderPosFilter.includes(val)) folderPosFilter = folderPosFilter.filter(x => x !== val);
         else folderPosFilter = [...folderPosFilter, val];
         render();
+      });
+      document.querySelectorAll('[data-move-word-unprepared]').forEach(b => b.onclick = () => {
+        moveWordsToUnprepared([b.dataset.moveWordUnprepared], {
+          sourceFolderId: selectedFolderId !== ALL_SAVED_ID ? selectedFolderId : null,
+          reuseBySource: true
+        });
       });
       document.querySelectorAll('[data-rm-from-folder]').forEach(b => b.onclick = () => { removeWordFromFolder(b.dataset.rmFromFolder, selectedFolderId); render(); });
       document.querySelectorAll('[data-toggle-hist]').forEach(b => b.onclick = () => { const id = b.dataset.toggleHist; if (expandedHistoryIds.has(id)) expandedHistoryIds.delete(id); else expandedHistoryIds.add(id); render(); });
@@ -16788,6 +17136,76 @@
       document.querySelectorAll('[data-delete-unprepared-word]').forEach(b => b.onclick = () => {
         deleteUnpreparedWord(b.dataset.deleteUnpreparedWord, b.dataset.unpreparedFolder || null);
       });
+      const toggleUnpMove = () => {
+        unpreparedMovePanelOpen = !unpreparedMovePanelOpen;
+        if (unpreparedMovePanelOpen) {
+          if (unpreparedMoveDestId && !(state.unpreparedFolders || []).some(u => u.id === unpreparedMoveDestId)) unpreparedMoveDestId = '';
+          [...unpreparedMoveSelectedIds].forEach(id => { if (!getWordById(id) || isWordUnprepared(id)) unpreparedMoveSelectedIds.delete(id); });
+        }
+        render();
+      };
+      const tumBtn = document.getElementById('toggleUnpMovePanelBtn'); if (tumBtn) tumBtn.onclick = toggleUnpMove;
+      document.querySelectorAll('[data-open-unp-move]').forEach(b => b.onclick = () => { unpreparedMovePanelOpen = true; render(); });
+      const cumBtn = document.getElementById('closeUnpMovePanelBtn'); if (cumBtn) cumBtn.onclick = () => { unpreparedMovePanelOpen = false; render(); };
+      document.querySelectorAll('[data-add-words-to-unp-folder]').forEach(b => b.onclick = () => {
+        unpreparedMovePanelOpen = true;
+        unpreparedMoveTab = 'words';
+        unpreparedMoveDestId = b.dataset.addWordsToUnpFolder || '';
+        render();
+      });
+      document.querySelectorAll('[data-unp-move-tab]').forEach(b => b.onclick = () => { unpreparedMoveTab = b.dataset.unpMoveTab; render(); });
+      document.querySelectorAll('[data-unp-move-source]').forEach(b => b.onclick = () => { unpreparedMoveSource = b.dataset.unpMoveSource; render(); });
+      const umds = document.getElementById('unpMoveDestSelect'); if (umds) umds.onchange = () => { unpreparedMoveDestId = umds.value; };
+      const umwds = document.getElementById('unpMoveWordDestSelect'); if (umwds) umwds.onchange = () => { unpreparedMoveDestId = umwds.value; render(); };
+      const umnfn = document.getElementById('unpMoveNewFolderName'); if (umnfn) umnfn.oninput = () => { unpreparedMoveNewName = umnfn.value; };
+      const umwsi = document.getElementById('unpMoveWordSearchInput');
+      if (umwsi) umwsi.oninput = () => { const pos = umwsi.selectionStart; unpreparedMoveSearch = umwsi.value; render(); const n = document.getElementById('unpMoveWordSearchInput'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+      document.querySelectorAll('[data-unp-move-home-folder]').forEach(b => b.onclick = () => {
+        moveFolderToUnprepared(b.dataset.unpMoveHomeFolder, { targetUnpFolderId: unpreparedMoveDestId || null });
+      });
+      document.querySelectorAll('[data-unp-pick-word]').forEach(cb => cb.onchange = () => {
+        const wid = cb.dataset.unpPickWord;
+        if (cb.checked) unpreparedMoveSelectedIds.add(wid);
+        else unpreparedMoveSelectedIds.delete(wid);
+        const cnt = unpreparedMoveSelectedIds.size;
+        const sumEl = document.getElementById('unpMoveSelectedSummary');
+        if (sumEl) sumEl.textContent = `${cnt} selected`;
+        const mvBtn = document.getElementById('unpMoveSelectedWordsBtn');
+        if (mvBtn) { mvBtn.disabled = cnt === 0; mvBtn.classList.toggle('opacity-50', cnt === 0); mvBtn.textContent = `Move Selected (${cnt})`; }
+        const clBtn = document.getElementById('unpClearMoveSelectionBtn');
+        if (clBtn) { clBtn.disabled = cnt === 0; clBtn.classList.toggle('opacity-50', cnt === 0); }
+      });
+      document.querySelectorAll('[data-unp-quick-move-word]').forEach(b => b.onclick = () => {
+        const wid = b.dataset.unpQuickMoveWord;
+        const creatingNew = !unpreparedMoveDestId;
+        const uf = moveWordsToUnprepared([wid], {
+          targetUnpFolderId: unpreparedMoveDestId || null,
+          folderName: creatingNew ? unpreparedMoveNewName.trim() : '',
+          silent: true
+        });
+        if (uf) {
+          if (creatingNew) { unpreparedMoveDestId = uf.id; unpreparedMoveNewName = ''; }
+          showToast(`Moved “${getWordById(wid)?.en || 'word'}” to Unprepared (“${uf.name}”)`);
+          render();
+        }
+      });
+      const umSelBtn = document.getElementById('unpMoveSelectedWordsBtn');
+      if (umSelBtn) umSelBtn.onclick = () => {
+        const ids = [...unpreparedMoveSelectedIds];
+        if (!ids.length) return;
+        const uf = moveWordsToUnprepared(ids, {
+          targetUnpFolderId: unpreparedMoveDestId || null,
+          folderName: !unpreparedMoveDestId ? unpreparedMoveNewName.trim() : ''
+        });
+        if (uf) {
+          unpreparedMoveSelectedIds.clear();
+          unpreparedMoveNewName = '';
+          unpreparedMovePanelOpen = false;
+          render();
+        }
+      };
+      const umClrBtn = document.getElementById('unpClearMoveSelectionBtn');
+      if (umClrBtn) umClrBtn.onclick = () => { unpreparedMoveSelectedIds.clear(); render(); };
       document.querySelectorAll('[data-delete-custom]').forEach(b => b.onclick = () => {
         const id = b.dataset.deleteCustom;
         state.customWords = state.customWords.filter(w => w.id !== id);
