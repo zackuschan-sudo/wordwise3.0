@@ -5007,6 +5007,7 @@
       unpreparedMoveDestId = '';
       unpreparedMoveNewName = '';
       unpreparedMoveSelectedIds = new Set();
+      collapsedUnpreparedFolderIds = new Set();
       notesSearch = '';
       editingNoteId = null;
       pendingDeleteNoteId = null;
@@ -5217,6 +5218,7 @@
     let unpreparedMoveDestId = '';
     let unpreparedMoveNewName = '';
     let unpreparedMoveSelectedIds = new Set();
+    let collapsedUnpreparedFolderIds = new Set();
     let folderFormMode = null; // null | 'new' | 'rename' | 'delete'
     let folderFormValue = '';
     let notesSearch = '';
@@ -5649,6 +5651,10 @@
         unpreparedFolderFormMode = null;
         unpreparedFolderFormValue = '';
         unpreparedFolderFormTargetId = null;
+      }
+      if (collapsedUnpreparedFolderIds && collapsedUnpreparedFolderIds.size) {
+        const live = new Set(state.unpreparedFolders.map(u => u.id));
+        [...collapsedUnpreparedFolderIds].forEach(id => { if (!live.has(id)) collapsedUnpreparedFolderIds.delete(id); });
       }
     }
     function createUnpreparedFolderBatch(wordIds, { name = '', targetFolderId = null, originFolderName = '', wordOriginFolders = null, userRenamed = false } = {}) {
@@ -8194,11 +8200,11 @@
         ];
         const preparedChipsHtml = folderChips.map(fc => {
           const selected = pf.folderIds.includes(fc.id);
-          return `<button type="button" data-quiz-folder="${esc(fc.id)}" aria-pressed="${selected ? 'true' : 'false'}" class="px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors"
+          return `<button type="button" data-quiz-folder="${esc(fc.id)}" aria-pressed="${selected ? 'true' : 'false'}" class="px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors max-w-full"
             style="${selected ? 'border-color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, var(--card)); color: var(--primary);' : 'border-color: var(--border); background: var(--background); color: var(--foreground);'}">
             ${selected ? '<span aria-hidden="true">✓</span>' : ''}
-            <span>${esc(fc.name)}</span>
-            <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums tone-muted-badge">${fc.count}</span>
+            <span class="truncate max-w-[220px]">${esc(fc.name)}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums tone-muted-badge shrink-0">${fc.count}</span>
           </button>`;
         }).join('');
         const activeDeckLabel = decks.find(d => d.id === state.deck)?.label || 'All Decks';
@@ -12936,11 +12942,11 @@
             const sr = pronTranscript[w.id];
             return `<div class="card-surface rounded-xl p-4 space-y-2.5">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div class="min-w-0">
-                  <div class="flex flex-wrap items-baseline gap-2.5">
-                    <span class="text-lg font-semibold">${esc(w.en)}</span>
-                    <span class="text-sm font-mono text-[var(--muted-foreground)]">${esc(w.ipa || '—')}</span>
-                    <span class="px-1.5 py-0.5 rounded tone-muted-badge text-xs">${esc(w.pos)}</span>
+                <div class="min-w-0 space-y-0.5">
+                  <div class="text-lg font-semibold break-words">${esc(w.en)}</div>
+                  <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span class="font-mono text-[var(--muted-foreground)]">${esc(w.ipa || '—')}</span>
+                    <span class="px-1.5 py-0.5 rounded tone-muted-badge text-[11px] font-medium">${esc(w.pos)}</span>
                   </div>
                   <div class="text-xs sm:text-sm font-medium mt-0.5" style="color: var(--primary);">${esc(zh(w))}</div>
                 </div>
@@ -13027,16 +13033,19 @@
             }).join('')}
           </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border)]">
-            <div class="space-y-0.5">
-              <div class="flex flex-wrap items-center gap-2">
-                <h3 class="text-sm sm:text-base font-semibold">${esc(getFolderName(selectedFolderId))}</h3>
+          <div class="space-y-2.5 pt-3 border-t border-[var(--border)]">
+            <div class="flex items-center gap-2 min-w-0">
+              <h3 class="text-sm sm:text-base font-semibold break-words min-w-0">${esc(getFolderName(selectedFolderId))}</h3>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-medium tone-muted-badge tabular-nums shrink-0">${activeIds.length} word${activeIds.length === 1 ? '' : 's'}</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs text-[var(--muted-foreground)] tabular-nums">Wrong 1st try: ${wrongFirstCount} · Recalled: ${recalledCount}</div>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
                 ${activeFolderObj ? `
-                  <button id="renameFolderBtn" type="button" class="px-2 py-0.5 rounded border border-[var(--border)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Rename</button>
-                  <button id="deleteFolderBtn" type="button" class="px-2 py-0.5 rounded border border-[var(--border)] text-xs text-[var(--muted-foreground)] hover:text-[var(--error)]">Delete</button>
-                ` : '<span class="px-2 py-0.5 rounded tone-muted-badge text-xs">Auto-combined</span>'}
+                  <button id="renameFolderBtn" type="button" class="px-2.5 py-1 rounded-lg border font-medium btn-tone btn-tone-slate">Rename</button>
+                  <button id="deleteFolderBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium text-[var(--muted-foreground)] hover:text-[var(--error)]">Delete</button>
+                ` : '<span class="px-2 py-0.5 rounded-md tone-muted-badge text-[11px] font-medium">Auto-combined</span>'}
               </div>
-              <div class="text-xs text-[var(--muted-foreground)] tabular-nums">${activeIds.length} word(s) · Wrong 1st try: ${wrongFirstCount} · Recalled: ${recalledCount}</div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button id="quizFolderBtn" type="button" ${activeIds.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border text-xs font-semibold btn-tone btn-tone-quiz ${activeIds.length === 0 ? 'opacity-50' : ''}">${selectedFolderId === ALL_SAVED_ID ? 'Quiz all saved' : 'Quiz this folder'} (${activeIds.length})</button>
@@ -13095,8 +13104,10 @@
                     <div class="flex flex-wrap items-center gap-2">
                       <button type="button" data-open-dict="${esc(w.id)}" class="text-base font-semibold hover:underline text-left">${esc(w.en)}</button>
                       ${speakBtnHtml(w.en, 'Hear')}
-                      <span class="text-xs font-mono text-[var(--muted-foreground)]">${esc(w.ipa || '')}</span>
-                      <span class="px-1.5 py-0.5 rounded tone-muted-badge text-xs">${esc(w.pos)}</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                      ${w.ipa ? `<span class="font-mono text-[var(--muted-foreground)]">${esc(w.ipa)}</span>` : ''}
+                      <span class="px-1.5 py-0.5 rounded tone-muted-badge text-[11px] font-medium">${esc(w.pos)}</span>
                     </div>
                     <div class="text-sm font-medium" style="color: var(--primary);">${esc(zh(w))}</div>
                     <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -15783,24 +15794,23 @@
 
         let tabBodyHtml = '';
         if (unpreparedMoveTab === 'folders') {
-          const allSavedRowHtml = savedPrepIds.length > 0 ? `
-            <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div class="min-w-0 flex flex-wrap items-center gap-2">
-                <span class="text-sm font-semibold">All Saved Words</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums tone-muted-badge">${savedPrepIds.length}</span>
-                <span class="px-1.5 py-0.5 rounded text-[10px] border border-[var(--border)] text-[var(--muted-foreground)]">Combined</span>
+          const renderMoveFolderRow = (id, name, count, typeLabel, btnLabel) => `
+            <div data-unp-move-row="${esc(id)}" class="py-3 space-y-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-sm font-semibold break-words min-w-0">${esc(name)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium tabular-nums tone-muted-badge shrink-0">${count} word${count === 1 ? '' : 's'}</span>
               </div>
-              <button type="button" data-unp-move-home-folder="${esc(ALL_SAVED_ID)}" class="px-2.5 py-1 rounded-lg border text-xs font-semibold btn-tone btn-tone-unprepared shrink-0">Move All →</button>
-            </div>` : '';
-          const homeRowsHtml = movableFolders.map(({ f, count, isBuiltIn }) => `
-            <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div class="min-w-0 flex flex-wrap items-center gap-2">
-                <span class="text-sm font-semibold break-words">${esc(f.name)}</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums tone-muted-badge">${count}</span>
-                <span class="px-1.5 py-0.5 rounded text-[10px] border border-[var(--border)] text-[var(--muted-foreground)]">${isBuiltIn ? 'Built-in' : 'Custom folder'}</span>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-medium tone-muted-badge">${esc(typeLabel)}</span>
+                <button type="button" data-unp-move-home-folder="${esc(id)}" class="px-3 py-1 rounded-lg border text-xs font-semibold btn-tone btn-tone-unprepared shrink-0">${esc(btnLabel)}</button>
               </div>
-              <button type="button" data-unp-move-home-folder="${esc(f.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-semibold btn-tone btn-tone-unprepared shrink-0">Move Folder →</button>
-            </div>`).join('');
+            </div>`;
+          const allSavedRowHtml = savedPrepIds.length > 0
+            ? renderMoveFolderRow(ALL_SAVED_ID, 'All Saved Words', savedPrepIds.length, 'Combined', 'Move All →')
+            : '';
+          const homeRowsHtml = movableFolders
+            .map(({ f, count, isBuiltIn }) => renderMoveFolderRow(f.id, f.name, count, isBuiltIn ? 'Built-in' : 'Custom folder', 'Move Folder →'))
+            .join('');
           tabBodyHtml = `
             <div class="space-y-2.5">
               <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -15935,7 +15945,7 @@
           <div class="rounded-xl border tone-error p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs anim-pop">
             <span>Delete unprepared folder “<strong>${esc(formTarget.name)}</strong>” and remove its <strong>${delCnt} word${delCnt === 1 ? '' : 's'}</strong>? Built-in words stay safely in Word Bank.</span>
             <div class="flex flex-wrap items-center gap-1.5">
-              <button id="confirmDeleteUnpreparedFolderBtn" type="button" class="px-3 py-1.5 rounded-lg font-semibold" style="background: var(--destructive); color: #fff;">Delete Folder</button>
+              <button id="confirmDeleteUnpreparedFolderBtn" type="button" class="px-3 py-1.5 rounded-lg font-semibold" style="background: var(--error); color: #fff;">Delete Folder</button>
               <button id="cancelUnpreparedFolderFormBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium">Cancel</button>
             </div>
           </div>`;
@@ -15944,6 +15954,8 @@
       const shownFolders = selectedUnpreparedFolderId === ALL_UNPREPARED_ID
         ? unpFolders
         : unpFolders.filter(uf => uf.id === selectedUnpreparedFolderId);
+      const allShownCollapsed = shownFolders.length > 0 && shownFolders.every(uf => collapsedUnpreparedFolderIds.has(uf.id));
+      const forceExpandSearch = q.length > 0;
 
       const folderCardsHtml = shownFolders.map(uf => {
         const allIds = getUnpreparedFolderWords(uf.id);
@@ -15951,51 +15963,74 @@
         const filteredWords = q ? allWords.filter(w => matchesDictQuery(w, q)) : allWords;
         if (q && filteredWords.length === 0) return '';
         const targetFolderObj = uf.targetFolderId ? state.folders.find(f => f.id === uf.targetFolderId) : null;
+        const isCollapsed = !forceExpandSearch && collapsedUnpreparedFolderIds.has(uf.id);
+        const previewText = allWords.slice(0, 4).map(w => w.en).join(' · ') + (allWords.length > 4 ? ` +${allWords.length - 4} more` : '');
+        const restorePill = targetFolderObj
+          ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium tone-muted-badge">→ Saves to: ${esc(targetFolderObj.name)}</span>`
+          : (uf.originFolderName
+            ? (uf.originFolderName.toLowerCase() !== uf.name.toLowerCase()
+              ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium tone-muted-badge">→ Restores to: ${esc(uf.originFolderName)}</span>`
+              : `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium tone-muted-badge">Restores to Home folder</span>`)
+            : '');
         return `
           <section data-unprepared-folder-card="${esc(uf.id)}" class="card-surface rounded-2xl p-4 sm:p-5 space-y-3 anim-enter">
-            <div class="flex flex-wrap items-start justify-between gap-2.5 pb-3 border-b border-[var(--border)]">
-              <div class="min-w-0 space-y-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <h3 class="text-sm sm:text-base font-semibold tracking-tight break-words">${esc(uf.name)}</h3>
-                  <span class="px-2 py-0.5 rounded-full text-[11px] font-medium tone-muted-badge tabular-nums">${allWords.length} word${allWords.length === 1 ? '' : 's'}</span>
-                  ${targetFolderObj ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium border border-[var(--border)] text-[var(--muted-foreground)]">→ Will save to: ${esc(targetFolderObj.name)}</span>` : (uf.originFolderName ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium border border-[var(--border)] text-[var(--muted-foreground)]">→ Will restore to: ${esc(uf.originFolderName)}</span>` : '')}
+            <div class="space-y-2.5 ${isCollapsed ? '' : 'pb-3 border-b border-[var(--border)]'}">
+              <button type="button" data-toggle-unprepared-folder="${esc(uf.id)}" aria-expanded="${isCollapsed ? 'false' : 'true'}"
+                class="w-full flex items-start justify-between gap-2 text-left group">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-xs text-[var(--muted-foreground)] shrink-0 mt-0.5" aria-hidden="true">${isCollapsed ? '▸' : '▾'}</span>
+                  <h3 class="text-sm sm:text-base font-semibold tracking-tight break-words min-w-0 group-hover:underline">${esc(uf.name)}</h3>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-medium tone-muted-badge tabular-nums shrink-0">${allWords.length} word${allWords.length === 1 ? '' : 's'}</span>
                 </div>
-                <p class="text-[11px] text-[var(--muted-foreground)] tabular-nums">Added ${esc(fmtTime(uf.createdAt))}</p>
+                <span class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[11px] font-medium text-[var(--muted-foreground)] shrink-0">${isCollapsed ? 'Expand ▾' : 'Collapse ▴'}</span>
+              </button>
+              <div class="flex flex-wrap items-center gap-2 text-[11px] text-[var(--muted-foreground)]">
+                <span class="tabular-nums">Added ${esc(fmtTime(uf.createdAt))}</span>
+                ${restorePill}
               </div>
               <div class="flex flex-wrap items-center gap-1.5 text-xs">
                 <button type="button" data-practice-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border font-medium btn-tone btn-tone-practice">Practice Folder (${allWords.length})</button>
-                <button type="button" data-add-words-to-unp-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--tone-slate)]">+ Add Words</button>
-                <button type="button" data-rename-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium hover:border-[var(--tone-slate)]">Rename</button>
+                <button type="button" data-add-words-to-unp-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border font-medium btn-tone btn-tone-slate">+ Add Words</button>
+                <button type="button" data-rename-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border font-medium btn-tone btn-tone-slate">Rename</button>
                 <button type="button" data-release-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border font-semibold tone-success tone-success-text">Release Folder (${allWords.length})</button>
                 <button type="button" data-delete-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1.5 rounded-lg border tone-error tone-error-text font-medium">Delete</button>
               </div>
             </div>
-            <div class="divide-y divide-[var(--border)]">
-              ${filteredWords.map(w => {
-                const isBuiltInWord = BASE_VOCAB.some(b => b.id === w.id);
-                const delTitle = isBuiltInWord ? 'Remove from Unprepared (keeps word in Word Bank)' : 'Delete unprepared word';
-                return `
-                <div data-unprepared-word-row="${esc(w.id)}" class="py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                  <div class="min-w-0 space-y-1">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <button type="button" data-open-dict="${esc(w.id)}" class="text-sm sm:text-base font-semibold hover:underline text-left">${esc(w.en)}</button>
-                      ${speakBtnHtml(w.en, 'Hear')}
-                      ${w.ipa ? `<span class="text-xs font-mono text-[var(--muted-foreground)]">${esc(w.ipa)}</span>` : ''}
-                      <span class="px-1.5 py-0.5 rounded tone-muted-badge text-[11px] font-medium">${esc(w.pos || 'word')}</span>
-                      ${w.level && /^(?:A1|A2|B1|B2|C1|C2)/i.test(w.level) ? `<span class="px-1.5 py-0.5 rounded border border-[var(--border)] text-[11px] font-medium text-[var(--muted-foreground)]">${esc(extractShortCefrLevel(w.level) || w.level)}</span>` : ''}
+            ${isCollapsed ? `
+              <button type="button" data-toggle-unprepared-folder="${esc(uf.id)}" data-unprepared-folder-preview="${esc(uf.id)}"
+                class="w-full text-left px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] truncate">
+                ${esc(previewText)}
+              </button>` : `
+              <div data-unprepared-folder-body="${esc(uf.id)}" class="divide-y divide-[var(--border)]">
+                ${filteredWords.map(w => {
+                  const isBuiltInWord = BASE_VOCAB.some(b => b.id === w.id);
+                  const delTitle = isBuiltInWord ? 'Remove from Unprepared (keeps word in Word Bank)' : 'Delete unprepared word';
+                  const cefrRaw = w.level && /^(?:A1|A2|B1|B2|C1|C2)/i.test(w.level) ? (extractShortCefrLevel(w.level) || w.level) : '';
+                  const cefrBadge = cefrRaw ? `<span class="px-1.5 py-0.5 rounded tone-muted-badge text-[11px] font-medium">${esc(cefrRaw)}</span>` : '';
+                  return `
+                  <div data-unprepared-word-row="${esc(w.id)}" class="py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div class="min-w-0 space-y-1">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" data-open-dict="${esc(w.id)}" class="text-sm sm:text-base font-semibold hover:underline text-left">${esc(w.en)}</button>
+                        ${speakBtnHtml(w.en, 'Hear')}
+                      </div>
+                      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                        ${w.ipa ? `<span class="font-mono text-[var(--muted-foreground)]">${esc(w.ipa)}</span>` : ''}
+                        <span class="px-1.5 py-0.5 rounded tone-muted-badge text-[11px] font-medium">${esc(w.pos || 'word')}</span>
+                        ${cefrBadge}
+                      </div>
+                      <div class="text-xs sm:text-sm font-medium" style="color: var(--primary);">${esc(zh(w))}</div>
+                      ${w.def ? `<p class="text-xs text-[var(--muted-foreground)] line-clamp-2">${esc(w.def)}</p>` : ''}
                     </div>
-                    <div class="text-xs sm:text-sm font-medium" style="color: var(--primary);">${esc(zh(w))}</div>
-                    ${w.def ? `<p class="text-xs text-[var(--muted-foreground)] line-clamp-2">${esc(w.def)}</p>` : ''}
-                  </div>
-                  <div class="flex flex-wrap items-center gap-1.5 shrink-0 text-xs">
-                    <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border font-medium btn-tone btn-tone-dict">Dictionary →</button>
-                    <button type="button" data-practice-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border font-medium btn-tone btn-tone-practice">Practice</button>
-                    <button type="button" data-release-unprepared-word="${esc(w.id)}" data-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1 rounded-lg border font-semibold tone-success tone-success-text">Release</button>
-                    <button type="button" data-delete-unprepared-word="${esc(w.id)}" data-unprepared-folder="${esc(uf.id)}" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--destructive)]" title="${esc(delTitle)}" aria-label="${esc(delTitle)}: ${esc(w.en)}">✕</button>
-                  </div>
-                </div>`;
-              }).join('')}
-            </div>
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0 text-xs">
+                      <button type="button" data-open-dict="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border font-medium btn-tone btn-tone-dict">Dictionary →</button>
+                      <button type="button" data-practice-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border font-medium btn-tone btn-tone-practice">Practice</button>
+                      <button type="button" data-release-unprepared-word="${esc(w.id)}" data-unprepared-folder="${esc(uf.id)}" class="px-2.5 py-1 rounded-lg border font-semibold tone-success tone-success-text">Release</button>
+                      <button type="button" data-delete-unprepared-word="${esc(w.id)}" data-unprepared-folder="${esc(uf.id)}" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--error)]" title="${esc(delTitle)}" aria-label="${esc(delTitle)}: ${esc(w.en)}">✕</button>
+                    </div>
+                  </div>`;
+                }).join('')}
+              </div>`}
           </section>`;
       }).filter(Boolean).join('');
 
@@ -16012,6 +16047,7 @@
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
               ${totalCount > 0 ? `<button id="practiceAllUnpreparedBtn" type="button" class="px-3 py-1.5 rounded-lg border font-semibold btn-tone btn-tone-practice">Practice All Unprepared (${totalCount})</button>` : ''}
               ${totalCount > 0 ? `<button id="releaseAllUnpreparedBtn" type="button" class="px-3 py-1.5 rounded-lg border font-semibold tone-success tone-success-text">Release All (${totalCount})</button>` : ''}
+              ${unpFolders.length > 0 ? `<button id="toggleAllUnpreparedFoldersBtn" type="button" class="px-3 py-1.5 rounded-lg border font-medium btn-tone btn-tone-slate">${allShownCollapsed ? 'Expand All' : 'Collapse All'}</button>` : ''}
               <button id="toggleUnpMovePanelBtn" type="button" aria-expanded="${unpreparedMovePanelOpen ? 'true' : 'false'}" class="px-3 py-1.5 rounded-lg border font-semibold btn-tone btn-tone-unprepared">${unpreparedMovePanelOpen ? 'Close Move Panel' : '+ Move from Saved / Bank'}</button>
               <button type="button" data-open-add-word="1" class="px-3 py-1.5 rounded-lg font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ Add / Import Words</button>
             </div>
@@ -16055,10 +16091,11 @@
       });
       const posFiltered = filterWordsByPos(baseFiltered, bankPosFilter);
       const filtered = sortWordList(posFiltered, bankSortBy, bankSortDir);
-      const customOnlyCount = (state.customWords || []).filter(cw => cw && !cw.builtInOverride).length;
+      const customOnlyCount = all.filter(w => w.deck === 'custom' && !w.builtInOverride).length;
+      const missedCount = all.filter(w => state.stats.missedIds.includes(w.id)).length;
       const filters = [
         { id: 'all', label: `All (${all.length})` }, { id: 'due', label: `Due (${dueIds.size})` },
-        { id: 'missed', label: `Incorrect (${state.stats.missedIds.length})` },
+        { id: 'missed', label: `Incorrect (${missedCount})` },
         { id: 'mastered', label: `Mastered (${all.filter(w => isMastered(w.id)).length})` },
         { id: 'custom', label: `Custom (${customOnlyCount})` }
       ];
@@ -16113,14 +16150,17 @@
             const lastRecallTs = hist.reduce((mx, h) => Math.max(mx, Number(h && h.ts) || 0), 0);
             const addedTs = Number(meta?.addedAt || w.createdAt || 0);
             return `<div class="card-surface rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div class="min-w-0 space-y-0.5">
+              <div class="min-w-0 space-y-1">
                 <div class="flex flex-wrap items-center gap-2">
-                  <button type="button" data-open-dict="${esc(w.id)}" class="font-semibold text-sm sm:text-base hover:underline">${esc(w.en)}</button>
+                  <button type="button" data-open-dict="${esc(w.id)}" class="font-semibold text-sm sm:text-base hover:underline text-left">${esc(w.en)}</button>
                   ${speakBtnHtml(w.en, 'Hear')}
-                  <span class="text-xs font-mono text-[var(--muted-foreground)]">${esc(w.ipa || '')}</span>
-                  ${w.pos ? `<span class="px-1.5 py-0.5 rounded tone-muted-badge text-xs">${esc(w.pos)}</span>` : ''}
-                  ${dueLbl ? `<span class="text-xs ${isDue ? 'tone-warning-text font-medium' : 'text-[var(--muted-foreground)]'}">${esc(dueLbl)}</span>` : ''}
                 </div>
+                ${(w.ipa || w.pos || dueLbl) ? `
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  ${w.ipa ? `<span class="font-mono text-[var(--muted-foreground)]">${esc(w.ipa)}</span>` : ''}
+                  ${w.pos ? `<span class="px-1.5 py-0.5 rounded tone-muted-badge text-[11px] font-medium">${esc(w.pos)}</span>` : ''}
+                  ${dueLbl ? `<span class="text-xs ${isDue ? 'tone-warning-text font-medium' : 'text-[var(--muted-foreground)]'}">${esc(dueLbl)}</span>` : ''}
+                </div>` : ''}
                 <div class="text-sm font-medium" style="color: var(--primary);">${esc(zh(w))}</div>
                 <div class="text-xs text-[var(--muted-foreground)]">${esc(w.def)}</div>
                 <div class="flex flex-wrap items-center gap-1.5 pt-1">
@@ -16225,13 +16265,13 @@
                   return `<article class="rounded-xl border border-[var(--border)] bg-[var(--background)] overflow-hidden">
                     <div class="px-3.5 py-3 flex items-start justify-between gap-2 cursor-pointer" data-toggle-note="${esc(n.id)}">
                       <div class="min-w-0 flex-1 space-y-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                          <span class="text-xs text-[var(--muted-foreground)]">${isOpen ? '▾' : '▸'}</span>
+                        <div class="flex items-center gap-2 min-w-0">
+                          <span class="text-xs text-[var(--muted-foreground)] shrink-0">${isOpen ? '▾' : '▸'}</span>
                           <h3 class="text-sm sm:text-base font-semibold truncate">${esc(n.title || 'Untitled Note')}</h3>
-                          ${n.tag ? `<span class="px-2 py-0.5 rounded-full text-xs tone-primary-soft border" style="color: var(--primary);">${esc(n.tag)}</span>` : ''}
                         </div>
                         ${!isOpen && previewLine ? `<div class="note-preview text-xs text-[var(--muted-foreground)] pl-4">${esc(previewLine)}</div>` : ''}
                         <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)] pl-4">
+                          ${n.tag ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium tone-primary-soft border" style="color: var(--primary);">${esc(n.tag)}</span>` : ''}
                           <span>Updated ${esc(fmtTime(n.updatedAt || n.createdAt))}</span>
                           ${linked ? `<button type="button" data-open-dict="${esc(linked.id)}" class="underline font-medium" style="color: var(--primary);">Word: ${esc(linked.en)} →</button>` : ''}
                         </div>
@@ -16275,8 +16315,8 @@
     function renderFolderPickerList() {
       const list = document.getElementById('folderCheckList');
       list.innerHTML = state.folders.map(f => `<label class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer text-sm">
-        <span class="flex items-center gap-2"><input type="checkbox" data-picker-folder="${esc(f.id)}" ${f.wordIds.includes(folderPickerWordId) ? 'checked' : ''} class="accent-[var(--primary)]" /><span>${esc(f.name)}</span></span>
-        <span class="text-xs text-[var(--muted-foreground)] tabular-nums">${getFolderWords(f.id).length}</span>
+        <span class="flex items-center gap-2 min-w-0"><input type="checkbox" data-picker-folder="${esc(f.id)}" ${f.wordIds.includes(folderPickerWordId) ? 'checked' : ''} class="accent-[var(--primary)] shrink-0" /><span class="break-words min-w-0">${esc(f.name)}</span></span>
+        <span class="px-2 py-0.5 rounded-full text-[11px] font-medium tone-muted-badge tabular-nums shrink-0">${getFolderWords(f.id).length}</span>
       </label>`).join('');
       list.querySelectorAll('[data-picker-folder]').forEach(cb => cb.onchange = (e) => {
         e.stopPropagation();
@@ -17079,9 +17119,29 @@
       if (usInp) usInp.oninput = () => { const pos = usInp.selectionStart; unpreparedSearch = usInp.value; render(); const n = document.getElementById('unpreparedSearchInput'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
       document.querySelectorAll('[data-select-unprepared-folder]').forEach(b => b.onclick = () => {
         selectedUnpreparedFolderId = b.dataset.selectUnpreparedFolder || ALL_UNPREPARED_ID;
+        if (selectedUnpreparedFolderId !== ALL_UNPREPARED_ID) collapsedUnpreparedFolderIds.delete(selectedUnpreparedFolderId);
         unpreparedFolderFormMode = null;
         unpreparedFolderFormValue = '';
         unpreparedFolderFormTargetId = null;
+        render();
+      });
+      const taufBtn = document.getElementById('toggleAllUnpreparedFoldersBtn');
+      if (taufBtn) taufBtn.onclick = () => {
+        const shown = selectedUnpreparedFolderId === ALL_UNPREPARED_ID
+          ? (state.unpreparedFolders || [])
+          : (state.unpreparedFolders || []).filter(uf => uf.id === selectedUnpreparedFolderId);
+        const allCol = shown.length > 0 && shown.every(uf => collapsedUnpreparedFolderIds.has(uf.id));
+        shown.forEach(uf => {
+          if (allCol) collapsedUnpreparedFolderIds.delete(uf.id);
+          else collapsedUnpreparedFolderIds.add(uf.id);
+        });
+        render();
+      };
+      document.querySelectorAll('[data-toggle-unprepared-folder]').forEach(b => b.onclick = () => {
+        const fid = b.dataset.toggleUnpreparedFolder;
+        if (!fid) return;
+        if (collapsedUnpreparedFolderIds.has(fid)) collapsedUnpreparedFolderIds.delete(fid);
+        else collapsedUnpreparedFolderIds.add(fid);
         render();
       });
       document.querySelectorAll('[data-rename-unprepared-folder]').forEach(b => b.onclick = () => {
