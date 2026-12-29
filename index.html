@@ -5017,7 +5017,7 @@
       unpreparedMoveDestId = '';
       unpreparedMoveNewName = '';
       unpreparedMoveSelectedIds = new Set();
-      collapsedUnpreparedFolderIds = new Set();
+      expandedUnpreparedFolderIds = new Set();
       notesSearch = '';
       editingNoteId = null;
       pendingDeleteNoteId = null;
@@ -5228,7 +5228,7 @@
     let unpreparedMoveDestId = '';
     let unpreparedMoveNewName = '';
     let unpreparedMoveSelectedIds = new Set();
-    let collapsedUnpreparedFolderIds = new Set();
+    let expandedUnpreparedFolderIds = new Set();
     let folderFormMode = null; // null | 'new' | 'rename' | 'delete'
     let folderFormValue = '';
     let notesSearch = '';
@@ -5667,9 +5667,9 @@
         unpreparedFolderFormValue = '';
         unpreparedFolderFormTargetId = null;
       }
-      if (collapsedUnpreparedFolderIds && collapsedUnpreparedFolderIds.size) {
+      if (expandedUnpreparedFolderIds && expandedUnpreparedFolderIds.size) {
         const live = new Set(state.unpreparedFolders.map(u => u.id));
-        [...collapsedUnpreparedFolderIds].forEach(id => { if (!live.has(id)) collapsedUnpreparedFolderIds.delete(id); });
+        [...expandedUnpreparedFolderIds].forEach(id => { if (!live.has(id)) expandedUnpreparedFolderIds.delete(id); });
       }
     }
     function createUnpreparedFolderBatch(wordIds, { name = '', targetFolderId = null, originFolderName = '', wordOriginFolders = null, userRenamed = false } = {}) {
@@ -15975,7 +15975,7 @@
       const shownFolders = selectedUnpreparedFolderId === ALL_UNPREPARED_ID
         ? unpFolders
         : unpFolders.filter(uf => uf.id === selectedUnpreparedFolderId);
-      const allShownCollapsed = shownFolders.length > 0 && shownFolders.every(uf => collapsedUnpreparedFolderIds.has(uf.id));
+      const allShownCollapsed = shownFolders.length > 0 && shownFolders.every(uf => !expandedUnpreparedFolderIds.has(uf.id));
       const forceExpandSearch = q.length > 0;
 
       const folderCardsHtml = shownFolders.map(uf => {
@@ -15984,7 +15984,7 @@
         const filteredWords = q ? allWords.filter(w => matchesDictQuery(w, q)) : allWords;
         if (q && filteredWords.length === 0) return '';
         const targetFolderObj = uf.targetFolderId ? state.folders.find(f => f.id === uf.targetFolderId) : null;
-        const isCollapsed = !forceExpandSearch && collapsedUnpreparedFolderIds.has(uf.id);
+        const isCollapsed = !forceExpandSearch && !expandedUnpreparedFolderIds.has(uf.id);
         const previewText = allWords.slice(0, 4).map(w => w.en).join(' · ') + (allWords.length > 4 ? ` +${allWords.length - 4} more` : '');
         const restorePill = targetFolderObj
           ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium tone-muted-badge">→ Saves to: ${esc(targetFolderObj.name)}</span>`
@@ -17140,7 +17140,7 @@
       if (usInp) usInp.oninput = () => { const pos = usInp.selectionStart; unpreparedSearch = usInp.value; render(); const n = document.getElementById('unpreparedSearchInput'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
       document.querySelectorAll('[data-select-unprepared-folder]').forEach(b => b.onclick = () => {
         selectedUnpreparedFolderId = b.dataset.selectUnpreparedFolder || ALL_UNPREPARED_ID;
-        if (selectedUnpreparedFolderId !== ALL_UNPREPARED_ID) collapsedUnpreparedFolderIds.delete(selectedUnpreparedFolderId);
+        if (selectedUnpreparedFolderId !== ALL_UNPREPARED_ID) expandedUnpreparedFolderIds.add(selectedUnpreparedFolderId);
         unpreparedFolderFormMode = null;
         unpreparedFolderFormValue = '';
         unpreparedFolderFormTargetId = null;
@@ -17151,18 +17151,18 @@
         const shown = selectedUnpreparedFolderId === ALL_UNPREPARED_ID
           ? (state.unpreparedFolders || [])
           : (state.unpreparedFolders || []).filter(uf => uf.id === selectedUnpreparedFolderId);
-        const allCol = shown.length > 0 && shown.every(uf => collapsedUnpreparedFolderIds.has(uf.id));
+        const allCol = shown.length > 0 && shown.every(uf => !expandedUnpreparedFolderIds.has(uf.id));
         shown.forEach(uf => {
-          if (allCol) collapsedUnpreparedFolderIds.delete(uf.id);
-          else collapsedUnpreparedFolderIds.add(uf.id);
+          if (allCol) expandedUnpreparedFolderIds.add(uf.id);
+          else expandedUnpreparedFolderIds.delete(uf.id);
         });
         render();
       };
       document.querySelectorAll('[data-toggle-unprepared-folder]').forEach(b => b.onclick = () => {
         const fid = b.dataset.toggleUnpreparedFolder;
         if (!fid) return;
-        if (collapsedUnpreparedFolderIds.has(fid)) collapsedUnpreparedFolderIds.delete(fid);
-        else collapsedUnpreparedFolderIds.add(fid);
+        if (expandedUnpreparedFolderIds.has(fid)) expandedUnpreparedFolderIds.delete(fid);
+        else expandedUnpreparedFolderIds.add(fid);
         render();
       });
       document.querySelectorAll('[data-rename-unprepared-folder]').forEach(b => b.onclick = () => {
