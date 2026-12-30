@@ -6204,6 +6204,41 @@
       }
       return false;
     };
+    function sortDictPreviewMatches(words, rawQ) {
+      const list = Array.isArray(words) ? words : [];
+      const q = String(rawQ || '').trim().toLowerCase();
+      if (!q) return [...list];
+      const qCanon = normalizeUsUkSpelling(q);
+      const qSing = singularizeEnglishNoun(q, { allowAny: true });
+      const qSingLow = qSing ? qSing.toLowerCase() : '';
+      const pair = getUsUkSpellingPair(q);
+      const getRank = (w) => {
+        const en = String(w?.en || '').trim().toLowerCase();
+        if (en === q) return 0;
+        if (isSpellingMatch(en, q)) return 1;
+        if (qSingLow && qSingLow !== q && (en === qSingLow || isSpellingMatch(en, qSingLow))) return 1;
+        const enCanon = (qCanon && qCanon.length >= 3) ? normalizeUsUkSpelling(en) : '';
+        if (
+          en.startsWith(q)
+          || (qCanon && qCanon.length >= 3 && enCanon.startsWith(qCanon))
+          || (pair && (en.startsWith(pair.uk) || en.startsWith(pair.us)))
+          || (qSingLow && qSingLow !== q && qSingLow.length >= 3 && en.startsWith(qSingLow))
+        ) return 2;
+        if (
+          en.includes(q)
+          || (qCanon && qCanon.length >= 3 && enCanon.includes(qCanon))
+          || (pair && (en.includes(pair.uk) || en.includes(pair.us)))
+          || (qSingLow && qSingLow !== q && qSingLow.length >= 3 && en.includes(qSingLow))
+        ) return 3;
+        const zhHay = `${w?.zhTW || ''} ${w?.zhCN || ''}`.toLowerCase();
+        if (zhHay.includes(q)) return 4;
+        return 5;
+      };
+      return list
+        .map(w => ({ w, rank: getRank(w), en: String(w?.en || '').trim() }))
+        .sort((a, b) => a.rank - b.rank || a.en.localeCompare(b.en, 'en', { sensitivity: 'base' }) || a.en.localeCompare(b.en, 'en'))
+        .map(x => x.w);
+    }
     const normalizeVocabLower = normalizeVocabLowerSafe;
     const zh = (w) => w.zhTW || w.zhCN || '';
     const exZh = (w) => w.exZhTW || w.exZhCN || '';
@@ -8319,7 +8354,7 @@
       const local = findWordByEnVariant(clean);
       const pair = getUsUkSpellingPair(clean);
       const altWord = pair ? (pair.isUk ? pair.us : pair.uk) : (local && local.en.toLowerCase() !== clean ? local.en.toLowerCase() : '');
-      const fallbackMatches = getAllWords().filter(w => matchesDictQuery(w, clean)).map(w => w.id);
+      const fallbackMatches = sortDictPreviewMatches(getAllWords().filter(w => matchesDictQuery(w, clean)), clean).map(w => w.id);
       const localFallbackIds = [...new Set([...(local ? [local.id] : []), ...fallbackMatches])].slice(0, 6);
 
       if (!clean) {
@@ -17397,14 +17432,9 @@
     function renderDictionaryView() {
       const all = getAllWords();
       const q = dictSearch.trim().toLowerCase();
-      const matches = q ? all
-        .filter(x => matchesDictQuery(x, q))
-        .sort((a, b) => {
-          const aExact = a.en.toLowerCase() === q ? 0 : (isSpellingMatch(a.en, q) ? 1 : (a.en.toLowerCase().includes(q) ? 2 : 3));
-          const bExact = b.en.toLowerCase() === q ? 0 : (isSpellingMatch(b.en, q) ? 1 : (b.en.toLowerCase().includes(q) ? 2 : 3));
-          return aExact - bExact;
-        })
-        .slice(0, 8) : [];
+      const matches = q
+        ? sortDictPreviewMatches(all.filter(x => matchesDictQuery(x, q)), q).slice(0, 8)
+        : [];
       const importedRichIds = (state.customWords || [])
         .filter(cw => cw && cw.richDict && cw.richDict.source !== 'live_api')
         .sort((a, b) => (Number(b.updatedAt || b.createdAt || 0)) - (Number(a.updatedAt || a.createdAt || 0)))
