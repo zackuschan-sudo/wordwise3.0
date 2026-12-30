@@ -3398,6 +3398,141 @@
       }
     };
 
+    const PLURAL_ONLY_WORDS = new Set([
+      'scissors','trousers','pants','jeans','shorts','tights','leggings','pyjamas','pajamas','underpants','knickers','panties',
+      'overalls','dungarees','spectacles','sunglasses','goggles','binoculars','headphones','earphones','pliers','tongs','tweezers',
+      'pincers','shears','secateurs','forceps','handcuffs','shackles','fetters','bellows','calipers','callipers','premises',
+      'outskirts','whereabouts','surroundings','environs','belongings','earnings','savings','proceeds','takings','winnings',
+      'credentials','valuables','amends','annals','arrears','auspices','thanks','congratulations','condolences','clothes','goods',
+      'wares','chattels','lodgings','remains','ashes','dregs','riches','antics','shenanigans','histrionics','nuptials','obsequies',
+      'proceedings','trappings','makings','refreshments','victuals','oats','grits','suds','doldrums','jitters','stairs','bleachers',
+      'gallows','crosshairs','vitals','entrails','innards','bowels','smithereens','goings-on','fisticuffs','headwaters','banns',
+      'cattle','vermin','humanities','tropics','odds'
+    ]);
+
+    const NON_SINGULARIZABLE_S_WORDS = new Set([
+      'economics','politics','ethics','physics','mathematics','maths','linguistics','statistics','logistics','aesthetics','esthetics',
+      'athletics','gymnastics','aerobics','acoustics','electronics','genetics','robotics','semantics','pragmatics','phonetics',
+      'civics','classics','dynamics','mechanics','demographics','analytics','diagnostics','ergonomics','cybernetics','metaphysics',
+      'optics','hysterics','heroics','theatrics','polemics','news','measles','mumps','shingles','rickets','diabetes','rabies',
+      'scabies','caries','herpes','billiards','darts','dominoes','draughts','checkers','series','species','headquarters','barracks',
+      'means','crossroads','corps','rendezvous','bourgeois','chamois','patois','chassis','debris','precis','précis','kudos','chaos',
+      'cosmos','ethos','pathos','logos','mythos','bathos','thermos','bias','gas','lens','atlas','alias','canvas','pancreas',
+      'christmas','tapas','molasses','biceps','triceps','quadriceps','summons','customs','regards','manners','commons','data',
+      'media','works','alps','andes','himalayas','philippines','netherlands','always','perhaps','nowadays','besides','towards',
+      'forwards','backwards','upwards','downwards','afterwards','outdoors','indoors','upstairs','downstairs','nevertheless',
+      'nonetheless','across','unless','whereas','thus','alas','plus','minus','versus','ours','yours','theirs','hers','this','does','goes'
+    ]);
+
+    const IRREGULAR_PLURAL_TO_SINGULAR = {
+      children: 'child', men: 'man', women: 'woman', teeth: 'tooth', feet: 'foot', geese: 'goose', mice: 'mouse', lice: 'louse', oxen: 'ox',
+      knives: 'knife', wives: 'wife', lives: 'life', leaves: 'leaf', loaves: 'loaf', thieves: 'thief', wolves: 'wolf', halves: 'half',
+      calves: 'calf', selves: 'self', shelves: 'shelf', elves: 'elf', sheaves: 'sheaf', scarves: 'scarf', wharves: 'wharf', hooves: 'hoof', dwarves: 'dwarf',
+      criteria: 'criterion', phenomena: 'phenomenon', automata: 'automaton', analyses: 'analysis', bases: 'basis', crises: 'crisis',
+      diagnoses: 'diagnosis', ellipses: 'ellipsis', emphases: 'emphasis', hypotheses: 'hypothesis', metamorphoses: 'metamorphosis',
+      oases: 'oasis', parentheses: 'parenthesis', prognoses: 'prognosis', synopses: 'synopsis', syntheses: 'synthesis',
+      theses: 'thesis', axes: 'axis', paralyses: 'paralysis',
+      alumni: 'alumnus', cacti: 'cactus', foci: 'focus', fungi: 'fungus', nuclei: 'nucleus', radii: 'radius', stimuli: 'stimulus',
+      syllabi: 'syllabus', termini: 'terminus', bacilli: 'bacillus',
+      indices: 'index', appendices: 'appendix', matrices: 'matrix', vertices: 'vertex', vortices: 'vortex', apices: 'apex', codices: 'codex',
+      curricula: 'curriculum', memoranda: 'memorandum', millennia: 'millennium', referenda: 'referendum', strata: 'stratum',
+      symposia: 'symposium', bacteria: 'bacterium', errata: 'erratum', addenda: 'addendum',
+      alumnae: 'alumna', antennae: 'antenna', formulae: 'formula', larvae: 'larva', nebulae: 'nebula', vertebrae: 'vertebra',
+      bureaux: 'bureau', chateaux: 'chateau', plateaux: 'plateau', tableaux: 'tableau',
+      heroes: 'hero', potatoes: 'potato', tomatoes: 'tomato', echoes: 'echo', embargoes: 'embargo', innuendoes: 'innuendo',
+      manifestoes: 'manifesto', mosquitoes: 'mosquito', torpedoes: 'torpedo', vetoes: 'veto', volcanoes: 'volcano', cargoes: 'cargo',
+      mottoes: 'motto', tornadoes: 'tornado', buffaloes: 'buffalo', zeroes: 'zero', quizzes: 'quiz', fezzes: 'fez',
+      buses: 'bus', busses: 'bus', gases: 'gas', gasses: 'gas', lenses: 'lens', campuses: 'campus', statuses: 'status', focuses: 'focus',
+      bonuses: 'bonus', viruses: 'virus', geniuses: 'genius', surpluses: 'surplus', consensuses: 'consensus', syllabuses: 'syllabus',
+      cactuses: 'cactus', octopuses: 'octopus', apparatuses: 'apparatus', biases: 'bias', aliases: 'alias', atlases: 'atlas',
+      canvases: 'canvas', choruses: 'chorus', circuses: 'circus', censuses: 'census', sinuses: 'sinus', fetuses: 'fetus', foetuses: 'foetus',
+      prospectuses: 'prospectus', thesauruses: 'thesaurus', caucuses: 'caucus', irises: 'iris', pelvises: 'pelvis', trellises: 'trellis',
+      walruses: 'walrus', platypuses: 'platypus', abacuses: 'abacus', hiatuses: 'hiatus', impetuses: 'impetus', nexuses: 'nexus',
+      corpuses: 'corpus', lotuses: 'lotus', minuses: 'minus', pluses: 'plus', passersby: 'passerby'
+    };
+
+    const SINGULAR_TO_IRREGULAR_PLURALS = (() => {
+      const m = {};
+      Object.entries(IRREGULAR_PLURAL_TO_SINGULAR).forEach(([pl, sg]) => {
+        if (!m[sg]) m[sg] = [];
+        if (!m[sg].includes(pl)) m[sg].push(pl);
+      });
+      return m;
+    })();
+
+    const IE_SINGULAR_PLURALS = new Set([
+      'movies','calories','cookies','zombies','rookies','selfies','hippies','goalies','brownies','junkies','foodies','indies',
+      'prairies','reveries','lingeries','menageries','boogies','aunties','caddies','birdies','genies','pixies','veggies',
+      'neckties','bowties','sorties','pinkies','pies','ties','lies','dies','unties'
+    ]);
+
+    const CHE_SINGULAR_PLURALS = new Set([
+      'aches','headaches','backaches','toothaches','stomachaches','heartaches','earaches','niches','caches','cliches','clichés',
+      'avalanches','moustaches','mustaches','brioches','quiches','pastiches','psyches','creches','crèches','douches','gauches',
+      'gouaches','panaches'
+    ]);
+
+    function normalizeVocabLowerSafe(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      return s.charAt(0).toLowerCase() + s.slice(1);
+    }
+
+    function detectPluralOnlyMeta(val) {
+      if (val === true) return true;
+      const s = String(val || '').trim();
+      if (!s) return false;
+      return /\b(?:plural[\s-]*only|only[\s-]*plural|always[\s-]*plural|pluralia\s+tantum|plural\s+noun|pl\.\s*n\.|noun\s*\(\s*pl\.?\s*\))\b/i.test(s)
+        || /僅複數|只有複數|複數專用|複數名詞/.test(s);
+    }
+
+    function isNounOrUnspecifiedPos(pos, posLabel) {
+      const p1 = String(pos || '').trim();
+      const p2 = String(posLabel || '').trim();
+      if (!p1 && !p2) return true;
+      return /\b(?:n\.?|noun|nouns|plural)\b/i.test(`${p1} ${p2}`);
+    }
+
+    function isWordPluralOnly(wordOrObj) {
+      if (!wordOrObj) return false;
+      if (typeof wordOrObj === 'string') return PLURAL_ONLY_WORDS.has(wordOrObj.trim().toLowerCase());
+      const w = wordOrObj;
+      if (w.pluralOnly === true || w.plural_only === true || w.richDict?.pluralOnly === true) return true;
+      if (detectPluralOnlyMeta(w.richDict?.posLabel) || detectPluralOnlyMeta(w.pos)) return true;
+      const rawEn = String(w.en || w.word || '').trim().toLowerCase();
+      return !!(rawEn && PLURAL_ONLY_WORDS.has(rawEn) && isNounOrUnspecifiedPos(w.pos, w.richDict?.posLabel));
+    }
+
+    function singularizeEnglishNoun(rawWord, opts = {}) {
+      const base = normalizeVocabLowerSafe(rawWord);
+      if (!base) return '';
+      if (!opts.allowAny) {
+        if (opts.pluralOnly === true) return base;
+        if (/\s/.test(base) || /[.!?]/.test(base)) return base;
+        if ((opts.pos !== undefined || opts.posLabel !== undefined) && !isNounOrUnspecifiedPos(opts.pos, opts.posLabel)) return base;
+      }
+      const low = base.toLowerCase();
+      if (PLURAL_ONLY_WORDS.has(low) || NON_SINGULARIZABLE_S_WORDS.has(low)) return base;
+      if (IRREGULAR_PLURAL_TO_SINGULAR[low]) return IRREGULAR_PLURAL_TO_SINGULAR[low];
+      if (low.length < 4 || !low.endsWith('s') || /(?:ss|us|is|ous)$/.test(low)) return base;
+      if (IE_SINGULAR_PLURALS.has(low)) return base.slice(0, -1);
+      if (/[bcdfghjklmnpqrstvwxyz]ies$/.test(low) && low.length >= 5) return base.slice(0, -3) + 'y';
+      if (CHE_SINGULAR_PLURALS.has(low)) return base.slice(0, -1);
+      if (/(?:sh|ch|x|ss|zz)es$/.test(low) && low.length >= 5) return base.slice(0, -2);
+      return base.slice(0, -1);
+    }
+
+    function normalizeVocabHeadword(rawWord, opts = {}) {
+      const isPlOnly = !!(opts.pluralOnly || detectPluralOnlyMeta(opts.pos) || detectPluralOnlyMeta(opts.posLabel) || PLURAL_ONLY_WORDS.has(String(rawWord || '').trim().toLowerCase()));
+      if (isPlOnly) return normalizeVocabLowerSafe(rawWord);
+      return singularizeEnglishNoun(rawWord, { pos: opts.pos, posLabel: opts.posLabel, pluralOnly: false });
+    }
+
+    function pluralOnlyBadgeHtml(wordOrObj, compact = false) {
+      if (!isWordPluralOnly(wordOrObj)) return '';
+      return `<span data-plural-only-badge="1" title="This word only has a plural form" class="inline-flex items-center rounded-full border font-semibold whitespace-nowrap ${compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]'}" style="border-color: color-mix(in srgb, var(--tone-plum) 45%, var(--border)); background: color-mix(in srgb, var(--tone-plum) 12%, var(--card)); color: var(--tone-plum);">plural only</span>`;
+    }
+
     function restoreCompactTwMirrors(merged) {
       if (!merged || !Array.isArray(merged.customWords)) return merged;
       merged.customWords.forEach(w => {
@@ -3516,14 +3651,29 @@
         srs: (p.srs && typeof p.srs === 'object') ? p.srs : {},
         customWords: Array.isArray(p.customWords) ? p.customWords.map(w => {
           if (!w || typeof w !== 'object') return w;
-          const nextEn = typeof w.en === 'string' && w.en.trim() ? (w.en.trim().charAt(0).toLowerCase() + w.en.trim().slice(1)) : w.en;
-          if (w.richDict && typeof w.richDict === 'object' && typeof w.richDict.word === 'string' && w.richDict.word.trim()) {
-            const nextRw = w.richDict.word.trim().charAt(0).toLowerCase() + w.richDict.word.trim().slice(1);
-            if (nextEn !== w.en || nextRw !== w.richDict.word) {
-              return { ...w, en: nextEn, richDict: { ...w.richDict, word: nextRw } };
+          const pluralOnly = isWordPluralOnly(w);
+          const isBuiltInOv = !!(w.builtInOverride && BASE_VOCAB.some(b => b.id === w.id));
+          const opts = { pos: w.pos, posLabel: w.richDict?.posLabel, pluralOnly };
+          const nextEn = (typeof w.en === 'string' && w.en.trim())
+            ? (isBuiltInOv ? normalizeVocabLowerSafe(w.en) : normalizeVocabHeadword(w.en, opts))
+            : w.en;
+          let nextW = w;
+          if (nextEn !== w.en || (pluralOnly && w.pluralOnly !== true)) {
+            nextW = { ...w, en: nextEn, ...(pluralOnly ? { pluralOnly: true } : {}) };
+          }
+          if (w.richDict && typeof w.richDict === 'object') {
+            const hasRw = typeof w.richDict.word === 'string' && w.richDict.word.trim();
+            const nextRw = hasRw
+              ? (isBuiltInOv ? normalizeVocabLowerSafe(w.richDict.word) : normalizeVocabHeadword(w.richDict.word, opts))
+              : w.richDict.word;
+            if ((hasRw && nextRw !== w.richDict.word) || (pluralOnly && w.richDict.pluralOnly !== true)) {
+              nextW = {
+                ...nextW,
+                richDict: { ...w.richDict, ...(hasRw ? { word: nextRw } : {}), ...(pluralOnly ? { pluralOnly: true } : {}) }
+              };
             }
           }
-          return nextEn !== w.en ? { ...w, en: nextEn } : w;
+          return nextW;
         }) : [],
         customAntonymPairs: Array.isArray(p.customAntonymPairs)
           ? p.customAntonymPairs.filter(x => x && typeof x.a === 'string' && typeof x.b === 'string' && x.a.trim() && x.b.trim()).slice(0, 500)
@@ -3606,6 +3756,92 @@
       }
       if (!merged.folders.some(f => f.id === 'favorites')) {
         merged.folders.push({ id: 'favorites', name: 'Favorites', createdAt: 0, updatedAt: 0, wordIds: [] });
+      }
+      // Deduplicate custom words that collide after singularizing legacy plural headwords
+      if (Array.isArray(merged.customWords) && merged.customWords.length) {
+        const idRemap = new Map();
+        const builtInByEn = new Map();
+        if (!merged.hideBuiltInWords) {
+          BASE_VOCAB.forEach(bw => builtInByEn.set(String(bw.en || '').toLowerCase().trim(), bw));
+        }
+        const customByEn = new Map();
+        const deduped = [];
+        const hasBuiltInOv = new Set(merged.customWords.filter(w => w && w.builtInOverride && BASE_VOCAB.some(b => b.id === w.id)).map(w => w.id));
+        const isPh = (z) => !z || /^[（(]?待補譯|待補充/.test(String(z).trim());
+
+        merged.customWords.forEach(w => {
+          if (!w || typeof w !== 'object' || !w.id) return;
+          const enKey = String(w.en || '').toLowerCase().trim();
+          const bw = enKey ? builtInByEn.get(enKey) : null;
+          if (bw && w.id !== bw.id) {
+            idRemap.set(w.id, bw.id);
+            if (!hasBuiltInOv.has(bw.id) && w.richDict && typeof w.richDict === 'object') {
+              deduped.push({ ...w, id: bw.id, en: bw.en, deck: bw.deck, builtInOverride: true });
+              hasBuiltInOv.add(bw.id);
+            }
+            return;
+          }
+          if (!enKey) { deduped.push(w); return; }
+          const existing = customByEn.get(enKey);
+          if (!existing || existing.id === w.id) {
+            if (!existing) customByEn.set(enKey, w);
+            deduped.push(w);
+            return;
+          }
+          // Merge missing useful fields from dup into existing
+          if (w.richDict && (!existing.richDict || (existing.richDict.source === 'live_api' && w.richDict.source !== 'live_api'))) {
+            existing.richDict = w.richDict;
+          }
+          if (w.ipa && !existing.ipa) existing.ipa = w.ipa;
+          if (w.zhTW && !isPh(w.zhTW) && isPh(existing.zhTW)) { existing.zhTW = w.zhTW; existing.zhCN = w.zhTW; existing.needsTranslation = false; }
+          if (w.def && (!existing.def || existing.def.startsWith('Custom vocabulary'))) existing.def = w.def;
+          if (w.ex && !existing.ex) { existing.ex = w.ex; existing.exZhTW = w.exZhTW || ''; existing.exZhCN = w.exZhTW || ''; }
+          if (w.pluralOnly) existing.pluralOnly = true;
+          idRemap.set(w.id, existing.id);
+        });
+
+        if (idRemap.size > 0) {
+          const remapId = (id) => {
+            let cur = id;
+            const seen = new Set();
+            while (idRemap.has(cur) && !seen.has(cur)) { seen.add(cur); cur = idRemap.get(cur); }
+            return cur;
+          };
+          merged.customWords = deduped;
+          merged.folders = merged.folders.map(f => ({
+            ...f,
+            wordIds: [...new Set((f.wordIds || []).map(remapId))]
+          }));
+          merged.unpreparedFolders = merged.unpreparedFolders.map(uf => {
+            const nextWof = {};
+            Object.entries(uf.wordOriginFolders || {}).forEach(([k, v]) => {
+              const nk = remapId(k);
+              nextWof[nk] = [...new Set([...(nextWof[nk] || []), ...v])];
+            });
+            return {
+              ...uf,
+              wordIds: [...new Set((uf.wordIds || []).map(remapId))],
+              wordOriginFolders: nextWof
+            };
+          });
+          if (Array.isArray(merged.stats.missedIds)) {
+            merged.stats.missedIds = [...new Set(merged.stats.missedIds.map(remapId))];
+          }
+          if (Array.isArray(merged.notes)) {
+            merged.notes = merged.notes.map(n => (n && n.linkedWordId && idRemap.has(n.linkedWordId)) ? { ...n, linkedWordId: remapId(n.linkedWordId) } : n);
+          }
+          idRemap.forEach((newId, oldId) => {
+            if (oldId === newId) return;
+            if (merged.srs[oldId]) {
+              if (!merged.srs[newId]) merged.srs[newId] = merged.srs[oldId];
+              delete merged.srs[oldId];
+            }
+            if (merged.wordMeta[oldId]) {
+              if (!merged.wordMeta[newId]) merged.wordMeta[newId] = merged.wordMeta[oldId];
+              delete merged.wordMeta[oldId];
+            }
+          });
+        }
       }
       // Clean tombstoned / empty unpreparedFolders and ensure referenced custom words carry unprepared=true
       let unpRefSet = new Set();
@@ -5589,7 +5825,13 @@
       if (exact) return exact;
       const t = String(en || '').trim();
       if (!t) return null;
-      return getAllWords().find(w => isSpellingMatch(w.en, t)) || null;
+      const spellHit = getAllWords().find(w => isSpellingMatch(w.en, t)) || null;
+      if (spellHit) return spellHit;
+      const sing = singularizeEnglishNoun(t, { allowAny: true });
+      if (sing && sing.toLowerCase() !== t.toLowerCase()) {
+        return getAllWords().find(w => w.en.toLowerCase() === sing.toLowerCase() || isSpellingMatch(w.en, sing)) || null;
+      }
+      return null;
     };
     const matchesDictQuery = (w, rawQ) => {
       if (!w) return false;
@@ -5600,6 +5842,11 @@
       if (isSpellingMatch(w.en, q)) return true;
       const qCanon = normalizeUsUkSpelling(q);
       if (qCanon && qCanon.length >= 3 && normalizeUsUkSpelling(w.en).includes(qCanon)) return true;
+      const qSing = singularizeEnglishNoun(q, { allowAny: true });
+      if (qSing && qSing !== q) {
+        const wLow = w.en.toLowerCase();
+        if (wLow === qSing || (qSing.length >= 3 && wLow.includes(qSing))) return true;
+      }
       const pair = getUsUkSpellingPair(q);
       if (pair) {
         const wLow = w.en.toLowerCase();
@@ -5607,11 +5854,7 @@
       }
       return false;
     };
-    const normalizeVocabLower = (raw) => {
-      const s = String(raw || '').trim();
-      if (!s) return '';
-      return s.charAt(0).toLowerCase() + s.slice(1);
-    };
+    const normalizeVocabLower = normalizeVocabLowerSafe;
     const zh = (w) => w.zhTW || w.zhCN || '';
     const exZh = (w) => w.exZhTW || w.exZhCN || '';
     function isWordUnprepared(wordOrId) {
@@ -6007,7 +6250,8 @@
     };
 
     function registerVocabularyWord(data, opts = {}) {
-      const en = normalizeVocabLower(data?.en);
+      const pluralOnly = !!(data?.pluralOnly || data?.plural_only || data?.richDict?.pluralOnly || detectPluralOnlyMeta(data?.pos) || detectPluralOnlyMeta(data?.richDict?.posLabel) || (PLURAL_ONLY_WORDS.has(String(data?.en || '').trim().toLowerCase()) && isNounOrUnspecifiedPos(data?.pos, data?.richDict?.posLabel)));
+      const en = normalizeVocabHeadword(data?.en, { pos: data?.pos, posLabel: data?.richDict?.posLabel, pluralOnly });
       if (!en) return null;
       const existing = findWordByEn(en);
       let wordObj = existing;
@@ -6015,7 +6259,8 @@
 
       if (existing) {
         if (existing.deck === 'custom' || existing.globalPool) {
-          existing.en = normalizeVocabLower(existing.en);
+          existing.en = normalizeVocabHeadword(existing.en, { pos: data?.pos || existing.pos, posLabel: data?.richDict?.posLabel || existing.richDict?.posLabel, pluralOnly: pluralOnly || existing.pluralOnly });
+          if (pluralOnly) existing.pluralOnly = true;
           if (data.ipa && !existing.ipa) existing.ipa = data.ipa;
           if (data.audio && !existing.audio) existing.audio = data.audio;
           if (data.zhTW && !isPlaceholderZh(data.zhTW) && (!existing.zhTW || isPlaceholderZh(existing.zhTW))) {
@@ -6029,7 +6274,7 @@
           if (Array.isArray(data.customAntonyms) && data.customAntonyms.length && !(existing.customAntonyms || []).length) {
             existing.customAntonyms = data.customAntonyms;
           }
-          if (data.richDict && !(data.richDict.source === 'live_api' && existing.richDict && existing.richDict.source !== 'live_api')) existing.richDict = data.richDict;
+          if (data.richDict && !(data.richDict.source === 'live_api' && existing.richDict && existing.richDict.source !== 'live_api')) existing.richDict = pluralOnly ? { ...data.richDict, pluralOnly: true } : data.richDict;
           existing.globalPool = true;
           existing.updatedAt = Date.now();
           if (state.deletedIds?.words) delete state.deletedIds.words[existing.id];
@@ -6051,6 +6296,7 @@
           unprepared: opts.unprepared === true,
           pendingFolderId: opts.unprepared === true ? (opts.folderId || null) : null,
           pendingRecall: opts.unprepared === true ? !!opts.addToRecall : false,
+          ...(pluralOnly ? { pluralOnly: true } : {}),
           level: opts.level || data.level || 'Custom',
           ipa: (data.ipa || '').trim(),
           audio: (data.audio || '').trim(),
@@ -6065,7 +6311,7 @@
           confusables: Array.isArray(data.confusables) ? data.confusables : [],
           customSynonyms: Array.isArray(data.customSynonyms) ? data.customSynonyms : [],
           customAntonyms: Array.isArray(data.customAntonyms) ? data.customAntonyms : [],
-          richDict: data.richDict || null,
+          richDict: data.richDict ? (pluralOnly ? { ...data.richDict, pluralOnly: true } : data.richDict) : null,
           createdAt: Date.now(),
           updatedAt: Date.now()
         };
@@ -6303,10 +6549,15 @@
       if (diff < DAY) return `In ${Math.round(diff / HOUR)}h`;
       return `In ${Math.round(diff / DAY)}d`;
     }
-    function applyScheduleStep(id, stepId) {
+    function applyScheduleStep(id, stepId, opts = {}) {
       const step = SCHEDULE_STEPS.find(s => s.id === stepId) || SCHEDULE_STEPS[0];
       const c = { ...getSrs(id) }, now = Date.now();
-      if (step.id === 'again') { c.reps = 0; c.interval = 0; c.ease = Math.max(1.3, c.ease - 0.2); c.lapses = (c.lapses || 0) + 1; c.due = now + MINUTE; }
+      if (step.id === 'again') {
+        c.due = now + MINUTE;
+        if (!opts.noLapse) {
+          c.reps = 0; c.interval = 0; c.ease = Math.max(1.3, c.ease - 0.2); c.lapses = (c.lapses || 0) + 1;
+        }
+      }
       else if (step.fixedMs) { c.due = now + step.fixedMs; c.interval = step.fixedMs / DAY; if (step.id === 'hard') c.ease = Math.max(1.3, c.ease - 0.1); }
       else if (step.sm2 === 'good') { c.interval = c.reps === 0 ? 1 : (c.reps === 1 ? 4 : Math.max(2, Math.round(c.interval * c.ease))); c.reps += 1; c.due = now + c.interval * DAY; }
       else if (step.sm2 === 'easy') { c.interval = c.reps === 0 ? 4 : Math.max(4, Math.round(Math.max(1, c.interval) * c.ease * 1.3)); c.reps += 1; c.ease = Math.min(3.0, c.ease + 0.15); c.due = now + c.interval * DAY; }
@@ -6410,8 +6661,9 @@
       const quizFails = Math.max(0, Number(m?.quizWrongCount) || 0);
       let recallWinWeight = 0;
       for (const h of hist) {
+        if (h?.result === 'accepted' || h?.result === 'synonym' || h?.result === 'exact') { recallWinWeight += 1; continue; }
         if (h?.result === 'miss' || h?.stepId === 'again') continue;
-        if (h?.result === 'synonym' || h?.result === 'close' || h?.result === 'hard' || h?.stepId === 'hard') recallWinWeight += 0.6;
+        if (h?.result === 'close' || h?.result === 'hard' || h?.stepId === 'hard') recallWinWeight += 0.6;
         else recallWinWeight += 1;
       }
       const totalAttempts = quizWins + quizFails + hist.length;
@@ -6421,7 +6673,8 @@
 
       const penalty = Math.min(20, Math.max(0, Number(s?.lapses) || 0) * 6);
       let score = srsPts + accPts - penalty;
-      if (s && s.lastStep === 'again') score = Math.min(score, 25);
+      const latestConfirmedWin = !!(hist[0] && (hist[0].result === 'accepted' || hist[0].result === 'synonym' || hist[0].result === 'exact'));
+      if (s && s.lastStep === 'again' && !latestConfirmedWin) score = Math.min(score, 25);
       return Math.max(1, Math.min(100, Math.round(score)));
     }
 
@@ -6836,6 +7089,53 @@
       if (!na || !nb) return false;
       return na === nb || normalizeUsUkSpelling(na) === normalizeUsUkSpelling(nb);
     };
+    function getEnglishPluralForms(rawWord) {
+      const norm = normalizeUsUkSpelling(rawWord);
+      if (!norm) return [];
+      const forms = new Set();
+      if (SINGULAR_TO_IRREGULAR_PLURALS[norm]) {
+        SINGULAR_TO_IRREGULAR_PLURALS[norm].forEach(p => forms.add(normalizeUsUkSpelling(p)));
+      }
+      const parts = norm.split(' ');
+      const last = parts[parts.length - 1];
+      const prefix = parts.length > 1 ? parts.slice(0, -1).join(' ') + ' ' : '';
+      const addLast = (cand) => {
+        if (cand && cand !== last) forms.add(prefix + cand);
+      };
+      if (SINGULAR_TO_IRREGULAR_PLURALS[last]) {
+        SINGULAR_TO_IRREGULAR_PLURALS[last].forEach(p => addLast(normalizeUsUkWord(p)));
+      }
+      if (/(?:s|sh|ch|x|z)$/i.test(last)) {
+        addLast(last + 'es');
+        if (/[^z]z$/i.test(last)) addLast(last + 'zes');
+      } else if (/[bcdfghjklmnpqrstvwxyz]y$/i.test(last)) {
+        addLast(last.slice(0, -1) + 'ies');
+      } else if (/o$/i.test(last)) {
+        addLast(last + 's');
+        addLast(last + 'es');
+      } else {
+        addLast(last + 's');
+      }
+      return [...forms];
+    }
+
+    function isPluralFormOf(guessRaw, targetRaw) {
+      const g = normalizeUsUkSpelling(guessRaw);
+      const t = normalizeUsUkSpelling(targetRaw);
+      if (!g || !t || g === t) return false;
+      if (getEnglishPluralForms(t).includes(g)) return true;
+      const gParts = g.split(' ');
+      const tParts = t.split(' ');
+      if (gParts.length !== tParts.length) return false;
+      for (let i = 0; i < gParts.length - 1; i++) {
+        if (gParts[i] !== tParts[i]) return false;
+      }
+      const gLast = gParts[gParts.length - 1];
+      const tLast = tParts[tParts.length - 1];
+      const gSing = singularizeEnglishNoun(gLast, { allowAny: true });
+      return gSing !== gLast && (gSing === tLast || normalizeUsUkWord(gSing) === normalizeUsUkWord(tLast));
+    }
+
     function levenshtein(a, b) {
       const dp = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
       for (let i = 0; i <= a.length; i++) dp[i][0] = i;
@@ -6845,7 +7145,29 @@
       }
       return dp[a.length][b.length];
     }
-    const getSynonymsForWord = (w) => [...(SYNONYMS[w.id] || []), ...(Array.isArray(w.customSynonyms) ? w.customSynonyms : [])];
+    const getSynonymsForWord = (w) => {
+      if (!w) return [];
+      const seen = new Set();
+      const out = [];
+      const addItem = (s) => {
+        if (!s) return;
+        const word = String(typeof s === 'string' ? s : (s.word || '')).trim();
+        if (!word) return;
+        const k = word.toLowerCase();
+        if (seen.has(k)) return;
+        seen.add(k);
+        if (typeof s === 'string') out.push({ word, zhTW: w.zhTW || '', zhCN: w.zhTW || '', diff: `Synonym for "${w.en}" — check tone and context.` });
+        else out.push(s);
+      };
+      (SYNONYMS[w.id] || []).forEach(addItem);
+      (Array.isArray(w.customSynonyms) ? w.customSynonyms : []).forEach(addItem);
+      if (w.richDict && Array.isArray(w.richDict.synonyms)) {
+        w.richDict.synonyms.forEach(sg => {
+          (Array.isArray(sg?.list) ? sg.list : []).forEach(addItem);
+        });
+      }
+      return out;
+    };
 
     function formatRecallAttemptLabel(h) {
       if (!h) return { text: '✓ Good', cls: 'tone-success tone-success-text' };
@@ -6863,20 +7185,23 @@
       recordStudyActivityToday();
       const target = normalizeGuess(w.en), guess = normalizeGuess(inputVal);
       const targetCanon = normalizeUsUkSpelling(target), guessCanon = normalizeUsUkSpelling(guess);
-      recall.typed = inputVal; recall.revealed = true; recall.matchedSyn = null; recall.altSpelling = false; recall.acceptedOriginal = null;
+      recall.typed = inputVal; recall.revealed = true; recall.matchedSyn = null; recall.altSpelling = false; recall.pluralMatch = false; recall.acceptedOriginal = null;
       if (!guess) recall.checkResult = 'miss';
       else if (guess === target || guessCanon === targetCanon) {
         recall.checkResult = 'exact';
         recall.altSpelling = (guess !== target);
+      } else if (!isWordPluralOnly(w) && isPluralFormOf(guess, target)) {
+        recall.checkResult = 'exact';
+        recall.pluralMatch = true;
       } else {
         const syns = getSynonymsForWord(w);
-        let foundSyn = syns.find(s => isSpellingMatch(s.word, guess));
+        let foundSyn = syns.find(s => isSpellingMatch(s.word, guess) || (!isWordPluralOnly(s.word) && isPluralFormOf(guess, s.word)));
         if (!foundSyn) foundSyn = syns.find(s => { const sn = normalizeUsUkSpelling(s.word); return sn.length >= 5 && levenshtein(guessCanon, sn) <= 1; });
         if (foundSyn) { recall.checkResult = 'synonym'; recall.matchedSyn = foundSyn; state.stats.synonymHits = (state.stats.synonymHits || 0) + 1; }
         else if (levenshtein(guessCanon, targetCanon) <= Math.max(1, Math.floor(targetCanon.length * 0.28))) recall.checkResult = 'close';
         else recall.checkResult = 'miss';
       }
-      recall.pendingAttempt = { ts: Date.now(), mode: 'type', result: recall.checkResult, typed: inputVal.trim(), synWord: recall.matchedSyn ? recall.matchedSyn.word : null, altSpelling: recall.altSpelling };
+      recall.pendingAttempt = { ts: Date.now(), mode: 'type', result: recall.checkResult, typed: inputVal.trim(), synWord: recall.matchedSyn ? recall.matchedSyn.word : null, altSpelling: recall.altSpelling, pluralMatch: recall.pluralMatch };
       saveState(); render();
     }
 
@@ -6907,13 +7232,13 @@
         }
         if (state.recallRandomize) queue = shuffle(queue);
       }
-      recall = { queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0, checkResult: null, matchedSyn: null, acceptedOriginal: null, reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: folderId, customBatchIds: null, customBatchLabel: '', pendingAttempt: null };
+      recall = { queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0, checkResult: null, matchedSyn: null, pluralMatch: false, acceptedOriginal: null, reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: folderId, customBatchIds: null, customBatchLabel: '', pendingAttempt: null };
     }
 
     function initRecallSessionForIds(ids, label = 'Imported batch') {
       const validIds = [...new Set((Array.isArray(ids) ? ids : []).filter(id => id && getWordById(id) && !isWordUnprepared(id)))];
       const queue = state.recallRandomize ? shuffle(validIds) : [...validIds];
-      recall = { queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0, checkResult: null, matchedSyn: null, acceptedOriginal: null, reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: null, customBatchIds: [...validIds], customBatchLabel: label, pendingAttempt: null };
+      recall = { queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0, checkResult: null, matchedSyn: null, pluralMatch: false, acceptedOriginal: null, reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: null, customBatchIds: [...validIds], customBatchLabel: label, pendingAttempt: null };
     }
 
     function shuffleActiveRecallQueue() {
@@ -6930,6 +7255,7 @@
       recall.hintLevel = 0;
       recall.checkResult = null;
       recall.matchedSyn = null;
+      recall.pluralMatch = false;
       recall.acceptedOriginal = null;
       recall.pendingAttempt = null;
     }
@@ -6937,10 +7263,12 @@
     function rateRecallCard(stepId) {
       const id = recall.currentId; if (!id) return;
       recordStudyActivityToday();
-      const step = applyScheduleStep(id, stepId);
+      const rawStep = SCHEDULE_STEPS.find(s => s.id === stepId) || SCHEDULE_STEPS[0];
+      const baseAttempt = recall.pendingAttempt || { ts: Date.now(), mode: state.recallStyle, result: rawStep.id === 'again' ? 'miss' : (rawStep.id === 'hard' ? 'hard' : 'correct'), typed: '' };
+      const isConfirmedCorrect = baseAttempt.result === 'accepted' || baseAttempt.result === 'synonym' || baseAttempt.result === 'exact';
+      const step = applyScheduleStep(id, stepId, { noLapse: isConfirmedCorrect });
       const meta = ensureMeta(id);
-      const baseAttempt = recall.pendingAttempt || { ts: Date.now(), mode: state.recallStyle, result: step.id === 'again' ? 'miss' : (step.id === 'hard' ? 'hard' : 'correct'), typed: '' };
-      const recallOk = !(baseAttempt.result === 'miss' || step.id === 'again');
+      const recallOk = isConfirmedCorrect || !(baseAttempt.result === 'miss' || step.id === 'again');
       recordQuestionResult(recallOk);
       recordRecallMilestone();
       if (!recallOk) state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
@@ -6953,7 +7281,7 @@
       meta.recallHistory.unshift({ ...baseAttempt, ts: baseAttempt.ts || meta.u, stepId: step.id, stepLabel: getStepLabel(id, step) });
       if (meta.recallHistory.length > 50) meta.recallHistory = meta.recallHistory.slice(0, 50);
 
-      if (baseAttempt.result === 'miss' || step.id === 'again') {
+      if (!recallOk) {
         const inc = ensureIncorrectFolder();
         if (!inc.wordIds.includes(id)) inc.wordIds.push(id);
         if (!state.stats.missedIds.includes(id)) state.stats.missedIds.push(id);
@@ -6966,7 +7294,7 @@
       if (step.requeue) rest.splice(Math.min(2, rest.length), 0, id);
       else showToast(`Scheduled "${getWordById(id)?.en || 'word'}" for ${getStepLabel(id, step)}`);
       recall.queue = rest; recall.currentId = rest[0] || null;
-      recall.revealed = false; recall.typed = ''; recall.hintLevel = 0; recall.checkResult = null; recall.matchedSyn = null; recall.acceptedOriginal = null; recall.pendingAttempt = null;
+      recall.revealed = false; recall.typed = ''; recall.hintLevel = 0; recall.checkResult = null; recall.matchedSyn = null; recall.pluralMatch = false; recall.acceptedOriginal = null; recall.pendingAttempt = null;
       recall.sessionDone = rest.length === 0;
       render();
     }
@@ -8366,11 +8694,13 @@
         ? `<div class="text-2xl sm:text-3xl font-semibold tracking-tight leading-snug">${esc(zh(w))}</div>
            <div class="flex flex-wrap items-center gap-2 mt-2 text-xs text-[var(--muted-foreground)]">
              <span class="px-2 py-0.5 rounded-md tone-muted-badge font-medium">${esc(w.pos)}</span>
+             ${pluralOnlyBadgeHtml(w, true)}
              ${wordIsUnp ? unpBadgeHtml : ''}
              <span>Choose the matching English expression</span>
            </div>`
         : `<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
              <div class="text-2xl sm:text-4xl font-semibold tracking-tight">${esc(w.en)}</div>
+             ${pluralOnlyBadgeHtml(w)}
              ${speakBtnHtml(w.en)}
              <span class="text-sm font-mono text-[var(--muted-foreground)]">${esc(w.ipa || '')}</span>
            </div>
@@ -8390,6 +8720,7 @@
         <div class="px-3.5 sm:px-4 pb-3.5 pt-3 border-t space-y-2.5 anim-pop" style="border-color: color-mix(in srgb, var(--success) 30%, var(--border));">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-sm font-semibold text-[var(--foreground)]">${esc(w.en)}</span>
+            ${pluralOnlyBadgeHtml(w, true)}
             <span class="text-xs text-[var(--muted-foreground)]">(${esc(w.pos)})</span>
             <span class="text-xs text-[var(--muted-foreground)]">—</span>
             <span class="text-sm font-semibold tone-success-text">${q.firstTry ? 'Correct on the first try' : solvedRetryMsg}</span>
@@ -8417,7 +8748,7 @@
         let textHtml = dir === 'en-zh'
           ? `<span class="font-medium text-sm sm:text-base">${esc(zh(opt))}</span>`
           : (dir === 'zh-en'
-            ? `<span class="font-semibold text-sm sm:text-base">${esc(opt.en)}</span>${isWrong || q.solved ? `<span class="ml-2 text-xs font-mono text-[var(--muted-foreground)]">${esc(opt.ipa || '')}</span>` : ''}`
+            ? `<span class="font-semibold text-sm sm:text-base">${esc(opt.en)}</span>${isWordPluralOnly(opt) ? `<span class="ml-1.5 align-middle">${pluralOnlyBadgeHtml(opt, true)}</span>` : ''}${isWrong || q.solved ? `<span class="ml-2 text-xs font-mono text-[var(--muted-foreground)]">${esc(opt.ipa || '')}</span>` : ''}`
             : `<span class="text-sm leading-snug">${esc(opt.def)}</span>`);
 
         let extraClass = 'border-[var(--border)] bg-[var(--card)]', statusTag = '';
@@ -8455,6 +8786,7 @@
                 <div>
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="text-base font-semibold">${esc(opt.en)}</span>
+                    ${pluralOnlyBadgeHtml(opt, true)}
                     ${speakBtnHtml(opt.en, 'Hear')}
                     <span class="text-xs font-mono text-[var(--muted-foreground)]">${esc(opt.ipa || '')}</span>
                     <span class="px-1.5 py-0.5 rounded tone-muted-badge text-xs">${esc(opt.pos)}</span>
@@ -8514,6 +8846,7 @@
           <div class="mt-5 pt-4 border-t border-[var(--border)] anim-enter space-y-3.5">
             <div class="flex flex-wrap items-center gap-1.5 px-1">
               <span class="text-sm font-semibold text-[var(--foreground)]">${esc(w.en)}</span>
+              ${pluralOnlyBadgeHtml(w, true)}
               <span class="text-xs text-[var(--muted-foreground)]">(${esc(w.pos)})</span>
               <span class="text-xs text-[var(--muted-foreground)]">—</span>
               <span class="text-sm font-semibold tone-success-text">${q.firstTry ? 'Correct on the first try' : solvedRetryMsg}</span>
@@ -8765,7 +9098,8 @@
     function applyModeRecallRating({ stepId, checkResult, targetWordEn, typed = '', modeTag = 'type' }) {
       const step = SCHEDULE_STEPS.find(s => s.id === stepId) || SCHEDULE_STEPS[0];
       recordStudyActivityToday();
-      const recallOk = !(checkResult === 'miss' || step.id === 'again');
+      const isConfirmedCorrect = checkResult === 'accepted' || checkResult === 'synonym' || checkResult === 'exact';
+      const recallOk = isConfirmedCorrect || !(checkResult === 'miss' || step.id === 'again');
       recordQuestionResult(recallOk);
       recordRecallMilestone();
       if (recallOk) {
@@ -8775,11 +9109,11 @@
       const local = targetWordEn ? findWordByEnVariant(targetWordEn) : null;
       let stepLabel = step.sm2 === 'good' ? '1d' : (step.sm2 === 'easy' ? '4d' : step.sub);
       if (local) {
-        applyScheduleStep(local.id, step.id);
+        applyScheduleStep(local.id, step.id, { noLapse: isConfirmedCorrect });
         stepLabel = getStepLabel(local.id, step);
         const meta = ensureMeta(local.id);
         meta.u = Date.now();
-        const attemptResult = checkResult === 'accepted' ? 'accepted' : (checkResult === 'exact' ? 'exact' : (checkResult === 'close' ? 'close' : (step.id === 'again' ? 'miss' : (step.id === 'hard' ? 'hard' : 'correct'))));
+        const attemptResult = checkResult === 'accepted' ? 'accepted' : (checkResult === 'synonym' ? 'synonym' : (checkResult === 'exact' ? 'exact' : (checkResult === 'close' ? 'close' : (step.id === 'again' ? 'miss' : (step.id === 'hard' ? 'hard' : 'correct')))));
         meta.recallHistory.unshift({ ts: meta.u, mode: modeTag, result: attemptResult, typed: String(typed || '').trim(), stepId: step.id, stepLabel });
         if (meta.recallHistory.length > 50) meta.recallHistory = meta.recallHistory.slice(0, 50);
         if (!recallOk) {
@@ -9071,6 +9405,9 @@
       } else if (guess === target || guessCanon === targetCanon) {
         distinguish.recallCheckResult = 'exact';
         distinguish.recallAltSpelling = (guess !== target);
+      } else if (!isWordPluralOnly(ansSide.word) && isPluralFormOf(guess, target)) {
+        distinguish.recallCheckResult = 'exact';
+        distinguish.recallAltSpelling = true;
       } else if (isSpellingMatch(guess, otherSide.word)) {
         distinguish.recallCheckResult = 'miss';
       } else if (levenshtein(guessCanon, targetCanon) <= Math.max(1, Math.floor(targetCanon.length * 0.28))) {
@@ -10091,6 +10428,10 @@
       } else if (guess === target || guessCanon === targetCanon) {
         antonyms.recallCheckResult = 'exact';
         antonyms.recallAltSpelling = (guess !== target);
+        antonyms.isCorrect = true;
+      } else if (!isWordPluralOnly(q.ansSide.word) && isPluralFormOf(guess, target)) {
+        antonyms.recallCheckResult = 'exact';
+        antonyms.recallAltSpelling = true;
         antonyms.isCorrect = true;
       } else if (q.promptSide && checkAntonymRelationLocal(q.promptSide.word, guess).matched) {
         antonyms.recallCheckResult = 'exact';
@@ -12799,6 +13140,7 @@
              <div class="text-2xl sm:text-3xl font-semibold leading-snug">${esc(zh(w))}</div>
              <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
                <span class="px-2 py-0.5 rounded-md tone-muted-badge font-medium">${esc(w.pos)}</span>
+               ${pluralOnlyBadgeHtml(w, true)}
                <span>${esc(w.def)}</span>
              </div>
              ${recall.hintLevel > 0 ? `<div class="mt-2 inline-block px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] font-mono text-xs sm:text-sm tracking-wider">${esc(buildHintText(w.en, recall.hintLevel))}</div>` : ''}
@@ -12822,6 +13164,7 @@
              <div class="text-xs text-[var(--muted-foreground)] font-medium uppercase tracking-wide">Say the meaning &amp; pronunciation out loud</div>
              <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                <div class="text-2xl sm:text-4xl font-semibold tracking-tight">${esc(w.en)}</div>
+               ${pluralOnlyBadgeHtml(w)}
                ${speakBtnHtml(w.en, 'Listen')}
                <span class="text-sm font-mono text-[var(--muted-foreground)]">${esc(w.ipa || '')}</span>
              </div>
@@ -12834,7 +13177,7 @@
         let fb = '';
         const acceptBtnHtml = `<button id="recallAcceptBtn" type="button" title="Count as correct" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 hover:opacity-90" style="background: var(--success); color: #ffffff;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg><span>Accept</span></button>`;
         if (state.recallStyle === 'type' && recall.checkResult) {
-          if (recall.checkResult === 'exact') fb = `<div class="rounded-xl border tone-success px-3.5 py-2.5 text-sm font-semibold tone-success-text">${recall.altSpelling ? `✓ Exact match (US/UK spelling accepted): “${esc(recall.typed.trim())}” = “${esc(w.en)}”` : `✓ Exact match: “${esc(w.en)}”`}</div>`;
+          if (recall.checkResult === 'exact') fb = `<div class="rounded-xl border tone-success px-3.5 py-2.5 text-sm font-semibold tone-success-text">${recall.pluralMatch ? `✓ Exact match (plural form accepted): “${esc(recall.typed.trim())}” = “${esc(w.en)}”` : (recall.altSpelling ? `✓ Exact match (US/UK spelling accepted): “${esc(recall.typed.trim())}” = “${esc(w.en)}”` : `✓ Exact match: “${esc(w.en)}”`)}</div>`;
           else if (recall.checkResult === 'accepted') fb = `<div class="rounded-xl border tone-success px-3.5 py-2.5 text-sm font-semibold tone-success-text">✓ Counted as correct! Accepted ${recall.typed.trim() ? `“${esc(recall.typed.trim())}”` : 'your answer'} for “${esc(w.en)}”.</div>`;
           else if (recall.checkResult === 'synonym' && recall.matchedSyn) {
             const ms = recall.matchedSyn;
@@ -12875,6 +13218,7 @@
               <div>
                 <div class="flex flex-wrap items-center gap-2.5">
                   <span class="text-xl font-semibold">${esc(w.en)}</span>
+                  ${pluralOnlyBadgeHtml(w)}
                   ${speakBtnHtml(w.en, 'Listen')}
                   <span class="text-xs font-mono text-[var(--muted-foreground)]">${esc(w.ipa || '')}</span>
                 </div>
@@ -12959,7 +13303,7 @@
             return `<div class="card-surface rounded-xl p-4 space-y-2.5">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div class="min-w-0 space-y-0.5">
-                  <div class="text-lg font-semibold break-words">${esc(w.en)}</div>
+                  <div class="flex flex-wrap items-center gap-2"><span class="text-lg font-semibold break-words">${esc(w.en)}</span>${pluralOnlyBadgeHtml(w, true)}</div>
                   <div class="flex flex-wrap items-center gap-1.5 text-xs">
                     <span class="font-mono text-[var(--muted-foreground)]">${esc(w.ipa || '—')}</span>
                     <span class="px-1.5 py-0.5 rounded tone-muted-badge text-[11px] font-medium">${esc(w.pos)}</span>
@@ -13119,6 +13463,7 @@
                   <div class="min-w-0 space-y-1">
                     <div class="flex flex-wrap items-center gap-2">
                       <button type="button" data-open-dict="${esc(w.id)}" class="text-base font-semibold hover:underline text-left">${esc(w.en)}</button>
+                      ${pluralOnlyBadgeHtml(w, true)}
                       ${speakBtnHtml(w.en, 'Hear')}
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 text-xs">
@@ -13170,6 +13515,8 @@
       'Format rules (follow strictly to avoid disjointed or broken output):\n' +
       '- Use this exact plain readable Markdown format for each word: NO JSON, NO code fences (```), NO Markdown headings (#, ##, ###), NO numbering like "1." or "Word 1:", and NO intro/outro commentary (do NOT write "Sure!", "Here is...", or extra notes).\n' +
       '- ALWAYS start every English vocabulary headword with a lowercase letter (non-capitalized start), e.g., "complimentary" (NOT "Complimentary"), "notoriously" (NOT "Notoriously"), "take advantage of" (NOT "Take advantage of").\n' +
+      '- ALWAYS use the SINGULAR base form for nouns (and base/infinitive form for verbs), even if the source image/list shows a plural or inflected form — e.g., "stakeholder" (NOT "stakeholders"), "repercussion" (NOT "repercussions"), "criterion" (NOT "criteria"), "incentive" (NOT "incentives").\n' +
+      '- ONLY keep a plural headword when the word ONLY has a plural form (pluralia tantum / plural-only noun, e.g., "outskirts", "premises", "whereabouts", "belongings", "surroundings", "scissors", "credentials"). Whenever a word is plural-only, ALWAYS write "Part of Speech: Noun (plural only)" so WordWise reminds the user.\n' +
       '- Between different words, put a single line containing ONLY:\n' +
       '=== NEXT WORD ===\n' +
       '- Do NOT use --- anywhere inside or between entries, and NEVER split a single word entry across multiple "=== NEXT WORD ===" blocks or multiple code blocks.\n' +
@@ -13429,9 +13776,10 @@
     }
 
     function normalizeRichDictSchema(rawObj) {
-      const word = normalizeVocabLower(rawObj.word);
       const chineseSummary = String(rawObj.chinese_summary || rawObj.chinese || rawObj.zhTW || '').trim();
       const posLabel = String(rawObj.part_of_speech || rawObj.posLabel || rawObj.pos || '').trim();
+      const pluralOnly = !!(rawObj.plural_only === true || rawObj.pluralOnly === true || detectPluralOnlyMeta(posLabel) || detectPluralOnlyMeta(rawObj.pos) || (PLURAL_ONLY_WORDS.has(String(rawObj.word || '').trim().toLowerCase()) && isNounOrUnspecifiedPos(rawObj.pos, posLabel)));
+      const word = normalizeVocabHeadword(rawObj.word, { pos: rawObj.pos, posLabel, pluralOnly });
       const formality = String(rawObj.formality_level || rawObj.formality || '').trim();
       const englishLevelRaw = String(rawObj.english_level || rawObj.cefr_level || rawObj.cefr || rawObj.level || '').trim();
       const cefrLevel = extractShortCefrLevel(englishLevelRaw);
@@ -13615,6 +13963,8 @@
       const effectivePos = posLabel || [...new Set(meanings.map(m => m.pos).filter(Boolean))].join(' / ');
 
       return {
+        word,
+        pluralOnly,
         chineseSummary: effectiveZh,
         shortPos: mapDictPosToSelect(effectivePos.split(/[\/,]+/), word),
         cefrLevel,
@@ -13625,6 +13975,7 @@
         flatAntonyms: antonyms,
         richDict: {
           posLabel: effectivePos,
+          ...(pluralOnly ? { pluralOnly: true } : {}),
           englishLevel: englishLevelRaw || cefrLevel,
           formality,
           meanings,
@@ -13710,7 +14061,17 @@
           const ipaM = en.match(/(\/[^\/]+\/)/);
           if (ipaM) { ipa = ipaM[1]; en = en.replace(ipaM[1], '').trim(); }
           const headPosM = en.match(/^(.+?)\s*\(([^()]+)\)$/);
-          if (headPosM && posRe.test(headPosM[2].trim())) { en = headPosM[1].trim(); pos = headPosM[2].trim(); }
+          let inlinePlOnly = false;
+          if (headPosM) {
+            const inner = headPosM[2].trim();
+            if (detectPluralOnlyMeta(inner) || /^pl\.?$/i.test(inner)) {
+              en = headPosM[1].trim();
+              inlinePlOnly = true;
+            } else if (posRe.test(inner)) {
+              en = headPosM[1].trim();
+              pos = inner;
+            }
+          }
           en = normalizeVocabLower(en);
 
           if (!en || !/[A-Za-z]/.test(en) || en.length > 80) {
@@ -13725,7 +14086,7 @@
           let synRaw = '';
 
           // Smart shift: if column 2 has Chinese text instead of POS, treat it as zhTW
-          if (c1 && hasCjk(c1) && !posRe.test(c1)) {
+          if (c1 && hasCjk(c1) && !posRe.test(c1) && !detectPluralOnlyMeta(c1)) {
             zhTW = c1;
             def = cols[2] || '';
             ex = cols[3] || '';
@@ -13737,6 +14098,9 @@
             ex = cols[4] || '';
             synRaw = cols[5] || '';
           }
+
+          const pluralOnly = !!(inlinePlOnly || detectPluralOnlyMeta(pos) || (PLURAL_ONLY_WORDS.has(en.toLowerCase()) && isNounOrUnspecifiedPos(pos)));
+          en = normalizeVocabHeadword(en, { pos, pluralOnly });
 
           // Clean occasional label prefixes ("ex:", "def:")
           def = def.replace(/^(?:def(?:inition)?|meaning)\s*[:：]\s*/i, '').trim();
@@ -13754,6 +14118,7 @@
           items.push({
             en,
             pos: pos ? mapDictPosToSelect(pos.split(/[\/,]+/), en) : (/\s/.test(en) ? 'phrase' : 'n.'),
+            pluralOnly,
             ipa,
             zhTW,
             def,
@@ -13766,7 +14131,10 @@
         // Non-pipe line fallback (e.g., "word - 中文 - definition", CSV, or bare word)
         const parsedLine = typeof parseNonJsonVocabText === 'function' ? parseNonJsonVocabText(line) : [];
         if (parsedLine.length) {
-          parsedLine.forEach(p => items.push({ ...p, customSynonyms: [] }));
+          parsedLine.forEach(p => {
+            const pPl = !!(detectPluralOnlyMeta(p.pos) || (PLURAL_ONLY_WORDS.has(String(p.en || '').trim().toLowerCase()) && isNounOrUnspecifiedPos(p.pos)));
+            items.push({ ...p, en: normalizeVocabHeadword(p.en, { pos: p.pos, pluralOnly: pPl }), pluralOnly: pPl, customSynonyms: [] });
+          });
         } else {
           errors.push(`Line ${idx + 1}: could not parse "${line.slice(0, 32)}".`);
         }
@@ -13834,7 +14202,7 @@
         return false;
       };
       const isTableSep = (line) => /^\s*\|?[\s:|-]+\|?\s*$/.test(String(line || '')) && /-/.test(String(line || ''));
-      const isMetaLine = (line) => /^(?:Part of Speech|English Level|CEFR(?:\s+Level)?|Level|Formality(?:\s+Level)?|Meanings?|Definitions?|Pronunciation(?:\s*(?:\([^)]+\)|Help|Guide|IPA|Notes?))?|IPA)\s*[:：]/i.test(stripMetaPrefix(line));
+      const isMetaLine = (line) => /^(?:Part of Speech|Plural[\s-]*Only|Number|English Level|CEFR(?:\s+Level)?|Level|Formality(?:\s+Level)?|Meanings?|Definitions?|Pronunciation(?:\s*(?:\([^)]+\)|Help|Guide|IPA|Notes?))?|IPA)\s*[:：]/i.test(stripMetaPrefix(line));
       const hasCjk = (s) => /[\u4e00-\u9fff]/.test(String(s || ''));
       const isValidEnglishHeadword = (w) => {
         const t = String(w || '').trim();
@@ -13979,7 +14347,7 @@
         s = s.replace(/^(?:(?:Word|Entry|Item|Vocab(?:ulary)?)\s*#?\d+\s*[:：.\-–—]\s*|#\d+\s*[:：.\-–—]?\s*|\d+[.)]\s+)/i, '').trim();
         s = s.replace(/^(?:Word|Entry|Term)\s*[:：]\s+(?=[A-Za-z\u00C0-\u024F])/i, '').trim();
         if (!s) return null;
-        if (/^(?:Part of Speech|English Level|CEFR(?:\s+Level)?|Level|Formality(?:\s+Level)?|Pronunciation(?:\s*(?:\([^)]+\)|Help|Guide|IPA|Notes?))?|IPA|Examples?|Fill in the blanks|Answer Key|Answers?)\b/i.test(s) && /[:：]/.test(s)) return null;
+        if (/^(?:Part of Speech|Plural[\s-]*Only|Number|English Level|CEFR(?:\s+Level)?|Level|Formality(?:\s+Level)?|Pronunciation(?:\s*(?:\([^)]+\)|Help|Guide|IPA|Notes?))?|IPA|Examples?|Fill in the blanks|Answer Key|Answers?)\b/i.test(s) && /[:：]/.test(s)) return null;
         if (/^(?:Examples?|Fill in the blanks|Answer Key|Answers?)\b/i.test(s)) return null;
         if (/[:：]\s*$/.test(s)) return null;
         if (detectSection(s)) return null;
@@ -14010,24 +14378,38 @@
           s = s.slice(0, trailLvlM.index).trim();
         }
 
+        const stripPluralTag = (rawHead) => {
+          let h = String(rawHead || '').trim();
+          let pl = false;
+          const m = h.match(/\s*[（(]\s*(?:plural[\s-]*only|only[\s-]*plural|always[\s-]*plural|pl\.)\s*[)）]\s*$/i);
+          if (m) {
+            pl = true;
+            h = h.slice(0, m.index).trim();
+          }
+          return { head: h || rawHead, plural_only: pl };
+        };
+
         // 1. Balanced trailing parentheses — handles nested parens like "Notoriously (眾所周知地 (用於負面事物) / 臭名昭著地)" and "Skeptical (US) (懷疑的)"
         const sp = splitTrailingBalancedParen(s, false);
         if (sp) {
-          const cleanHead = sp.head.replace(/\s*\((?:n|v|adj|adv|prep|conj|pron|interj|vt|vi)\.\)\s*$/i, '').trim() || sp.head;
+          const plInfo = stripPluralTag(sp.head);
+          const cleanHead = plInfo.head.replace(/\s*\((?:n|v|adj|adv|prep|conj|pron|interj|vt|vi)\.\)\s*$/i, '').trim() || plInfo.head;
           if (isValidEnglishHeadword(cleanHead) && (allowBare || hasCjk(sp.inner))) {
-            return { word: normalizeVocabLower(cleanHead), chinese_summary: sp.inner, ipa, english_level };
+            return { word: normalizeVocabLower(cleanHead), chinese_summary: sp.inner, ipa, english_level, plural_only: plInfo.plural_only };
           }
         }
 
         // 2. Handle "Word — 中文..." / "Word – 中文..." / "Word - 中文..." / "Word: 中文..."
         const sepM = s.match(/^(.+?)\s*(?:[—–:：]|\s+-\s+)\s*(.+)$/);
         if (sepM && isValidEnglishHeadword(sepM[1]) && hasCjk(sepM[2])) {
-          return { word: normalizeVocabLower(sepM[1]), chinese_summary: sepM[2].trim(), ipa, english_level };
+          const plInfo = stripPluralTag(sepM[1]);
+          return { word: normalizeVocabLower(plInfo.head), chinese_summary: sepM[2].trim(), ipa, english_level, plural_only: plInfo.plural_only };
         }
 
         // 3. Bare English headword when metadata follows immediately
         if (allowBare && isValidEnglishHeadword(s)) {
-          return { word: normalizeVocabLower(s), chinese_summary: '', ipa, english_level };
+          const plInfo = stripPluralTag(s);
+          return { word: normalizeVocabLower(plInfo.head), chinese_summary: '', ipa, english_level, plural_only: plInfo.plural_only };
         }
         return null;
       };
@@ -14238,6 +14620,7 @@
           ipa: '',
           english_level: '',
           part_of_speech: '',
+          plural_only: false,
           formality_level: '',
           meanings: [],
           sample_sentences: [],
@@ -14325,6 +14708,7 @@
               obj.chinese_summary = hm.chinese_summary || '';
               if (hm.ipa) obj.ipa = hm.ipa;
               if (hm.english_level) obj.english_level = hm.english_level;
+              if (hm.plural_only) obj.plural_only = true;
               continue;
             }
             // Ignore Gemini preamble lines until a real word header is found
@@ -14344,7 +14728,14 @@
           const posM = cleanHead.match(/^Part of Speech\s*[:：]\s*(.+)$/i);
           if (posM && (!section || !obj.part_of_speech)) {
             obj.part_of_speech = posM[1].trim();
+            if (detectPluralOnlyMeta(obj.part_of_speech)) obj.plural_only = true;
             if (!section) lastMetaKey = 'part_of_speech';
+            continue;
+          }
+          const plMetaM = cleanHead.match(/^(?:Plural[\s-]*Only|Number)\s*[:：]\s*(.+)$/i);
+          if (plMetaM && !section) {
+            if (/^(?:yes|true|y|1)\b/i.test(plMetaM[1].trim()) || detectPluralOnlyMeta(plMetaM[1])) obj.plural_only = true;
+            lastMetaKey = null;
             continue;
           }
           const lvlM = cleanHead.match(/^(?:English Level|CEFR(?:\s+Level)?|Level)\s*[:：]\s*(.+)$/i);
@@ -14750,6 +15141,8 @@
         }
 
         if (obj.word) {
+          obj.plural_only = !!(obj.plural_only || detectPluralOnlyMeta(obj.part_of_speech) || (PLURAL_ONLY_WORDS.has(String(obj.word || '').trim().toLowerCase()) && isNounOrUnspecifiedPos('', obj.part_of_speech)));
+          obj.word = normalizeVocabHeadword(obj.word, { posLabel: obj.part_of_speech, pluralOnly: obj.plural_only });
           words.push(obj);
         }
       }
@@ -14763,7 +15156,14 @@
       let target = (state.customWords || []).find(w => w && w.id === existing.id);
       if (target) {
         Object.assign(target, updates);
-        if (target.deck === 'custom' || target.globalPool) target.en = normalizeVocabLower(updates.en || target.en);
+        if (updates.pluralOnly) target.pluralOnly = true;
+        if (target.deck === 'custom' || target.globalPool) {
+          target.en = normalizeVocabHeadword(updates.en || target.en, {
+            pos: updates.pos || target.pos,
+            posLabel: updates.richDict?.posLabel || target.richDict?.posLabel,
+            pluralOnly: !!(updates.pluralOnly || target.pluralOnly)
+          });
+        }
         target.globalPool = true;
         target.updatedAt = now;
       } else {
@@ -14776,6 +15176,7 @@
           globalPool: true,
           updatedAt: now
         };
+        if (updates.pluralOnly) target.pluralOnly = true;
         if (!Array.isArray(state.customWords)) state.customWords = [];
         state.customWords.push(target);
       }
@@ -14795,21 +15196,21 @@
       const entries = [];
       const seen = new Set();
 
-      const classifyWord = (wordStr, note = '') => {
+      const classifyWord = (wordStr, note = '', pluralOnly = false) => {
         const key = String(wordStr || '').trim().toLowerCase();
         if (!key) { entries.push({ word: '?', status: 'invalid', note: note || 'Missing word' }); return; }
-        if (seen.has(key)) { entries.push({ word: wordStr, status: 'dup_in_paste', note: 'Duplicate in paste' }); return; }
+        if (seen.has(key)) { entries.push({ word: wordStr, status: 'dup_in_paste', note: 'Duplicate in paste', pluralOnly: !!pluralOnly }); return; }
         seen.add(key);
         const existing = findWordByEn(wordStr);
         if (existing) {
           if (dupMode === 'update') {
-            entries.push({ word: wordStr, status: 'update', note: existing.builtInOverride || existing.deck !== 'custom' ? 'Enrich built-in' : 'Update custom' });
+            entries.push({ word: wordStr, status: 'update', note: existing.builtInOverride || existing.deck !== 'custom' ? 'Enrich built-in' : 'Update custom', pluralOnly: !!pluralOnly });
           } else {
-            entries.push({ word: wordStr, status: 'skip', note: 'Already exists' });
+            entries.push({ word: wordStr, status: 'skip', note: 'Already exists', pluralOnly: !!pluralOnly });
           }
           return;
         }
-        entries.push({ word: wordStr, status: 'new', note });
+        entries.push({ word: wordStr, status: 'new', note, pluralOnly: !!pluralOnly });
       };
 
       if (isRichMd) {
@@ -14821,7 +15222,7 @@
             entries.push({ word: w || '?', status: 'invalid', note: 'Incomplete (missing Meaning)' });
             return;
           }
-          classifyWord(w, item.chinese_summary || '');
+          classifyWord(w, item.chinese_summary || '', !!item.plural_only);
         });
       } else if (looksLikeJson) {
         let arr = null;
@@ -14833,17 +15234,19 @@
           arr = salvagePartialJsonObjects(cleaned);
         }
         (arr || []).forEach(item => {
-          const w = String(item?.word || '').trim();
+          const rawW = String(item?.word || '').trim();
           const hasMeanings = Array.isArray(item?.meanings) && item.meanings.length > 0;
-          if (!w || !hasMeanings) {
-            entries.push({ word: w || '?', status: 'invalid', note: 'Missing word/meanings' });
+          if (!rawW || !hasMeanings) {
+            entries.push({ word: rawW || '?', status: 'invalid', note: 'Missing word/meanings' });
             return;
           }
-          classifyWord(w);
+          const pl = !!(item.plural_only || item.pluralOnly || detectPluralOnlyMeta(item.part_of_speech || item.posLabel || item.pos) || isWordPluralOnly(item));
+          const w = normalizeVocabHeadword(rawW, { pos: item.pos, posLabel: item.part_of_speech || item.posLabel, pluralOnly: pl });
+          classifyWord(w, '', pl);
         });
       } else {
         const res = parseCompactGeminiLines(cleaned);
-        res.items.forEach(it => classifyWord(it.en, it.zhTW || ''));
+        res.items.forEach(it => classifyWord(it.en, it.zhTW || '', !!it.pluralOnly));
         res.errors.forEach(err => entries.push({ word: '?', status: 'invalid', note: err }));
       }
 
@@ -14903,6 +15306,7 @@
             if (dupMode === 'update') {
               const updates = {};
               if (it.pos) updates.pos = it.pos;
+              if (it.pluralOnly) updates.pluralOnly = true;
               if (!missingZh) { updates.zhTW = zhVal; updates.zhCN = zhVal; updates.needsTranslation = false; }
               if (it.ipa) updates.ipa = it.ipa;
               if (it.def) updates.def = it.def;
@@ -14919,6 +15323,7 @@
           const reg = registerVocabularyWord({
             en: wordStr,
             pos: it.pos || (/\s/.test(wordStr) ? 'phrase' : 'n.'),
+            pluralOnly: !!it.pluralOnly,
             ipa: it.ipa || '',
             zhTW: zhVal,
             needsTranslation: missingZh,
@@ -14983,15 +15388,16 @@
       arr.forEach((item, idx) => {
         const label = 'Item #' + (idx + 1);
         if (!item || typeof item !== 'object' || Array.isArray(item)) { errors.push(label + ': must be an object.'); return; }
-        const wordStr = String(item.word || '').trim();
-        if (!wordStr) { errors.push(label + ': missing "word" field.'); return; }
+        const rawWordStr = String(item.word || '').trim();
+        if (!rawWordStr) { errors.push(label + ': missing "word" field.'); return; }
         if (!Array.isArray(item.meanings) || !item.meanings.length) {
           errors.push(isRichMd
-            ? label + ' ("' + wordStr + '"): incomplete/truncated entry (missing Meaning).'
-            : label + ' ("' + wordStr + '"): missing "meanings" array.');
+            ? label + ' ("' + rawWordStr + '"): incomplete/truncated entry (missing Meaning).'
+            : label + ' ("' + rawWordStr + '"): missing "meanings" array.');
           return;
         }
         const norm = normalizeRichDictSchema(item);
+        const wordStr = norm.word || normalizeVocabLower(rawWordStr);
         if (!norm.richDict.meanings.length) {
           errors.push(isRichMd
             ? label + ' ("' + wordStr + '"): incomplete/truncated entry (missing Meaning).'
@@ -15010,6 +15416,7 @@
               pos: norm.shortPos || existing.pos,
               richDict: norm.richDict
             };
+            if (norm.pluralOnly) updates.pluralOnly = true;
             if (norm.cefrLevel) updates.level = norm.cefrLevel;
             if (norm.chineseSummary) { updates.zhTW = norm.chineseSummary; updates.zhCN = norm.chineseSummary; updates.needsTranslation = false; }
             if (norm.firstDef) updates.def = norm.firstDef;
@@ -15033,6 +15440,7 @@
         const reg = registerVocabularyWord({
           en: wordStr,
           pos: norm.shortPos,
+          pluralOnly: !!norm.pluralOnly,
           ipa: String(item.ipa || item.pronunciation || '').trim(),
           zhTW: zhVal,
           needsTranslation: !zhVal || isPlaceholderZh(zhVal),
@@ -15252,14 +15660,13 @@
     }
 
     function buildSingleWordGeminiPrompt(word) {
-      const target = normalizeVocabLower(word);
+      const target = normalizeVocabHeadword(word);
       const idx = GEMINI_SCAN_PROMPT.indexOf('Template for EACH word:');
       const template = idx >= 0 ? GEMINI_SCAN_PROMPT.slice(idx) : GEMINI_SCAN_PROMPT;
-      return `Provide the complete vocabulary study guide for the English word/phrase "${target}" in this exact readable Markdown format (NO JSON, NO code fences (\`\`\`), NO # / ## / ### headings, NO bold (**) around metadata labels, NO intro/outro commentary, NO --- horizontal rules, and omit "=== NEXT WORD ===" since this is a single word). Use Traditional Chinese written form (書面語) only. ALWAYS start the vocabulary headword with a lowercase letter (e.g., "complimentary" (NOT "Complimentary"), "notoriously", "take advantage of") — never capitalize the first letter unless it is an acronym. Keep the first line on ONE single line with standard ASCII outer parentheses and NO nested parentheses inside (use "；" or "/" instead, e.g., notoriously (眾所周知地；用於負面事物 / 臭名昭著地)). Keep Pronunciation:, Part of Speech:, English Level:, and Formality Level: each on ONE single plain line with NO bullet prefix, NO bold (**), and NO mid-line line breaks. Always follow the EXACT fixed section order below, never split one entry across separate blocks, keep every Markdown table row on ONE single line with header + |---|---| separator, and finish the entry completely through Practice Exercise (練習). Always include the UK IPA pronunciation with stress marks and syllable dots (e.g., Pronunciation: /ˈsteɪkˌhəʊl.dər/), CEFR English Level (A1–C2), Related Word Forms (v., n., adj., adv., etc.), Different Tenses whenever the word is or can be used as a verb, Common Collocations, and Common Mistakes. Strictly separate Meaning, Sample Sentence Topics, and Sample Sentences: put ONLY concise definitions under Meaning:, leave one blank line before "Sample Sentences", write each usage group on its own NON-bullet line starting with "Topic: " (never put examples on the Topic: line), and put each sample sentence on a "* " line followed by its Chinese translation in ASCII parentheses "(...)" on the next line with NO bullet. In Practice Exercise (練習), always write the correct answer inline right before the parenthesised choices (e.g., * The city is notoriously (notorious / notoriously) crowded.) — do NOT use _____ blanks or a separate answer key.\n\n${template}`;
+      return `Provide the complete vocabulary study guide for the English word/phrase "${target}" in this exact readable Markdown format (NO JSON, NO code fences (\`\`\`), NO # / ## / ### headings, NO bold (**) around metadata labels, NO intro/outro commentary, NO --- horizontal rules, and omit "=== NEXT WORD ===" since this is a single word). Use Traditional Chinese written form (書面語) only. ALWAYS start the vocabulary headword with a lowercase letter (e.g., "complimentary" (NOT "Complimentary"), "notoriously", "take advantage of") — never capitalize the first letter unless it is an acronym. ALWAYS use the SINGULAR base form for nouns (and base/infinitive form for verbs), e.g., "stakeholder" (NOT "stakeholders"), "criterion" (NOT "criteria") — ONLY keep a plural headword if the word ONLY has a plural form (e.g., "outskirts", "premises", "whereabouts", "scissors"), and if so explicitly write "Part of Speech: Noun (plural only)". Keep the first line on ONE single line with standard ASCII outer parentheses and NO nested parentheses inside (use "；" or "/" instead, e.g., notoriously (眾所周知地；用於負面事物 / 臭名昭著地)). Keep Pronunciation:, Part of Speech:, English Level:, and Formality Level: each on ONE single plain line with NO bullet prefix, NO bold (**), and NO mid-line line breaks. Always follow the EXACT fixed section order below, never split one entry across separate blocks, keep every Markdown table row on ONE single line with header + |---|---| separator, and finish the entry completely through Practice Exercise (練習). Always include the UK IPA pronunciation with stress marks and syllable dots (e.g., Pronunciation: /ˈsteɪkˌhəʊl.dər/), CEFR English Level (A1–C2), Related Word Forms (v., n., adj., adv., etc.), Different Tenses whenever the word is or can be used as a verb, Common Collocations, and Common Mistakes. Strictly separate Meaning, Sample Sentence Topics, and Sample Sentences: put ONLY concise definitions under Meaning:, leave one blank line before "Sample Sentences", write each usage group on its own NON-bullet line starting with "Topic: " (never put examples on the Topic: line), and put each sample sentence on a "* " line followed by its Chinese translation in ASCII parentheses "(...)" on the next line with NO bullet. In Practice Exercise (練習), always write the correct answer inline right before the parenthesised choices (e.g., * The city is notoriously (notorious / notoriously) crowded.) — do NOT use _____ blanks or a separate answer key.\n\n${template}`;
     }
 
     function buildLiveRichDictEntry(entry, existingLocal = null, opts = {}) {
-      const wordStr = normalizeVocabLower(entry?.word || existingLocal?.en || '');
       const rawMeanings = Array.isArray(entry?.meanings) ? entry.meanings : [];
       const posList = [];
       rawMeanings.forEach(m => {
@@ -15271,6 +15678,8 @@
         if (pt) posList.push(pt);
       }
       const posLabel = posList.join(' / ');
+      const pluralOnly = !!(existingLocal?.pluralOnly || detectPluralOnlyMeta(posLabel) || (PLURAL_ONLY_WORDS.has(String(entry?.word || existingLocal?.en || '').trim().toLowerCase()) && isNounOrUnspecifiedPos(entry?.pos, posLabel)));
+      const wordStr = normalizeVocabHeadword(entry?.word || existingLocal?.en || '', { pos: entry?.pos, posLabel, pluralOnly });
       const singlePosZh = (posList.length === 1 && entry?.zhTW && !isPlaceholderZh(entry.zhTW)) ? entry.zhTW : '';
 
       const rawCefr = existingLocal?.richDict?.englishLevel
@@ -15390,6 +15799,7 @@
       return {
         source: 'live_api',
         posLabel,
+        ...(pluralOnly ? { pluralOnly: true } : {}),
         englishLevel: rawCefr || '',
         formality,
         meanings,
@@ -15413,6 +15823,7 @@
     function buildCompactLiveRichDictForSave(entry) {
       const full = buildLiveRichDictEntry(entry, null, { forStorage: true });
       const compact = { source: 'live_api', posLabel: full.posLabel || '' };
+      if (full.pluralOnly) compact.pluralOnly = true;
       if (full.meanings.length) compact.meanings = full.meanings;
       if (full.sampleGroups.length) compact.sampleGroups = full.sampleGroups;
       if (full.synonyms.length) compact.synonyms = full.synonyms;
@@ -15427,6 +15838,7 @@
       const wfLevel = wFallback && wFallback.level && /^(?:A1|A2|B1|B2|C1|C2)/i.test(wFallback.level) ? wFallback.level : '';
       return {
         posLabel: r.posLabel || (wFallback && wFallback.pos) || '',
+        pluralOnly: !!(r.pluralOnly || (wFallback && isWordPluralOnly(wFallback))),
         englishLevel: r.englishLevel || wfLevel,
         formality: r.formality || '',
         meanings: Array.isArray(r.meanings) ? r.meanings : [],
@@ -15576,7 +15988,7 @@
         <div class="space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight">${esc(displayWord)} ${entry.zhTW
+              <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight flex flex-wrap items-center gap-2"><span>${esc(displayWord)}</span>${pluralOnlyBadgeHtml({ en: displayWord, pos: entry.pos, pluralOnly: d.pluralOnly, richDict: d })} ${entry.zhTW
                 ? `<span class="font-medium text-lg sm:text-xl" style="color: var(--primary);">(${esc(entry.zhTW)})</span>`
                 : `<span class="text-xs align-middle font-medium px-2 py-0.5 rounded-full border tone-warning">Translation pending</span>`}</h2>
               <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-[var(--muted-foreground)]">
@@ -15754,7 +16166,7 @@
           <div class="space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight">${esc(w.en)} <span class="font-medium text-lg sm:text-xl" style="color: var(--primary);">(${esc(zh(w))})</span></h2>
+                <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight flex flex-wrap items-center gap-2"><span>${esc(w.en)}</span>${pluralOnlyBadgeHtml(w)} <span class="font-medium text-lg sm:text-xl" style="color: var(--primary);">(${esc(zh(w))})</span></h2>
                 <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-[var(--muted-foreground)]">
                   ${w.ipa ? `<span class="font-mono text-sm">${esc(w.ipa)}</span>` : ''}
                   ${(() => { const spPair = getUsUkSpellingPair(w.en); return spPair ? `<span class="px-2 py-0.5 rounded-full text-xs font-medium tone-muted-badge border border-[var(--border)]">UK: ${esc(spPair.uk)} · US: ${esc(spPair.us)}</span>` : ''; })()}
@@ -15885,6 +16297,7 @@
                         <span class="min-w-0">
                           <span class="flex flex-wrap items-center gap-1.5">
                             <strong class="text-sm font-semibold text-[var(--foreground)]">${esc(w.en)}</strong>
+                            ${pluralOnlyBadgeHtml(w, true)}
                             <span class="px-1.5 py-0.5 rounded tone-muted-badge text-[10px]">${esc(w.pos || 'word')}</span>
                           </span>
                           <span class="block text-[11px] text-[var(--muted-foreground)] truncate">${esc(zh(w))}</span>
@@ -16033,6 +16446,7 @@
                     <div class="min-w-0 space-y-1">
                       <div class="flex flex-wrap items-center gap-2">
                         <button type="button" data-open-dict="${esc(w.id)}" class="text-sm sm:text-base font-semibold hover:underline text-left">${esc(w.en)}</button>
+                        ${pluralOnlyBadgeHtml(w, true)}
                         ${speakBtnHtml(w.en, 'Hear')}
                       </div>
                       <div class="flex flex-wrap items-center gap-1.5 text-xs">
@@ -16174,6 +16588,7 @@
               <div class="min-w-0 space-y-1">
                 <div class="flex flex-wrap items-center gap-2">
                   <button type="button" data-open-dict="${esc(w.id)}" class="font-semibold text-sm sm:text-base hover:underline text-left">${esc(w.en)}</button>
+                  ${pluralOnlyBadgeHtml(w, true)}
                   ${speakBtnHtml(w.en, 'Hear')}
                 </div>
                 ${(w.ipa || w.pos || dueLbl) ? `
@@ -16441,7 +16856,7 @@
         else if (e.status === 'skip' || e.status === 'dup_in_paste') { cls = 'tone-warning tone-warning-text'; tag = 'skip'; }
         else if (e.status === 'invalid') { cls = 'tone-error tone-error-text'; tag = 'incomplete'; }
         const st = e.status === 'update' ? ' style="color: var(--primary);"' : '';
-        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium ${cls}"${st} title="${esc(e.note || tag)}">${esc(e.word)}<span class="opacity-75">· ${tag}</span></span>`;
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-medium ${cls}"${st} title="${esc(e.note || tag)}">${esc(e.word)}<span class="opacity-75">· ${tag}</span>${e.pluralOnly ? '<span class="opacity-80">· plural only</span>' : ''}</span>`;
       }).join('');
       const more = p.entries.length > 16 ? `<span class="text-[11px] text-[var(--muted-foreground)]">+${p.entries.length - 16} more</span>` : '';
 
