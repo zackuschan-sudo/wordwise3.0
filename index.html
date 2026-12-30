@@ -21658,14 +21658,19 @@
     }
 
     const FS_OPTOUT_KEY = 'wordwise_fs_optout';
+    let sessionFsOptOut = false;
     let mobileAutoFsListenersAttached = false;
+    let explicitFsToggleInFlight = false;
+    let autoFsRequestInFlight = false;
+    try { localStorage.removeItem(FS_OPTOUT_KEY); } catch {}
     function hasFullscreenOptOut() {
-      try { return localStorage.getItem(FS_OPTOUT_KEY) === '1'; } catch { return false; }
+      try { return sessionStorage.getItem(FS_OPTOUT_KEY) === '1'; } catch { return sessionFsOptOut; }
     }
     function setFullscreenOptOut(val) {
+      sessionFsOptOut = !!val;
       try {
-        if (val) localStorage.setItem(FS_OPTOUT_KEY, '1');
-        else localStorage.removeItem(FS_OPTOUT_KEY);
+        if (val) sessionStorage.setItem(FS_OPTOUT_KEY, '1');
+        else sessionStorage.removeItem(FS_OPTOUT_KEY);
       } catch {}
     }
     function isMobileAppContext() {
@@ -21685,10 +21690,16 @@
       } catch {}
       return false;
     }
-    function isImmersiveFullscreenActive() {
-      if (document.fullscreenElement || document.webkitFullscreenElement) return true;
+    function isDomFullscreenActive() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+    function isPwaDisplayFullscreen() {
       try { return !!(window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches); } catch { return false; }
     }
+    function isImmersiveFullscreenActive() {
+      return isDomFullscreenActive() || isPwaDisplayFullscreen();
+    }
+    let wasDomFullscreen = isDomFullscreenActive();
     function updateFullscreenBadge() {
       const btn = document.getElementById('fullscreenToggleBtn');
       const enterIcon = document.getElementById('fsEnterIcon');
@@ -21731,15 +21742,36 @@
         return false;
       }
     }
+    function handleFullscreenChange() {
+      const nowDomFs = isDomFullscreenActive();
+      if (nowDomFs) {
+        wasDomFullscreen = true;
+        disarmMobileAutoFullscreen();
+      } else if (wasDomFullscreen) {
+        wasDomFullscreen = false;
+        if (!explicitFsToggleInFlight && document.visibilityState === 'visible' && (typeof document.hasFocus !== 'function' || document.hasFocus())) {
+          setFullscreenOptOut(true);
+          disarmMobileAutoFullscreen();
+          showToast('Exited fullscreen — tap the fullscreen icon to re-enter');
+        }
+      }
+      updateFullscreenBadge();
+    }
     function handleMobileAutoFsGesture(e) {
       const target = e && e.target;
       if (target && typeof target.closest === 'function' && target.closest('#fullscreenToggleBtn, input, textarea, select, [contenteditable]')) {
         return;
       }
-      disarmMobileAutoFullscreen();
-      if (!hasFullscreenOptOut() && !isImmersiveFullscreenActive()) {
-        requestImmersiveFullscreen({ silent: true });
+      if (hasFullscreenOptOut() || isImmersiveFullscreenActive() || autoFsRequestInFlight) {
+        return;
       }
+      autoFsRequestInFlight = true;
+      requestImmersiveFullscreen({ silent: true }).finally(() => {
+        autoFsRequestInFlight = false;
+        if (isImmersiveFullscreenActive() || hasFullscreenOptOut()) {
+          disarmMobileAutoFullscreen();
+        }
+      });
     }
     function disarmMobileAutoFullscreen() {
       if (!mobileAutoFsListenersAttached) return;
@@ -21751,7 +21783,9 @@
       const el = document.documentElement;
       if (!el || (!el.requestFullscreen && !el.webkitRequestFullscreen)) return;
       if (!isMobileAppContext() || hasFullscreenOptOut() || isImmersiveFullscreenActive()) return;
-      requestImmersiveFullscreen({ silent: true });
+      requestImmersiveFullscreen({ silent: true }).then((ok) => {
+        if (ok) disarmMobileAutoFullscreen();
+      });
       if (!mobileAutoFsListenersAttached && !hasFullscreenOptOut() && !isImmersiveFullscreenActive()) {
         document.addEventListener('click', handleMobileAutoFsGesture, true);
         document.addEventListener('touchend', handleMobileAutoFsGesture, true);
@@ -21764,25 +21798,41 @@
       if (sm) sm.classList.add('hidden');
       if (sb) sb.setAttribute('aria-expanded', 'false');
       try {
-        if (document.fullscreenElement || document.webkitFullscreenElement) {
+        if (isDomFullscreenActive()) {
           setFullscreenOptOut(true);
           disarmMobileAutoFullscreen();
-          if (document.exitFullscreen) await document.exitFullscreen();
-          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          explicitFsToggleInFlight = true;
+          try {
+            if (document.exitFullscreen) await document.exitFullscreen();
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          } finally {
+            explicitFsToggleInFlight = false;
+          }
           updateFullscreenBadge();
+          if (!isDomFullscreenActive()) showToast('Exited fullscreen');
+          return;
+        }
+        if (isPwaDisplayFullscreen()) {
+          setFullscreenOptOut(true);
+          disarmMobileAutoFullscreen();
+          updateFullscreenBadge();
+          showToast('Installed app still uses an older fullscreen-only shell — update or reinstall the app to leave fullscreen');
           return;
         }
         setFullscreenOptOut(false);
         const entered = await requestImmersiveFullscreen({ silent: false });
-        if (entered) showToast('Fullscreen enabled — swipe edge to show bars');
+        if (entered) {
+          disarmMobileAutoFullscreen();
+          showToast('Fullscreen enabled — swipe edge to show bars');
+        }
       } catch {
         showToast('Could not enter fullscreen — try tapping again or reinstall the app');
       }
     }
     const fsBtn = document.getElementById('fullscreenToggleBtn');
     if (fsBtn) fsBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); toggleImmersiveFullscreen(); });
-    document.addEventListener('fullscreenchange', updateFullscreenBadge);
-    document.addEventListener('webkitfullscreenchange', updateFullscreenBadge);
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') armMobileAutoFullscreen();
     });
