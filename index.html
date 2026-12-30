@@ -845,7 +845,7 @@
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C12 7.5 16.5 12 22 12C16.5 12 12 16.5 12 22C12 16.5 7.5 12 2 12C7.5 12 12 7.5 12 2Z"/></svg>
                 <span>Copy Gemini Scan Prompt</span>
               </button>
-              <a id="goToGeminiBtn" href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer"
+              <a id="goToGeminiBtn" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" data-gemini-app-link="1" title="Open Gemini app"
                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-semibold text-[var(--foreground)] hover:border-[var(--primary)]">
                 <span>Go to Gemini</span>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
@@ -3405,7 +3405,17 @@
         recentResults: [],
         dayStreak: 0,
         bestDayStreak: 0,
-        lastStudyDate: null
+        lastStudyDate: null,
+        inAppSeconds: 0,
+        modeStats: {
+          mainQuiz:       { c: 0, w: 0 },
+          mainRecall:     { c: 0, w: 0 },
+          synonymsQuiz:   { c: 0, w: 0 },
+          synonymsRecall: { c: 0, w: 0 },
+          antonymsQuiz:   { c: 0, w: 0 },
+          antonymsRecall: { c: 0, w: 0 }
+        },
+        dailyLog: {}
       }
     };
 
@@ -3657,6 +3667,31 @@
           st.bestDayStreak = Math.max(st.dayStreak, toNonNegInt(st.bestDayStreak));
           st.totalRecalls = toNonNegInt(st.totalRecalls);
           st.totalPractices = toNonNegInt(st.totalPractices);
+          st.inAppSeconds = toNonNegInt(st.inAppSeconds);
+          const rawMs = (p.stats?.modeStats && typeof p.stats.modeStats === 'object') ? p.stats.modeStats : {};
+          const modeKeys = ['mainQuiz', 'mainRecall', 'synonymsQuiz', 'synonymsRecall', 'antonymsQuiz', 'antonymsRecall'];
+          const cleanMs = {};
+          modeKeys.forEach(k => {
+            const b = (rawMs[k] && typeof rawMs[k] === 'object') ? rawMs[k] : {};
+            cleanMs[k] = { c: toNonNegInt(b.c), w: toNonNegInt(b.w) };
+          });
+          st.modeStats = cleanMs;
+          const rawDl = (p.stats?.dailyLog && typeof p.stats.dailyLog === 'object' && !Array.isArray(p.stats.dailyLog)) ? p.stats.dailyLog : {};
+          const clampRk = (v) => Math.min(15, toNonNegInt(v));
+          const dlKeys = Object.keys(rawDl).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort().slice(-400);
+          const cleanDl = {};
+          dlKeys.forEach(dk => {
+            const d = rawDl[dk];
+            if (!d || typeof d !== 'object') return;
+            const c = toNonNegInt(d.c);
+            const w = toNonNegInt(d.w);
+            const q = Math.max(toNonNegInt(d.q), c + w);
+            const rankStart = clampRk(d.rankStart);
+            const rankEnd = Math.max(rankStart, clampRk(d.rankEnd));
+            const ranksRisen = Math.max(toNonNegInt(d.ranksRisen), Math.max(0, rankEnd - rankStart));
+            cleanDl[dk] = { q, c, w, xpGained: toNonNegInt(d.xpGained), rankStart, rankEnd, ranksRisen, sec: toNonNegInt(d.sec) };
+          });
+          st.dailyLog = cleanDl;
           return st;
         })(),
         srs: (p.srs && typeof p.srs === 'object') ? p.srs : {},
@@ -3729,7 +3764,8 @@
           const rawSr = (p.streakRestore && typeof p.streakRestore === 'object') ? p.streakRestore : {};
           const starterApplied = rawSr.starterGrantApplied === true;
           let tokens = (typeof rawSr.tokens === 'number' && Number.isFinite(rawSr.tokens)) ? Math.max(0, Math.floor(rawSr.tokens)) : 0;
-          let totalEarned = Math.max(tokens, Math.floor(Number(rawSr.totalEarned) || 0));
+          const usedCount = Math.max(0, Math.floor(Number(rawSr.usedCount) || 0));
+          let totalEarned = Math.max(tokens + usedCount, Math.floor(Number(rawSr.totalEarned) || 0));
           if (!starterApplied) {
             tokens += 1;
             totalEarned += 1;
@@ -3738,7 +3774,7 @@
             tokens,
             starterGrantApplied: true,
             totalEarned,
-            usedCount: Math.max(0, Math.floor(Number(rawSr.usedCount) || 0)),
+            usedCount,
             lastBrokenStreak: Math.max(0, Math.floor(Number(rawSr.lastBrokenStreak) || 0)),
             lastBrokenDate: rawSr.lastBrokenDate || null,
             lastBrokenAnswerStreak: Math.max(0, Math.floor(Number(rawSr.lastBrokenAnswerStreak) || 0)),
@@ -4597,6 +4633,43 @@
         dayStreak: Math.max(la.dayStreak || 0, ra.dayStreak || 0),
         bestDayStreak: Math.max(la.bestDayStreak || 0, ra.bestDayStreak || 0),
         lastStudyDate: [la.lastStudyDate, ra.lastStudyDate].filter(Boolean).sort().pop() || null,
+        inAppSeconds: Math.max(Number(la.inAppSeconds) || 0, Number(ra.inAppSeconds) || 0),
+        modeStats: (() => {
+          const lm = (la.modeStats && typeof la.modeStats === 'object') ? la.modeStats : {};
+          const rm = (ra.modeStats && typeof ra.modeStats === 'object') ? ra.modeStats : {};
+          const keys = ['mainQuiz', 'mainRecall', 'synonymsQuiz', 'synonymsRecall', 'antonymsQuiz', 'antonymsRecall'];
+          const outMs = {};
+          keys.forEach(k => {
+            const l = (lm[k] && typeof lm[k] === 'object') ? lm[k] : {};
+            const r = (rm[k] && typeof rm[k] === 'object') ? rm[k] : {};
+            outMs[k] = {
+              c: Math.max(Math.max(0, Math.floor(Number(l.c) || 0)), Math.max(0, Math.floor(Number(r.c) || 0))),
+              w: Math.max(Math.max(0, Math.floor(Number(l.w) || 0)), Math.max(0, Math.floor(Number(r.w) || 0)))
+            };
+          });
+          return outMs;
+        })(),
+        dailyLog: (() => {
+          const ldl = (la.dailyLog && typeof la.dailyLog === 'object' && !Array.isArray(la.dailyLog)) ? la.dailyLog : {};
+          const rdl = (ra.dailyLog && typeof ra.dailyLog === 'object' && !Array.isArray(ra.dailyLog)) ? ra.dailyLog : {};
+          const allKeys = [...new Set([...Object.keys(ldl), ...Object.keys(rdl)])].filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort().slice(-400);
+          const outDl = {};
+          allKeys.forEach(dk => {
+            const l = (ldl[dk] && typeof ldl[dk] === 'object') ? ldl[dk] : null;
+            const r = (rdl[dk] && typeof rdl[dk] === 'object') ? rdl[dk] : null;
+            if (!l && !r) return;
+            const c = Math.max(Number(l?.c) || 0, Number(r?.c) || 0);
+            const w = Math.max(Number(l?.w) || 0, Number(r?.w) || 0);
+            const q = Math.max(Number(l?.q) || 0, Number(r?.q) || 0, c + w);
+            const xpGained = Math.max(Number(l?.xpGained) || 0, Number(r?.xpGained) || 0);
+            const sec = Math.max(Number(l?.sec) || 0, Number(r?.sec) || 0);
+            const rankStart = (l && r) ? Math.min(Number(l.rankStart) || 0, Number(r.rankStart) || 0) : (Number((l || r).rankStart) || 0);
+            const rankEnd = Math.max(rankStart, Number(l?.rankEnd) || 0, Number(r?.rankEnd) || 0);
+            const ranksRisen = Math.max(Number(l?.ranksRisen) || 0, Number(r?.ranksRisen) || 0, Math.max(0, rankEnd - rankStart));
+            outDl[dk] = { q, c, w, xpGained, rankStart, rankEnd, ranksRisen, sec };
+          });
+          return outDl;
+        })(),
         missedIds: [...new Set([...(ra.missedIds || []).map(mapWordId), ...(la.missedIds || [])])].filter(id => !del.words[id]),
         exploredIds: [...new Set([...(ra.exploredIds || []).map(mapWordId), ...(la.exploredIds || [])])],
         recentResults: (() => {
@@ -5666,6 +5739,7 @@
     function recordStudyActivityToday() {
       const today = dateKey(0);
       const yesterday = dateKey(-1);
+      const xpBefore = getRankScoreAndIndex();
       if (!state.studyDays.includes(today)) {
         state.studyDays.push(today);
         if (state.studyDays.length > 400) state.studyDays = state.studyDays.slice(-400);
@@ -5690,6 +5764,7 @@
       }
       state.stats.lastStudyDate = today;
       state.stats.bestDayStreak = Math.max(state.stats.bestDayStreak || 0, state.stats.dayStreak);
+      syncTodayXpAndRank(xpBefore, null, { allowStartRebase: true });
       saveState();
     }
 
@@ -5735,6 +5810,7 @@
 
     function restoreLearningStreak() {
       if (!canRestoreLearningStreak()) return showToast('No Learning Streak restore available right now');
+      const xpBefore = getRankScoreAndIndex();
       const baseBroken = Math.max(state.streakRestore.lastBrokenStreak || 0, state.stats.dayStreak || 0);
       const restored = baseBroken + 1;
       const yesterday = dateKey(-1);
@@ -5749,6 +5825,7 @@
       state.streakRestore.usedCount = Math.max(0, Math.floor(Number(state.streakRestore.usedCount) || 0)) + 1;
       state.streakRestore.lastBrokenStreak = 0;
       state.streakRestore.lastBrokenDate = null;
+      syncTodayXpAndRank(xpBefore);
       saveState();
       showToast(`Learning Streak restored to ${state.stats.dayStreak} day(s)! (${getStreakRestorerCount()} restorer(s) left)`);
       renderStatsModal();
@@ -5767,6 +5844,7 @@
 
     function restoreBestStreakPromo() {
       if (!canRestoreBestStreakPromo()) return;
+      const xpBefore = getRankScoreAndIndex();
       const bestAns = Math.max(0, Math.floor(Number(state.stats.bestStreak) || 0));
       const curAns = Math.max(0, Math.floor(Number(state.stats.streak) || 0));
       const bestDay = Math.max(0, Math.floor(Number(state.stats.bestDayStreak) || 0));
@@ -5793,6 +5871,7 @@
         restoredParts.push(`Learning Streak ${bestDay}d`);
       }
       state.streakRestore.promoBestRestore20261226Used = true;
+      syncTodayXpAndRank(xpBefore);
       saveState();
       showToast(`Best streak restored: ${restoredParts.join(' · ')}!`);
       updateHeaderMeta();
@@ -5844,6 +5923,222 @@
         pctToNext,
         score,
         acc
+      };
+    }
+
+    /* ================================================================
+       DETAILED STATISTICS & IN-APP TIME TRACKING
+    ================================================================ */
+    const MODE_STAT_KEYS = ['mainQuiz', 'mainRecall', 'synonymsQuiz', 'synonymsRecall', 'antonymsQuiz', 'antonymsRecall'];
+    let inAppLastTickAt = Date.now();
+    let inAppUnsavedSec = 0;
+
+    function getRankScoreAndIndex() {
+      const ds = state.stats?.dayStreak || 0;
+      const score = (state.stats?.totalCorrect || 0) * 10 + (state.stats?.synonymHits || 0) * 12 + ds * 25;
+      let index = 0;
+      for (let i = 0; i < RANK_TIERS.length; i++) {
+        if (score >= RANK_TIERS[i].min) index = i;
+      }
+      return { score, index };
+    }
+
+    function ensureModeStats() {
+      if (!state.stats || typeof state.stats !== 'object') return {};
+      if (!state.stats.modeStats || typeof state.stats.modeStats !== 'object') state.stats.modeStats = {};
+      MODE_STAT_KEYS.forEach(k => {
+        const b = state.stats.modeStats[k];
+        if (!b || typeof b !== 'object') state.stats.modeStats[k] = { c: 0, w: 0 };
+        else {
+          b.c = Math.max(0, Math.floor(Number(b.c) || 0));
+          b.w = Math.max(0, Math.floor(Number(b.w) || 0));
+        }
+      });
+      return state.stats.modeStats;
+    }
+
+    function ensureTodayDailyLog(snapBefore = null) {
+      if (!state.stats || typeof state.stats !== 'object') return null;
+      if (!state.stats.dailyLog || typeof state.stats.dailyLog !== 'object' || Array.isArray(state.stats.dailyLog)) {
+        state.stats.dailyLog = {};
+      }
+      const dk = dateKey(0);
+      if (!state.stats.dailyLog[dk] || typeof state.stats.dailyLog[dk] !== 'object') {
+        const base = snapBefore || getRankScoreAndIndex();
+        state.stats.dailyLog[dk] = {
+          q: 0, c: 0, w: 0, xpGained: 0,
+          rankStart: base.index, rankEnd: base.index, ranksRisen: 0, sec: 0
+        };
+        const keys = Object.keys(state.stats.dailyLog).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+        if (keys.length > 400) {
+          keys.slice(0, keys.length - 400).forEach(old => { delete state.stats.dailyLog[old]; });
+        }
+      }
+      return state.stats.dailyLog[dk];
+    }
+
+    function syncTodayXpAndRank(beforeSnap, afterSnap = null, opts = {}) {
+      if (!state.stats) return;
+      const before = beforeSnap || getRankScoreAndIndex();
+      const after = afterSnap || getRankScoreAndIndex();
+      const d = ensureTodayDailyLog(before);
+      if (!d) return;
+      if (opts.allowStartRebase && (d.q || 0) === 0 && after.index < (d.rankStart || 0)) {
+        d.rankStart = after.index;
+        d.rankEnd = Math.max(after.index, d.rankEnd || 0);
+      }
+      const dx = after.score - before.score;
+      if (dx > 0) d.xpGained = Math.max(0, Math.floor(Number(d.xpGained) || 0)) + dx;
+      if (after.index > (d.rankEnd || 0)) d.rankEnd = after.index;
+      d.ranksRisen = Math.max(Math.floor(Number(d.ranksRisen) || 0), Math.max(0, (d.rankEnd || 0) - (d.rankStart || 0)));
+    }
+
+    function recordDetailedModeAttempt(bucketKey, isCorrect, beforeSnap = null) {
+      if (!MODE_STAT_KEYS.includes(bucketKey)) {
+        syncTodayXpAndRank(beforeSnap || getRankScoreAndIndex());
+        return;
+      }
+      const ms = ensureModeStats();
+      if (isCorrect) ms[bucketKey].c += 1;
+      else ms[bucketKey].w += 1;
+      const d = ensureTodayDailyLog(beforeSnap);
+      if (d) {
+        d.q = Math.max(0, Math.floor(Number(d.q) || 0)) + 1;
+        if (isCorrect) d.c = Math.max(0, Math.floor(Number(d.c) || 0)) + 1;
+        else d.w = Math.max(0, Math.floor(Number(d.w) || 0)) + 1;
+      }
+      syncTodayXpAndRank(beforeSnap || getRankScoreAndIndex());
+    }
+
+    function reverseDetailedModeMiss(bucketKey, beforeSnap = null) {
+      if (MODE_STAT_KEYS.includes(bucketKey)) {
+        const ms = ensureModeStats();
+        ms[bucketKey].w = Math.max(0, ms[bucketKey].w - 1);
+        ms[bucketKey].c += 1;
+      }
+      const d = ensureTodayDailyLog(beforeSnap);
+      if (d) {
+        d.w = Math.max(0, (Number(d.w) || 0) - 1);
+        d.c = Math.max(0, (Number(d.c) || 0)) + 1;
+        d.q = Math.max(Number(d.q) || 0, d.c + d.w);
+      }
+      syncTodayXpAndRank(beforeSnap || getRankScoreAndIndex());
+    }
+
+    function flushInAppTime({ persist = false, forceVisible = false } = {}) {
+      if (typeof isHydrated !== 'undefined' && !isHydrated) return;
+      const now = Date.now();
+      const visible = forceVisible || (typeof document !== 'undefined' && document.visibilityState === 'visible');
+      if (!visible) {
+        inAppLastTickAt = now;
+        return;
+      }
+      const rawSec = Math.floor((now - inAppLastTickAt) / 1000);
+      const delta = Math.min(60, Math.max(0, rawSec));
+      if (delta > 0 && state?.stats) {
+        state.stats.inAppSeconds = Math.max(0, Math.floor(Number(state.stats.inAppSeconds) || 0)) + delta;
+        const d = ensureTodayDailyLog();
+        if (d) d.sec = Math.max(0, Math.floor(Number(d.sec) || 0)) + delta;
+        inAppLastTickAt = now;
+        inAppUnsavedSec += delta;
+      } else if (rawSec > 60) {
+        inAppLastTickAt = now;
+      }
+      if ((persist || inAppUnsavedSec >= 30) && typeof scheduleAutoSaveIfChanged === 'function') {
+        inAppUnsavedSec = 0;
+        scheduleAutoSaveIfChanged();
+      }
+    }
+
+    function formatDurationSec(totalSec) {
+      const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+      if (s < 60) return `${s}s`;
+      const m = Math.floor(s / 60);
+      const remS = s % 60;
+      if (s < 3600) return remS > 0 ? `${m}m ${remS}s` : `${m}m`;
+      const h = Math.floor(s / 3600);
+      const remM = Math.floor((s % 3600) / 60);
+      return `${h}h ${remM}m`;
+    }
+
+    function formatDailyDateShort(dk) {
+      if (!dk || !/^\d{4}-\d{2}-\d{2}$/.test(dk)) return dk || '—';
+      const [y, m, d] = dk.split('-').map(Number);
+      const dt = new Date(y, m - 1, d, 12, 0, 0);
+      try { return dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); }
+      catch { return dk; }
+    }
+
+    function formatRatioLabel(c, w) {
+      const cc = Math.max(0, Math.floor(Number(c) || 0));
+      const ww = Math.max(0, Math.floor(Number(w) || 0));
+      if (cc + ww === 0) return { pair: '0 : 0', ratio: '—' };
+      if (ww === 0) return { pair: `${cc} : 0`, ratio: 'Perfect' };
+      const r = (cc / ww).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+      return { pair: `${cc} : ${ww}`, ratio: `${r}:1` };
+    }
+
+    function computeDetailedStatsSummary() {
+      const ms = ensureModeStats();
+      const mkRow = (label, c, w, isSummary = false) => {
+        const cc = Math.max(0, Math.floor(Number(c) || 0));
+        const ww = Math.max(0, Math.floor(Number(w) || 0));
+        const total = cc + ww;
+        const { pair, ratio } = formatRatioLabel(cc, ww);
+        return { label, isSummary, c: cc, w: ww, total, pair, ratio, acc: total > 0 ? Math.round((cc / total) * 100) : null };
+      };
+      const qC = ms.mainQuiz.c + ms.synonymsQuiz.c + ms.antonymsQuiz.c;
+      const qW = ms.mainQuiz.w + ms.synonymsQuiz.w + ms.antonymsQuiz.w;
+      const rC = ms.mainRecall.c + ms.synonymsRecall.c + ms.antonymsRecall.c;
+      const rW = ms.mainRecall.w + ms.synonymsRecall.w + ms.antonymsRecall.w;
+      const rows = [
+        mkRow('Total Quiz', qC, qW, true),
+        mkRow('Total Recall', rC, rW, true),
+        mkRow('Main Quiz', ms.mainQuiz.c, ms.mainQuiz.w),
+        mkRow('Main Recall', ms.mainRecall.c, ms.mainRecall.w),
+        mkRow('Synonyms Quiz', ms.synonymsQuiz.c, ms.synonymsQuiz.w),
+        mkRow('Synonyms Recall', ms.synonymsRecall.c, ms.synonymsRecall.w),
+        mkRow('Antonyms Quiz', ms.antonymsQuiz.c, ms.antonymsQuiz.w),
+        mkRow('Antonyms Recall', ms.antonymsRecall.c, ms.antonymsRecall.w)
+      ];
+      const overallAttempts = (state.stats?.totalCorrect || 0) + (state.stats?.totalWrong || 0);
+      const trackedAttempts = qC + qW + rC + rW;
+      const untrackedLegacy = Math.max(0, overallAttempts - trackedAttempts);
+
+      const dl = (state.stats?.dailyLog && typeof state.stats.dailyLog === 'object') ? state.stats.dailyLog : {};
+      const days = Object.entries(dl)
+        .filter(([dk, d]) => /^\d{4}-\d{2}-\d{2}$/.test(dk) && d && typeof d === 'object')
+        .map(([dk, d]) => {
+          const c = Math.max(0, Math.floor(Number(d.c) || 0));
+          const w = Math.max(0, Math.floor(Number(d.w) || 0));
+          const q = Math.max(Math.floor(Number(d.q) || 0), c + w);
+          const xpGained = Math.max(0, Math.floor(Number(d.xpGained) || 0));
+          const rankStart = Math.max(0, Math.min(RANK_TIERS.length - 1, Math.floor(Number(d.rankStart) || 0)));
+          const rankEnd = Math.max(rankStart, Math.min(RANK_TIERS.length - 1, Math.floor(Number(d.rankEnd) || 0)));
+          const ranksRisen = Math.max(Math.floor(Number(d.ranksRisen) || 0), Math.max(0, rankEnd - rankStart));
+          return { dk, q, c, w, xpGained, rankStart, rankEnd, ranksRisen, acc: q > 0 ? c / q : -1 };
+        });
+
+      const loggedTotalQ = days.reduce((s, d) => s + d.q, 0);
+      const activeDaySet = new Set([...(state.studyDays || []), ...days.filter(d => d.q > 0).map(d => d.dk)]);
+      const activeDays = activeDaySet.size;
+      const effectiveTotalQ = Math.max(loggedTotalQ, overallAttempts);
+      const avgDailyQ = activeDays > 0 && effectiveTotalQ > 0 ? (effectiveTotalQ / activeDays) : 0;
+
+      const qDays = days.filter(d => d.q > 0);
+      const bestQuestionsDay = [...qDays].sort((a, b) => b.q - a.q || b.acc - a.acc || b.dk.localeCompare(a.dk))[0] || null;
+      const bestAccuracyDay = [...qDays].sort((a, b) => b.acc - a.acc || b.q - a.q || b.dk.localeCompare(a.dk))[0] || null;
+      const bestXpDay = [...days.filter(d => d.xpGained > 0)].sort((a, b) => b.xpGained - a.xpGained || b.dk.localeCompare(a.dk))[0] || null;
+      const bestRankRisenDay = [...days.filter(d => d.ranksRisen > 0)].sort((a, b) => b.ranksRisen - a.ranksRisen || b.rankEnd - a.rankEnd || b.dk.localeCompare(a.dk))[0] || null;
+
+      const restorersEarned = Math.max(0, Math.floor(Number(state.streakRestore?.totalEarned) || 0));
+      const restorersSpent = Math.max(0, Math.floor(Number(state.streakRestore?.usedCount) || 0));
+      return {
+        rows, untrackedLegacy,
+        inAppSeconds: Math.max(0, Math.floor(Number(state.stats?.inAppSeconds) || 0)),
+        restorersEarned, restorersSpent,
+        activeDays, avgDailyQ,
+        bestQuestionsDay, bestAccuracyDay, bestXpDay, bestRankRisenDay
       };
     }
 
@@ -6551,9 +6846,49 @@
       } catch { showToast('Unable to play audio'); }
     }
 
+    const GEMINI_WEB_URL = 'https://gemini.google.com/app';
+    const GEMINI_ANDROID_INTENT_URL = 'intent://gemini.google.com/app#Intent;scheme=https;package=com.google.android.apps.bard;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=https%3A%2F%2Fgemini.google.com%2Fapp;end';
+    const GEMINI_IOS_APP_URL = 'googlegemini://';
+
+    function getGeminiPlatform(uaStr = null) {
+      const ua = String((uaStr ?? (typeof navigator !== 'undefined' ? navigator.userAgent : '')) || '');
+      if (/Android/i.test(ua)) return 'android';
+      if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
+      return 'web';
+    }
+
+    function getGeminiAppHref(uaStr = null) {
+      const p = getGeminiPlatform(uaStr);
+      if (p === 'android') return GEMINI_ANDROID_INTENT_URL;
+      if (p === 'ios') return GEMINI_IOS_APP_URL;
+      return GEMINI_WEB_URL;
+    }
+
+    function geminiLinkAttrsHtml(uaStr = null) {
+      const p = getGeminiPlatform(uaStr);
+      if (p === 'android') return `href="${GEMINI_ANDROID_INTENT_URL}" data-gemini-app-link="1"`;
+      if (p === 'ios') return `href="${GEMINI_IOS_APP_URL}" data-gemini-app-link="1"`;
+      return `href="${GEMINI_WEB_URL}" target="_blank" rel="noopener noreferrer" data-gemini-app-link="1"`;
+    }
+
+    function syncStaticGeminiLinks() {
+      const p = getGeminiPlatform();
+      const href = getGeminiAppHref();
+      document.querySelectorAll('a[data-gemini-app-link="1"]').forEach(a => {
+        a.setAttribute('href', href);
+        if (p === 'android' || p === 'ios') {
+          a.removeAttribute('target');
+          a.removeAttribute('rel');
+        } else {
+          a.setAttribute('target', '_blank');
+          a.setAttribute('rel', 'noopener noreferrer');
+        }
+      });
+    }
+
     function geminiBtnHtml(wordEn, label = 'Ask Gemini') {
       const prompt = `Explain the English word or phrase "${wordEn}" in clear English and Traditional Chinese: meaning, tone/formality, synonyms & tiny differences, common mistakes, and 3 natural example sentences.`;
-      return `<a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" data-gemini-prompt="${esc(prompt)}"
+      return `<a ${geminiLinkAttrsHtml()} data-gemini-prompt="${esc(prompt)}"
         class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-gemini transition-colors"
         title="Copy prompt &amp; open Gemini app">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="color: var(--tone-plum);"><path d="M12 2C12 7.5 16.5 12 22 12C16.5 12 12 16.5 12 22C12 16.5 7.5 12 2 12C7.5 12 12 7.5 12 2Z"/></svg>
@@ -7150,10 +7485,12 @@
       }
       const meta = ensureMeta(qObj.word.id);
       recordStudyActivityToday();
+      const xpBefore = getRankScoreAndIndex();
       if (isRightOpt) {
         qObj.solved = true;
         state.stats.answered += 1;
         state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
+        recordDetailedModeAttempt('mainQuiz', true, xpBefore);
         checkCorrectRestorerMilestone();
         meta.quizAttempts += 1;
         meta.u = Date.now();
@@ -7185,6 +7522,7 @@
         qObj.streakRestoredThisQ = false;
         qObj.wrongSelected.push(optionId);
         state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
+        recordDetailedModeAttempt('mainQuiz', false, xpBefore);
         if ((state.stats.streak || 0) > 0) {
           state.streakRestore.lastBrokenAnswerStreak = state.stats.streak;
           state.streakRestore.lastBrokenAnswerAt = Date.now();
@@ -7486,7 +7824,13 @@
         const syns = getSynonymsForWord(w);
         let foundSyn = syns.find(s => isSpellingMatch(s.word, guess) || (!isWordPluralOnly(s.word) && isPluralFormOf(guess, s.word)));
         if (!foundSyn) foundSyn = syns.find(s => { const sn = normalizeUsUkSpelling(s.word); return sn.length >= 5 && levenshtein(guessCanon, sn) <= 1; });
-        if (foundSyn) { recall.checkResult = 'synonym'; recall.matchedSyn = foundSyn; state.stats.synonymHits = (state.stats.synonymHits || 0) + 1; }
+        if (foundSyn) {
+          const synXpBefore = getRankScoreAndIndex();
+          recall.checkResult = 'synonym';
+          recall.matchedSyn = foundSyn;
+          state.stats.synonymHits = (state.stats.synonymHits || 0) + 1;
+          syncTodayXpAndRank(synXpBefore);
+        }
         else if (levenshtein(guessCanon, targetCanon) <= Math.max(1, Math.floor(targetCanon.length * 0.28))) recall.checkResult = 'close';
         else recall.checkResult = 'miss';
       }
@@ -7592,6 +7936,7 @@
     function rateRecallCard(stepId) {
       const id = recall.currentId; if (!id) return;
       recordStudyActivityToday();
+      const xpBefore = getRankScoreAndIndex();
       const rawStep = SCHEDULE_STEPS.find(s => s.id === stepId) || SCHEDULE_STEPS[0];
       const baseAttempt = recall.pendingAttempt || { ts: Date.now(), mode: state.recallStyle, result: rawStep.id === 'again' ? 'miss' : (rawStep.id === 'hard' ? 'hard' : 'correct'), typed: '' };
       const isConfirmedCorrect = baseAttempt.result === 'accepted' || baseAttempt.result === 'synonym' || baseAttempt.result === 'exact';
@@ -7605,6 +7950,7 @@
         state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
         checkCorrectRestorerMilestone();
       }
+      recordDetailedModeAttempt('mainRecall', recallOk, xpBefore);
 
       meta.u = Date.now();
       meta.recallHistory.unshift({ ...baseAttempt, ts: baseAttempt.ts || meta.u, stepId: step.id, stepLabel: getStepLabel(id, step) });
@@ -8611,6 +8957,7 @@
     }
 
     let statsRanksExpanded = false;
+    let statsDetailsExpanded = false;
 
     function renderStatsModal() {
       const totalCorrect = state.stats.totalCorrect || 0;
@@ -8648,6 +8995,7 @@
         if (bestDayStreak > curDayStreak) bestRestoreParts.push(`Learning: ${bestDayStreak}d`);
       }
       const rank = getRankTier();
+      const det = computeDetailedStatsSummary();
 
       const last7 = Array.from({ length: 7 }, (_, i) => {
         const dk = dateKey(i - 6);
@@ -8678,6 +9026,93 @@
           ${statusHtml}
         </div>`;
       }).join('');
+
+      const detailedStatsHtml = statsDetailsExpanded ? `
+        <div id="detailedStatsPanel" class="px-3 pb-3 pt-2.5 space-y-3 border-t border-[var(--border)]">
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <div class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Quiz &amp; Recall Breakdown</div>
+              <span class="text-[10px] text-[var(--muted-foreground)]">Excludes Practice</span>
+            </div>
+            <div class="rounded-lg border border-[var(--border)] overflow-x-auto bg-[var(--card)]">
+              <table class="w-full text-xs border-collapse">
+                <thead>
+                  <tr class="text-[11px] text-[var(--muted-foreground)] border-b border-[var(--border)]" style="background: color-mix(in srgb, var(--foreground) 3%, var(--card));">
+                    <th class="text-left font-semibold px-2.5 py-1.5">Category</th>
+                    <th class="text-right font-semibold px-2 py-1.5">Total</th>
+                    <th class="text-right font-semibold px-2 py-1.5">C : W</th>
+                    <th class="text-right font-semibold px-2.5 py-1.5">Acc</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[var(--border)]">
+                  ${det.rows.map(r => {
+                    const rowBg = r.isSummary ? 'background: color-mix(in srgb, var(--primary) 8%, var(--card));' : '';
+                    const accCls = r.acc === null ? 'text-[var(--muted-foreground)]' : (r.acc >= 80 ? 'tone-success-text' : (r.acc >= 60 ? 'text-[var(--foreground)]' : 'tone-error-text'));
+                    return `<tr data-det-row="${esc(r.label)}" style="${rowBg}">
+                      <td class="px-2.5 py-1.5 ${r.isSummary ? 'font-semibold text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}">${esc(r.label)}</td>
+                      <td class="px-2 py-1.5 text-right tabular-nums ${r.isSummary ? 'font-semibold text-[var(--foreground)]' : 'text-[var(--foreground)]'}">${r.total}</td>
+                      <td class="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">
+                        <span class="tone-success-text">${r.c}</span> : <span class="tone-error-text">${r.w}</span>
+                        <span class="block text-[10px] text-[var(--muted-foreground)] leading-tight">${esc(r.ratio)}</span>
+                      </td>
+                      <td class="px-2.5 py-1.5 text-right tabular-nums font-semibold ${accCls}">${r.acc !== null ? r.acc + '%' : '—'}</td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+            ${det.untrackedLegacy > 0 ? `<div class="text-[10px] text-[var(--muted-foreground)]">Note: ${det.untrackedLegacy} earlier answer(s) were recorded before per-mode tracking began.</div>` : ''}
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Time &amp; Streak Restorers</div>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2">
+                <div class="text-[10px] text-[var(--muted-foreground)] leading-tight">In-App Time</div>
+                <div id="detInAppTimeVal" class="text-sm font-semibold tabular-nums mt-0.5 text-[var(--foreground)]">${esc(formatDurationSec(det.inAppSeconds))}</div>
+              </div>
+              <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2">
+                <div class="text-[10px] text-[var(--muted-foreground)] leading-tight">Earned</div>
+                <div id="detRestorersEarnedVal" class="text-sm font-semibold tabular-nums mt-0.5 tone-success-text">${det.restorersEarned}</div>
+              </div>
+              <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2">
+                <div class="text-[10px] text-[var(--muted-foreground)] leading-tight">Spent</div>
+                <div id="detRestorersSpentVal" class="text-sm font-semibold tabular-nums mt-0.5 text-[var(--foreground)]">${det.restorersSpent}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Daily Averages &amp; Records</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left">
+              <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5">
+                <div class="text-[11px] text-[var(--muted-foreground)]">Avg Questions / Day</div>
+                <div id="detAvgDailyQVal" class="text-sm font-semibold tabular-nums mt-0.5 text-[var(--foreground)]">${det.activeDays > 0 && det.avgDailyQ > 0 ? `${det.avgDailyQ.toFixed(1).replace(/\.0$/, '')} / day` : '—'}</div>
+                <div class="text-[10px] text-[var(--muted-foreground)] tabular-nums mt-0.5">${det.activeDays > 0 ? `across ${det.activeDays} active day${det.activeDays === 1 ? '' : 's'}` : 'No activity yet'}</div>
+              </div>
+              <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5">
+                <div class="text-[11px] text-[var(--muted-foreground)]">Most Questions Day</div>
+                <div id="detBestQDayVal" class="text-sm font-semibold tabular-nums mt-0.5 text-[var(--foreground)]">${det.bestQuestionsDay ? `${det.bestQuestionsDay.q} Qs` : '—'}</div>
+                <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">${det.bestQuestionsDay ? esc(formatDailyDateShort(det.bestQuestionsDay.dk)) : 'No daily log yet'}</div>
+              </div>
+              <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5">
+                <div class="text-[11px] text-[var(--muted-foreground)]">Highest Accuracy Day</div>
+                <div id="detBestAccDayVal" class="text-sm font-semibold tabular-nums mt-0.5 text-[var(--foreground)]">${det.bestAccuracyDay ? `${Math.round(det.bestAccuracyDay.acc * 100)}% (${det.bestAccuracyDay.c}/${det.bestAccuracyDay.q})` : '—'}</div>
+                <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">${det.bestAccuracyDay ? esc(formatDailyDateShort(det.bestAccuracyDay.dk)) : 'No daily log yet'}</div>
+              </div>
+              <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5">
+                <div class="text-[11px] text-[var(--muted-foreground)]">Most XP Gained Day</div>
+                <div id="detBestXpDayVal" class="text-sm font-semibold tabular-nums mt-0.5 text-[var(--foreground)]">${det.bestXpDay ? `+${det.bestXpDay.xpGained.toLocaleString()} pts` : '—'}</div>
+                <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">${det.bestXpDay ? esc(formatDailyDateShort(det.bestXpDay.dk)) : 'No daily log yet'}</div>
+              </div>
+              <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5 sm:col-span-2">
+                <div class="text-[11px] text-[var(--muted-foreground)]">Most Rank Risen Day</div>
+                <div id="detBestRankDayVal" class="text-sm font-semibold tabular-nums mt-0.5 text-[var(--foreground)]">${det.bestRankRisenDay ? `+${det.bestRankRisenDay.ranksRisen} rank${det.bestRankRisenDay.ranksRisen === 1 ? '' : 's'} (${esc(RANK_TIERS[det.bestRankRisenDay.rankStart]?.badge || '')} → ${esc(RANK_TIERS[det.bestRankRisenDay.rankEnd]?.badge || '')})` : '—'}</div>
+                <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">${det.bestRankRisenDay ? esc(formatDailyDateShort(det.bestRankRisenDay.dk)) : 'No rank-up logged yet'}</div>
+              </div>
+            </div>
+          </div>
+        </div>` : '';
 
       document.getElementById('statsModalBody').innerHTML = `
         <!-- Rank Banner -->
@@ -8795,10 +9230,24 @@
               : ''}
           </div>
         </div>
+
+        <!-- Detailed Statistics (Collapsible) -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] overflow-hidden">
+          <button id="toggleDetailedStatsBtn" type="button" aria-expanded="${statsDetailsExpanded}" aria-controls="detailedStatsPanel" class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:opacity-90">
+            <span class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">Detailed Statistics</span>
+            <span class="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
+              <span class="hidden sm:inline">Quiz · Recall · Time · Records</span>
+              <span aria-hidden="true">${statsDetailsExpanded ? '▴' : '▾'}</span>
+            </span>
+          </button>
+          ${detailedStatsHtml}
+        </div>
       `;
 
       const ranksBtn = document.getElementById('toggleAllRanksBtn');
       if (ranksBtn) ranksBtn.onclick = () => { statsRanksExpanded = !statsRanksExpanded; renderStatsModal(); };
+      const detBtn = document.getElementById('toggleDetailedStatsBtn');
+      if (detBtn) detBtn.onclick = () => { flushInAppTime(); statsDetailsExpanded = !statsDetailsExpanded; renderStatsModal(); };
       const bestBtn = document.getElementById('restoreBestStreakBtn');
       if (bestBtn && canBestRestore) bestBtn.onclick = restoreBestStreakPromo;
       const rab = document.getElementById('restoreAnswerStreakBtn');
@@ -8807,15 +9256,20 @@
       if (rlb && canDayRestore) rlb.onclick = restoreLearningStreak;
     }
 
-    function openStatsModal() { renderStatsModal(); document.getElementById('statsModal').classList.remove('hidden'); }
+    function openStatsModal() { flushInAppTime(); renderStatsModal(); document.getElementById('statsModal').classList.remove('hidden'); }
     function closeStatsModal() {
       statsRanksExpanded = false;
+      statsDetailsExpanded = false;
       const modal = document.getElementById('statsModal');
       if (modal) modal.classList.add('hidden');
       const listEl = document.getElementById('allRanksList');
       if (listEl) listEl.remove();
+      const detEl = document.getElementById('detailedStatsPanel');
+      if (detEl) detEl.remove();
       const toggleBtn = document.getElementById('toggleAllRanksBtn');
       if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+      const detBtn = document.getElementById('toggleDetailedStatsBtn');
+      if (detBtn) detBtn.setAttribute('aria-expanded', 'false');
     }
 
     /* ================================================================
@@ -9364,8 +9818,9 @@
       </div>`;
     }
 
-    function applyModeQuizStats({ isCorrect, targetWordEn } = {}) {
+    function applyModeQuizStats({ isCorrect, targetWordEn, source = '' } = {}) {
       recordStudyActivityToday();
+      const xpBefore = getRankScoreAndIndex();
       const local = targetWordEn ? findWordByEnVariant(targetWordEn) : null;
       const meta = local ? ensureMeta(local.id) : null;
       const prevStreak = state.stats.streak || 0;
@@ -9417,12 +9872,15 @@
           enqueueForRecall(local.id, false);
         }
       }
+      if (source) recordDetailedModeAttempt(source, isCorrect, xpBefore);
+      else syncTodayXpAndRank(xpBefore);
       saveState();
-      return { prevStreak, prevBrokenAnswerStreak, prevBrokenAnswerAt, wordId: local ? local.id : null, prevMissedHad, prevIncHad };
+      return { prevStreak, prevBrokenAnswerStreak, prevBrokenAnswerAt, wordId: local ? local.id : null, prevMissedHad, prevIncHad, source };
     }
 
     function reverseModeQuizMiss(snap) {
       if (!snap) return;
+      const xpBefore = getRankScoreAndIndex();
       state.stats.totalWrong = Math.max(0, (state.stats.totalWrong || 0) - 1);
       state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
       checkCorrectRestorerMilestone();
@@ -9461,12 +9919,15 @@
           if (inc) inc.wordIds = inc.wordIds.filter(id => id !== snap.wordId);
         }
       }
+      if (snap.source) reverseDetailedModeMiss(snap.source, xpBefore);
+      else syncTodayXpAndRank(xpBefore);
       saveState();
     }
 
-    function applyModeRecallRating({ stepId, checkResult, targetWordEn, typed = '', modeTag = 'type' }) {
+    function applyModeRecallRating({ stepId, checkResult, targetWordEn, typed = '', modeTag = 'type', source = '' }) {
       const step = SCHEDULE_STEPS.find(s => s.id === stepId) || SCHEDULE_STEPS[0];
       recordStudyActivityToday();
+      const xpBefore = getRankScoreAndIndex();
       const isConfirmedCorrect = checkResult === 'accepted' || checkResult === 'synonym' || checkResult === 'exact';
       const recallOk = isConfirmedCorrect || !(checkResult === 'miss' || step.id === 'again');
       recordQuestionResult(recallOk);
@@ -9475,6 +9936,9 @@
         state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
         checkCorrectRestorerMilestone();
       } else state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
+      const resolvedSource = source || (modeTag === 'distinguish-recall' ? 'synonymsRecall' : ((modeTag === 'antonym-recall' || modeTag === 'antonym-pair-check') ? 'antonymsRecall' : ''));
+      if (resolvedSource) recordDetailedModeAttempt(resolvedSource, recallOk, xpBefore);
+      else syncTodayXpAndRank(xpBefore);
       const local = targetWordEn ? findWordByEnVariant(targetWordEn) : null;
       let stepLabel = step.sm2 === 'good' ? '1d' : (step.sm2 === 'easy' ? '4d' : step.sub);
       if (local) {
@@ -9748,7 +10212,7 @@
       }
       if (distinguish.studyMode === 'quiz') {
         const ansWord = distinguish.pair?.[distinguish.question.answer]?.word || '';
-        applyModeQuizStats({ isCorrect: isRight, targetWordEn: ansWord });
+        applyModeQuizStats({ isCorrect: isRight, targetWordEn: ansWord, source: 'synonymsQuiz' });
       } else if (distinguish.studyMode === 'practice') {
         recordPracticeMilestone();
         saveState();
@@ -10072,7 +10536,7 @@
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${compCards}</div>
                 <div class="flex justify-end">
-                  <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" data-gemini-prompt="${esc(compPrompt)}"
+                  <a ${geminiLinkAttrsHtml()} data-gemini-prompt="${esc(compPrompt)}"
                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)] transition-colors">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="color: var(--primary);"><path d="M12 2C12 7.5 16.5 12 22 12C16.5 12 12 16.5 12 22C12 16.5 7.5 12 2 12C7.5 12 12 7.5 12 2Z"/></svg>
                     <span>Ask Gemini: Compare ${esc(pair.a.word)} vs. ${esc(pair.b.word)}</span>
@@ -10395,7 +10859,7 @@
         antonyms.sessionCorrect += 1;
         antonyms.sessionStreak += 1;
         if (modeAtCheck === 'quiz') {
-          applyModeQuizStats({ isCorrect: true, targetWordEn: a });
+          applyModeQuizStats({ isCorrect: true, targetWordEn: a, source: 'antonymsQuiz' });
         } else if (modeAtCheck === 'practice') {
           recordPracticeMilestone();
           saveState();
@@ -10442,7 +10906,7 @@
         antonyms.sessionCorrect += 1;
         antonyms.sessionStreak += 1;
         if (modeAtCheck === 'quiz') {
-          applyModeQuizStats({ isCorrect: true, targetWordEn: a });
+          applyModeQuizStats({ isCorrect: true, targetWordEn: a, source: 'antonymsQuiz' });
         } else if (modeAtCheck === 'practice') {
           recordPracticeMilestone();
           saveState();
@@ -10465,7 +10929,7 @@
         antonyms.sessionStreak = 0;
         let quizMissSnapshot = null;
         if (modeAtCheck === 'quiz') {
-          quizMissSnapshot = applyModeQuizStats({ isCorrect: false, targetWordEn: a });
+          quizMissSnapshot = applyModeQuizStats({ isCorrect: false, targetWordEn: a, source: 'antonymsQuiz' });
         } else if (modeAtCheck === 'practice') {
           recordPracticeMilestone();
           saveState();
@@ -10707,7 +11171,7 @@
                 antonyms.sessionStreak = 0;
               }
               if (antonyms.studyMode === 'quiz') {
-                applyModeQuizStats({ isCorrect: perfect, targetWordEn: pg.leftItems[0]?.word || '' });
+                applyModeQuizStats({ isCorrect: perfect, targetWordEn: pg.leftItems[0]?.word || '', source: 'antonymsQuiz' });
               } else if (antonyms.studyMode === 'practice') {
                 recordPracticeMilestone();
                 saveState();
@@ -10771,7 +11235,7 @@
         antonyms.sessionStreak = 0;
       }
       if (antonyms.studyMode === 'quiz') {
-        applyModeQuizStats({ isCorrect: isRight, targetWordEn: q.ansSide?.word || '' });
+        applyModeQuizStats({ isCorrect: isRight, targetWordEn: q.ansSide?.word || '', source: 'antonymsQuiz' });
       } else if (antonyms.studyMode === 'practice') {
         recordPracticeMilestone();
         saveState();
@@ -11441,7 +11905,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <button id="${esc(copyBtnId)}" type="button" data-copy-prompt="${esc(promptText)}" class="px-3 py-1.5 rounded-lg border text-xs font-semibold btn-tone btn-tone-gemini">Copy Gemini Prompt</button>
-              <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)]">Go to Gemini ↗</a>
+              <a ${geminiLinkAttrsHtml()} title="Open Gemini app" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)]">Go to Gemini ↗</a>
             </div>
           </div>
           <textarea id="${esc(textareaId)}" rows="4" placeholder="${esc(placeholder)}"
@@ -16919,7 +17383,7 @@
         <div class="dict-section flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
           <span>Free Live API includes definitions, IPA, examples, synonyms/antonyms, etymology &amp; practice. Empty AI sections stay hidden.</span>
           <div class="flex flex-wrap items-center gap-1.5">
-            <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" data-gemini-prompt="${esc(buildSingleWordGeminiPrompt(displayWord))}"
+            <a ${geminiLinkAttrsHtml()} data-gemini-prompt="${esc(buildSingleWordGeminiPrompt(displayWord))}"
               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium text-[var(--foreground)] hover:border-[var(--primary)] transition-colors">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="color: var(--primary);"><path d="M12 2C12 7.5 16.5 12 22 12C16.5 12 12 16.5 12 22C12 16.5 7.5 12 2 12C7.5 12 12 7.5 12 2Z"/></svg>
               <span>Full 14-Section Guide in Gemini</span>
@@ -17966,12 +18430,6 @@
       document.querySelectorAll('[data-pick-folder]').forEach(b => b.onclick = (e) => { e.stopPropagation(); openFolderPicker(b.dataset.pickFolder); });
       document.querySelectorAll('[data-open-folder]').forEach(b => b.onclick = () => { selectedFolderId = b.dataset.openFolder; activeTab = 'saved'; render(); });
       document.querySelectorAll('[data-prefill-new]').forEach(b => b.onclick = () => openWordModalWithPrefill(b.dataset.prefillNew));
-      document.querySelectorAll('[data-gemini-prompt]').forEach(a => a.onclick = () => {
-        copyTextWithFallback(
-          a.dataset.geminiPrompt || '',
-          () => showToast('Prompt copied — paste into Gemini!')
-        );
-      });
 
       // Quiz & Practice
       const isPrac = activeTab === 'practice';
@@ -19442,6 +19900,37 @@
         });
         return;
       }
+      const gemLink = t.closest('a[data-gemini-app-link="1"], a[data-gemini-prompt]');
+      if (gemLink) {
+        const plat = getGeminiPlatform();
+        gemLink.setAttribute('href', getGeminiAppHref());
+        if (plat === 'android' || plat === 'ios') {
+          gemLink.removeAttribute('target');
+          gemLink.removeAttribute('rel');
+        } else {
+          gemLink.setAttribute('target', '_blank');
+          gemLink.setAttribute('rel', 'noopener noreferrer');
+        }
+        const promptText = gemLink.dataset.geminiPrompt || '';
+        if (promptText) {
+          copyTextWithFallback(
+            promptText,
+            () => showToast(plat === 'web' ? 'Prompt copied — paste into Gemini!' : 'Prompt copied — paste into Gemini app!')
+          );
+        }
+        if (plat === 'ios') {
+          let leftPage = false;
+          const onVis = () => { if (document.visibilityState === 'hidden') leftPage = true; };
+          document.addEventListener('visibilitychange', onVis, { once: true });
+          setTimeout(() => {
+            document.removeEventListener('visibilitychange', onVis);
+            if (!leftPage && document.visibilityState === 'visible') {
+              try { window.open(GEMINI_WEB_URL, '_blank', 'noopener,noreferrer'); } catch {}
+            }
+          }, 1200);
+        }
+        return;
+      }
       if (t.closest('#dictBackToOriginBtn')) { e.preventDefault(); returnFromDictionary(); return; }
       if (t.closest('#dictDismissReturnBtn')) { e.preventDefault(); dictReturnContext = null; render(); return; }
       if (t.closest('#addWordBtn') || t.closest('[data-open-add-word]')) { e.preventDefault(); openWordModalWithPrefill(''); return; }
@@ -20335,11 +20824,16 @@
     // Hydration finished: capture baseline snapshot before enabling auto-save
     state = normalizeState(state);
     lastSavedSnapshotStr = JSON.stringify(stripStateForLocalStorage(state));
+    inAppLastTickAt = Date.now();
     isHydrated = true;
+    setInterval(() => {
+      if (isHydrated && document.visibilityState === 'visible') flushInAppTime();
+    }, 15000);
 
     function flushAutoSaveOnExit() {
       if (!isHydrated) return;
       try {
+        flushInAppTime();
         if (saveDirty || JSON.stringify(stripStateForLocalStorage(state)) !== lastSavedSnapshotStr) {
           flushSaveState({ allowEmptyOverwrite: pendingSaveAllowEmpty });
         }
@@ -20350,9 +20844,15 @@
     setTimeout(() => { retryPendingTranslations(); }, 2000);
     window.addEventListener('pagehide', flushAutoSaveOnExit);
     window.addEventListener('blur', flushAutoSaveOnExit);
+    window.addEventListener('focus', () => { inAppLastTickAt = Date.now(); });
     document.addEventListener('freeze', flushAutoSaveOnExit);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') flushAutoSaveOnExit();
+      if (document.visibilityState === 'hidden') {
+        flushInAppTime({ persist: true, forceVisible: true });
+        flushAutoSaveOnExit();
+      } else {
+        inAppLastTickAt = Date.now();
+      }
     });
 
     if (syncBroadcastChannel) {
@@ -20396,6 +20896,7 @@
 
     function bootRender() {
       try {
+        syncStaticGeminiLinks();
         updateAuthButton();
         if (!quiz.word) buildQuestion();
         render();
