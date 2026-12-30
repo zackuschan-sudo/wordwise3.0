@@ -833,10 +833,10 @@
         <button id="closeWordModal" type="button" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-label="Close">✕</button>
       </div>
       <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl border border-[var(--border)] bg-[var(--background)] mb-4">
-        <button id="cwModeSingleBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold transition-colors" style="background: var(--card); color: var(--primary); border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));">Single Word</button>
-        <button id="cwModeJsonBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold transition-colors" style="background: transparent; color: var(--muted-foreground); border: 1px solid transparent;">Bulk Import (Gemini)</button>
+        <button id="cwModeJsonBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold transition-colors" style="background: var(--card); color: var(--primary); border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border));">Bulk Import (Gemini)</button>
+        <button id="cwModeSingleBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold transition-colors" style="background: transparent; color: var(--muted-foreground); border: 1px solid transparent;">Single Word</button>
       </div>
-      <div id="geminiJsonImportPanel" class="hidden space-y-3 text-sm">
+      <div id="geminiJsonImportPanel" class="space-y-3 text-sm">
         <div class="rounded-xl border tone-primary-soft p-3.5 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="text-xs font-semibold text-[var(--foreground)]">Step 1 · Scan 1 or many words with Gemini (Rich Dictionary)</div>
@@ -904,7 +904,7 @@
           <button id="geminiJsonImportBtn" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Import Words</button>
         </div>
       </div>
-      <form id="customWordForm" novalidate class="space-y-3 text-sm">
+      <form id="customWordForm" novalidate class="hidden space-y-3 text-sm">
         <p class="text-xs text-[var(--muted-foreground)]">Only the English word or phrase is required — blank fields will be auto-fetched when you save.</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -977,6 +977,30 @@
           <button id="cwSubmitBtn" type="submit" class="px-4 py-2 rounded-lg text-xs font-medium" style="background: var(--primary); color: var(--primary-foreground);">Save Word</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Mistake vs. Typo / Misclick Guard Modal -->
+  <div id="mistakeGuardModal" class="hidden fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto p-4 py-6" style="background: rgba(0, 0, 0, 0.86); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); -webkit-overflow-scrolling: touch;" role="dialog" aria-modal="true" aria-labelledby="mistakeGuardTitle">
+    <div class="card-surface rounded-2xl w-full max-w-md p-5 space-y-4 anim-pop" style="max-height: 90dvh; overflow-y: auto; margin: auto 0; border-color: color-mix(in srgb, var(--warning) 45%, var(--border));">
+      <div class="space-y-1.5">
+        <div class="flex items-center gap-2">
+          <span id="mistakeGuardContext" class="px-2 py-0.5 rounded-full border text-[11px] font-semibold tone-warning tone-warning-text">Quiz</span>
+        </div>
+        <h2 id="mistakeGuardTitle" class="text-base sm:text-lg font-semibold text-[var(--foreground)]">Mistake or Typo / Misclick?</h2>
+        <p id="mistakeGuardSummary" class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed break-words"></p>
+      </div>
+      <div class="space-y-2.5">
+        <button id="mistakeGuardUndoBtn" type="button" class="w-full text-left px-4 py-3 rounded-xl border transition-opacity hover:opacity-95 space-y-0.5"
+          style="border-color: color-mix(in srgb, var(--primary) 50%, var(--border)); background: color-mix(in srgb, var(--primary) 16%, var(--card)); color: var(--foreground);">
+          <div class="text-sm font-semibold" style="color: var(--primary);">↺ Typo / Misclick — Undo &amp; Try Again</div>
+          <div class="text-xs text-[var(--muted-foreground)] leading-snug">Restores pre-answer auto-save (streak, accuracy &amp; wrong count) and lets you answer again.</div>
+        </button>
+        <button id="mistakeGuardConfirmBtn" type="button" class="w-full text-left px-4 py-3 rounded-xl border tone-error transition-opacity hover:opacity-95 space-y-0.5">
+          <div class="text-sm font-semibold tone-error-text">✗ Actual Mistake — Continue Answering</div>
+          <div class="text-xs text-[var(--muted-foreground)] leading-snug">Keeps this mistake recorded and lets you keep trying this question.</div>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -4403,7 +4427,149 @@
       else lbl.textContent = 'Auto-save ready ✓';
     }
 
+    const PRE_ANSWER_AUTOSAVE_KEY = 'wordwise_pre_answer_autosave_v1';
+    let mistakeGuardCapturing = false;
+    let mistakeGuard = {
+      open: false,
+      contextLabel: '',
+      attemptSummary: '',
+      preAnswerStateJson: '',
+      onUndo: null,
+      onConfirmMistake: null,
+      focusSelector: ''
+    };
+
+    function capturePreAnswerAutoSave() {
+      if (mistakeGuard.open) confirmMistakeGuard(true);
+      cancelPendingAutoSave();
+      let snapJson = '';
+      try {
+        snapJson = JSON.stringify(stripStateForLocalStorage(state));
+        safeLocalSet(PRE_ANSWER_AUTOSAVE_KEY, snapJson);
+        if (hasMeaningfulProgress(state) && snapJson !== lastSavedSnapshotStr) {
+          safeLocalSet(STORAGE_KEY, snapJson);
+          idbSet('primary_state', state).then(ok => { if (ok) idbVaultActive = true; }).catch(() => {});
+          lastSavedSnapshotStr = snapJson;
+        }
+      } catch {}
+      return snapJson;
+    }
+
+    function openMistakeGuard({ contextLabel = 'Quiz', attemptSummary = '', preAnswerStateJson = '', onUndo = null, onConfirmMistake = null, focusSelector = '' } = {}) {
+      mistakeGuard = {
+        open: true,
+        contextLabel,
+        attemptSummary,
+        preAnswerStateJson,
+        onUndo,
+        onConfirmMistake,
+        focusSelector
+      };
+      const modal = document.getElementById('mistakeGuardModal');
+      const ctxEl = document.getElementById('mistakeGuardContext');
+      const sumEl = document.getElementById('mistakeGuardSummary');
+      if (ctxEl) ctxEl.textContent = contextLabel;
+      if (sumEl) sumEl.textContent = attemptSummary;
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.scrollTop = 0;
+      }
+    }
+
+    function closeMistakeGuardDom() {
+      const modal = document.getElementById('mistakeGuardModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function undoMistakeGuard() {
+      if (!mistakeGuard.open) return;
+      let raw = '';
+      try { raw = localStorage.getItem(PRE_ANSWER_AUTOSAVE_KEY) || ''; } catch {}
+      if (!raw) raw = mistakeGuard.preAnswerStateJson || '';
+      const onUndo = mistakeGuard.onUndo;
+      const focusSel = mistakeGuard.focusSelector;
+      try {
+        if (raw) state = normalizeState(JSON.parse(raw));
+      } catch {}
+      try { localStorage.removeItem(PRE_ANSWER_AUTOSAVE_KEY); } catch {}
+      mistakeGuard = { open: false, contextLabel: '', attemptSummary: '', preAnswerStateJson: '', onUndo: null, onConfirmMistake: null, focusSelector: '' };
+      closeMistakeGuardDom();
+      if (typeof onUndo === 'function') onUndo();
+      try {
+        lastSavedSnapshotStr = JSON.stringify(stripStateForLocalStorage(state));
+        if (hasMeaningfulProgress(state)) flushSaveState({ force: true });
+      } catch {}
+      render();
+      showToast('Restored pre-answer save — try again!');
+      if (focusSel) {
+        setTimeout(() => {
+          const el = document.querySelector(focusSel);
+          if (el && typeof el.focus === 'function') { try { el.focus(); } catch {} }
+        }, 30);
+      }
+    }
+
+    function confirmMistakeGuard(silent = false) {
+      if (!mistakeGuard.open) return;
+      const onConfirm = mistakeGuard.onConfirmMistake;
+      const focusSel = mistakeGuard.focusSelector;
+      try { localStorage.removeItem(PRE_ANSWER_AUTOSAVE_KEY); } catch {}
+      mistakeGuard = { open: false, contextLabel: '', attemptSummary: '', preAnswerStateJson: '', onUndo: null, onConfirmMistake: null, focusSelector: '' };
+      closeMistakeGuardDom();
+      if (typeof onConfirm === 'function') onConfirm();
+      saveState();
+      if (!silent) {
+        render();
+        if (focusSel) {
+          setTimeout(() => {
+            const el = document.querySelector(focusSel);
+            if (el && typeof el.focus === 'function') { try { el.focus(); } catch {} }
+          }, 30);
+        }
+      }
+    }
+
+    function reverseRecordedRecallMiss(bucketKey, wordId = null) {
+      if (!state?.stats) return;
+      state.stats.totalWrong = Math.max(0, (Number(state.stats.totalWrong) || 0) - 1);
+      if (Array.isArray(state.stats.recentResults) && state.stats.recentResults.length) {
+        for (let i = state.stats.recentResults.length - 1; i >= 0; i--) {
+          const r = state.stats.recentResults[i];
+          if (r && !(r === true || r === 1 || r.ok)) {
+            state.stats.recentResults.splice(i, 1);
+            break;
+          }
+        }
+      }
+      if (bucketKey && typeof MODE_STAT_KEYS !== 'undefined' && MODE_STAT_KEYS.includes(bucketKey)) {
+        const ms = ensureModeStats();
+        if (ms[bucketKey] && ms[bucketKey].w > 0) ms[bucketKey].w -= 1;
+      }
+      const dk = typeof dateKey === 'function' ? dateKey(0) : '';
+      const d = dk && state.stats.dailyLog ? state.stats.dailyLog[dk] : null;
+      if (d && d.w > 0) {
+        d.w = Math.max(0, (Number(d.w) || 0) - 1);
+        d.q = Math.max((Number(d.c) || 0) + d.w, (Number(d.q) || 0) - 1);
+      }
+      if (wordId) {
+        const m = state.wordMeta && state.wordMeta[wordId];
+        const qWrong = Math.max(0, Math.floor(Number(m?.quizWrongCount) || 0));
+        const hasOtherMiss = Array.isArray(m?.recallHistory) && m.recallHistory.some(h => {
+          if (!h) return false;
+          if (h.result === 'accepted' || h.result === 'synonym' || h.result === 'exact') return false;
+          return h.result === 'miss' || h.stepId === 'again';
+        });
+        if (qWrong === 0 && !hasOtherMiss) {
+          if (Array.isArray(state.stats.missedIds)) state.stats.missedIds = state.stats.missedIds.filter(x => x !== wordId);
+          const inc = (state.folders || []).find(f => f.id === 'incorrect');
+          if (inc && Array.isArray(inc.wordIds)) inc.wordIds = inc.wordIds.filter(x => x !== wordId);
+          if (m) m.lastWrongAt = null;
+        }
+      }
+    }
+
     function flushSaveState(opts = {}) {
+      if ((mistakeGuardCapturing || mistakeGuard.open) && !opts.force) return false;
       const allowEmpty = !!(opts.allowEmptyOverwrite || pendingSaveAllowEmpty);
       cancelPendingAutoSave();
       if (!isHydrated && !opts.force) return false;
@@ -4445,6 +4611,7 @@
 
     function saveState(opts = {}) {
       if (!isHydrated && !opts.force) return;
+      if ((mistakeGuardCapturing || mistakeGuard.open) && !opts.force) return;
       if (opts.allowEmptyOverwrite) pendingSaveAllowEmpty = true;
       if (opts.immediate) {
         flushSaveState({ ...opts, allowEmptyOverwrite: !!(opts.allowEmptyOverwrite || pendingSaveAllowEmpty) });
@@ -5486,6 +5653,7 @@
       state.hideBuiltInWords = true;
 
       dictPracticeState = {};
+      dictPracticeWrong = {};
       liveDictCache = {};
       dictPersistStore = null;
       lastImportedBatchIds = [];
@@ -5714,6 +5882,7 @@
     let lastImportedBatchIds = [];
     let dictSearch = '';
     let dictPracticeState = {};
+    let dictPracticeWrong = {};
     let skipNextDictAnim = false;
     let liveDictCache = {}; // word -> { loading, error, offlinePreview, word, ipa, audio, meanings }
     let activeLiveWord = null;
@@ -5789,12 +5958,16 @@
       question: null,
       order: ['a', 'b'],
       selectedSlot: null,
+      wrongSlots: [],
+      firstTry: true,
       showHint: false,
       showComparison: true,
       deckFilter: 'all',
       modeFilter: 'mixed',
       recallRevealed: false,
       recallTyped: '',
+      lastWrongTyped: '',
+      confirmedTypedMistake: false,
       recallCheckResult: null,
       recallHintLevel: 0,
       recallAltSpelling: false,
@@ -5812,11 +5985,15 @@
       deckFilter: 'all',
       question: null,
       selectedIdx: null,
+      wrongIdxs: [],
+      firstTry: true,
       solved: false,
       isCorrect: null,
       showHint: false,
       recallRevealed: false,
       recallTyped: '',
+      lastWrongTyped: '',
+      confirmedTypedMistake: false,
       recallCheckResult: null,
       recallHintLevel: 0,
       recallAltSpelling: false,
@@ -5831,7 +6008,7 @@
     };
 
     let recall = {
-      queue: [], currentId: null, revealed: false, typed: '',
+      queue: [], currentId: null, revealed: false, typed: '', lastWrongTyped: '', confirmedTypedMistake: false,
       hintLevel: 0, checkResult: null, matchedSyn: null,
       reviewedCount: 0, sessionDone: false, folderFilterId: null, pendingAttempt: null,
       folderIds: [], posFilters: [], famFilter: 'all', filterPanelOpen: false
@@ -5845,7 +6022,10 @@
       filterPanelOpen: true,
       question: null,
       selectedOpt: null,
+      wrongOpts: [],
+      firstTry: true,
       typed: '',
+      lastWrongTyped: '',
       checked: false,
       isCorrect: false,
       acceptedOverride: false,
@@ -7678,6 +7858,7 @@
       if (!qObj.word || qObj.solved || qObj.choicesHidden || qObj.wrongSelected.includes(optionId)) return;
       const chosenOpt = qObj.options.find(o => o.id === optionId);
       const isRightOpt = optionId === qObj.word.id || (chosenOpt && isSpellingMatch(chosenOpt.en, qObj.word.en));
+      const pickedLabel = chosenOpt ? (state.direction === 'en-zh' ? zh(chosenOpt) : chosenOpt.en) : '';
       if (isPractice) {
         if (isRightOpt) {
           qObj.solved = true;
@@ -7686,18 +7867,31 @@
           saveState();
           render();
         } else {
-          qObj.firstTry = false;
-          qObj.wrongSelected.push(optionId);
+          const preSnap = capturePreAnswerAutoSave();
+          const uiSnap = { firstTry: qObj.firstTry, wrongSelected: [...qObj.wrongSelected], streakRestoredThisQ: qObj.streakRestoredThisQ, solved: qObj.solved };
+          mistakeGuardCapturing = true;
+          try {
+            qObj.firstTry = false;
+            qObj.wrongSelected.push(optionId);
+          } finally {
+            mistakeGuardCapturing = false;
+          }
           render();
           const el = document.querySelector(`[data-option-wrap="${optionId}"]`);
           if (el) el.classList.add('anim-shake');
+          openMistakeGuard({
+            contextLabel: 'Practice',
+            attemptSummary: pickedLabel ? `You chose “${pickedLabel}”.` : 'That choice was not correct.',
+            preAnswerStateJson: preSnap,
+            onUndo: () => Object.assign(qObj, uiSnap)
+          });
         }
         return;
       }
-      const meta = ensureMeta(qObj.word.id);
-      recordStudyActivityToday();
-      const xpBefore = getRankScoreAndIndex();
       if (isRightOpt) {
+        const meta = ensureMeta(qObj.word.id);
+        recordStudyActivityToday();
+        const xpBefore = getRankScoreAndIndex();
         qObj.solved = true;
         state.stats.answered += 1;
         state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
@@ -7729,27 +7923,43 @@
         }
         saveState(); render();
       } else {
-        qObj.firstTry = false;
-        qObj.streakRestoredThisQ = false;
-        qObj.wrongSelected.push(optionId);
-        state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
-        recordDetailedModeAttempt('mainQuiz', false, xpBefore);
-        if ((state.stats.streak || 0) > 0) {
-          state.streakRestore.lastBrokenAnswerStreak = state.stats.streak;
-          state.streakRestore.lastBrokenAnswerAt = Date.now();
+        const preSnap = capturePreAnswerAutoSave();
+        const uiSnap = { firstTry: qObj.firstTry, wrongSelected: [...qObj.wrongSelected], streakRestoredThisQ: qObj.streakRestoredThisQ, solved: qObj.solved };
+        mistakeGuardCapturing = true;
+        try {
+          const meta = ensureMeta(qObj.word.id);
+          recordStudyActivityToday();
+          const xpBefore = getRankScoreAndIndex();
+          qObj.firstTry = false;
+          qObj.streakRestoredThisQ = false;
+          qObj.wrongSelected.push(optionId);
+          state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
+          recordDetailedModeAttempt('mainQuiz', false, xpBefore);
+          if ((state.stats.streak || 0) > 0) {
+            state.streakRestore.lastBrokenAnswerStreak = state.stats.streak;
+            state.streakRestore.lastBrokenAnswerAt = Date.now();
+          }
+          state.stats.streak = 0;
+          if (meta.firstAttemptCorrect === null) meta.firstAttemptCorrect = false;
+          meta.quizWrongCount += 1;
+          meta.lastWrongAt = Date.now();
+          meta.u = meta.lastWrongAt;
+          if (!state.stats.missedIds.includes(qObj.word.id)) state.stats.missedIds.push(qObj.word.id);
+          const inc = ensureIncorrectFolder();
+          if (!inc.wordIds.includes(qObj.word.id)) inc.wordIds.push(qObj.word.id);
+          enqueueForRecall(qObj.word.id, false);
+        } finally {
+          mistakeGuardCapturing = false;
         }
-        state.stats.streak = 0;
-        if (meta.firstAttemptCorrect === null) meta.firstAttemptCorrect = false;
-        meta.quizWrongCount += 1;
-        meta.lastWrongAt = Date.now();
-        meta.u = meta.lastWrongAt;
-        if (!state.stats.missedIds.includes(qObj.word.id)) state.stats.missedIds.push(qObj.word.id);
-        const inc = ensureIncorrectFolder();
-        if (!inc.wordIds.includes(qObj.word.id)) inc.wordIds.push(qObj.word.id);
-        enqueueForRecall(qObj.word.id, false);
-        saveState(); render();
+        render();
         const el = document.querySelector(`[data-option-wrap="${optionId}"]`);
         if (el) el.classList.add('anim-shake');
+        openMistakeGuard({
+          contextLabel: 'Quiz',
+          attemptSummary: pickedLabel ? `You chose “${pickedLabel}”.` : 'That choice was not correct.',
+          preAnswerStateJson: preSnap,
+          onUndo: () => Object.assign(qObj, uiSnap)
+        });
       }
     }
 
@@ -8020,39 +8230,98 @@
 
     function checkTypedRecall(inputVal) {
       const w = getWordById(recall.currentId); if (!w) return;
-      recordStudyActivityToday();
       const target = normalizeGuess(w.en), guess = normalizeGuess(inputVal);
       const targetCanon = normalizeUsUkSpelling(target), guessCanon = normalizeUsUkSpelling(guess);
-      recall.typed = inputVal; recall.revealed = true; recall.matchedSyn = null; recall.altSpelling = false; recall.pluralMatch = false; recall.acceptedOriginal = null;
-      if (!guess) recall.checkResult = 'miss';
-      else if (guess === target || guessCanon === targetCanon) {
-        recall.checkResult = 'exact';
-        recall.altSpelling = (guess !== target);
-      } else if (!isWordPluralOnly(w) && isPluralFormOf(guess, target)) {
-        recall.checkResult = 'exact';
-        recall.pluralMatch = true;
-      } else {
+      const isExact = !!guess && (guess === target || guessCanon === targetCanon);
+      const isPlural = !!guess && !isExact && !isWordPluralOnly(w) && isPluralFormOf(guess, target);
+      let foundSyn = null;
+      if (guess && !isExact && !isPlural) {
         const syns = getSynonymsForWord(w);
-        let foundSyn = syns.find(s => isSpellingMatch(s.word, guess) || (!isWordPluralOnly(s.word) && isPluralFormOf(guess, s.word)));
+        foundSyn = syns.find(s => isSpellingMatch(s.word, guess) || (!isWordPluralOnly(s.word) && isPluralFormOf(guess, s.word)));
         if (!foundSyn) foundSyn = syns.find(s => { const sn = normalizeUsUkSpelling(s.word); return sn.length >= 5 && levenshtein(guessCanon, sn) <= 1; });
-        if (foundSyn) {
+      }
+      if (isExact || isPlural || foundSyn) {
+        recordStudyActivityToday();
+        recall.typed = inputVal; recall.revealed = true; recall.matchedSyn = null; recall.altSpelling = false; recall.pluralMatch = false; recall.acceptedOriginal = null;
+        if (isExact) {
+          recall.checkResult = 'exact';
+          recall.altSpelling = (guess !== target);
+        } else if (isPlural) {
+          recall.checkResult = 'exact';
+          recall.pluralMatch = true;
+        } else {
           const synXpBefore = getRankScoreAndIndex();
           recall.checkResult = 'synonym';
           recall.matchedSyn = foundSyn;
           state.stats.synonymHits = (state.stats.synonymHits || 0) + 1;
           syncTodayXpAndRank(synXpBefore);
         }
-        else if (levenshtein(guessCanon, targetCanon) <= Math.max(1, Math.floor(targetCanon.length * 0.28))) recall.checkResult = 'close';
-        else recall.checkResult = 'miss';
+        recall.pendingAttempt = { ts: Date.now(), mode: 'type', result: recall.checkResult, typed: inputVal.trim(), synWord: recall.matchedSyn ? recall.matchedSyn.word : null, altSpelling: recall.altSpelling, pluralMatch: recall.pluralMatch };
+        saveState(); render();
+        return;
       }
-      recall.pendingAttempt = { ts: Date.now(), mode: 'type', result: recall.checkResult, typed: inputVal.trim(), synWord: recall.matchedSyn ? recall.matchedSyn.word : null, altSpelling: recall.altSpelling, pluralMatch: recall.pluralMatch };
-      saveState(); render();
+      const isClose = !!guess && levenshtein(guessCanon, targetCanon) <= Math.max(1, Math.floor(targetCanon.length * 0.28));
+      const resTag = isClose ? 'close' : 'miss';
+      const preSnap = capturePreAnswerAutoSave();
+      const uiSnap = {
+        typed: recall.typed,
+        lastWrongTyped: recall.lastWrongTyped,
+        confirmedTypedMistake: recall.confirmedTypedMistake,
+        revealed: recall.revealed,
+        checkResult: recall.checkResult,
+        matchedSyn: recall.matchedSyn,
+        altSpelling: recall.altSpelling,
+        pluralMatch: recall.pluralMatch,
+        acceptedOriginal: recall.acceptedOriginal,
+        pendingAttempt: recall.pendingAttempt ? { ...recall.pendingAttempt } : null
+      };
+      mistakeGuardCapturing = true;
+      try {
+        recordStudyActivityToday();
+        const xpBefore = getRankScoreAndIndex();
+        state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
+        recordQuestionResult(false);
+        recordDetailedModeAttempt('mainRecall', false, xpBefore);
+        const meta = ensureMeta(w.id);
+        meta.lastWrongAt = Date.now();
+        meta.u = meta.lastWrongAt;
+        if (!state.stats.missedIds.includes(w.id)) state.stats.missedIds.push(w.id);
+        const inc = ensureIncorrectFolder();
+        if (!inc.wordIds.includes(w.id)) inc.wordIds.push(w.id);
+        recall.typed = inputVal;
+        recall.lastWrongTyped = inputVal.trim() || '(blank)';
+        recall.confirmedTypedMistake = true;
+        recall.revealed = false;
+        recall.matchedSyn = null;
+        recall.altSpelling = false;
+        recall.pluralMatch = false;
+        recall.acceptedOriginal = null;
+        recall.checkResult = resTag;
+        recall.pendingAttempt = { ts: Date.now(), mode: 'type', result: resTag, typed: inputVal.trim() };
+      } finally {
+        mistakeGuardCapturing = false;
+      }
+      render();
+      openMistakeGuard({
+        contextLabel: 'Active Recall',
+        attemptSummary: inputVal.trim()
+          ? `You typed “${inputVal.trim()}”${isClose ? ' (very close spelling)' : ''}.`
+          : 'You submitted a blank answer.',
+        preAnswerStateJson: preSnap,
+        focusSelector: '#recallInput',
+        onUndo: () => Object.assign(recall, uiSnap),
+        onConfirmMistake: () => { recall.typed = ''; }
+      });
     }
 
     function acceptRecallAttempt() {
       if (!recall.revealed || !recall.currentId) return;
       if (recall.checkResult !== 'miss' && recall.checkResult !== 'close') return;
       const prevResult = recall.checkResult;
+      if (recall.confirmedTypedMistake) {
+        reverseRecordedRecallMiss('mainRecall', recall.currentId);
+        recall.confirmedTypedMistake = false;
+      }
       recall.checkResult = 'accepted';
       recall.acceptedOriginal = prevResult;
       const base = recall.pendingAttempt || { ts: Date.now(), mode: 'type', typed: String(recall.typed || '').trim() };
@@ -8105,7 +8374,7 @@
         }
       }
       recall = {
-        queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0,
+        queue, currentId: queue[0] || null, revealed: false, typed: '', lastWrongTyped: '', confirmedTypedMistake: false, hintLevel: 0,
         checkResult: null, matchedSyn: null, pluralMatch: false, acceptedOriginal: null,
         reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: effectiveFolderId,
         folderIds: validFolderIds, posFilters, famFilter, filterPanelOpen,
@@ -8117,7 +8386,7 @@
       const validIds = [...new Set((Array.isArray(ids) ? ids : []).filter(id => id && getWordById(id) && !isWordUnprepared(id)))];
       const queue = state.recallRandomize ? shuffle(validIds) : [...validIds];
       recall = {
-        queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0,
+        queue, currentId: queue[0] || null, revealed: false, typed: '', lastWrongTyped: '', confirmedTypedMistake: false, hintLevel: 0,
         checkResult: null, matchedSyn: null, pluralMatch: false, acceptedOriginal: null,
         reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: null,
         folderIds: [], posFilters: [], famFilter: 'all', filterPanelOpen: false,
@@ -8136,6 +8405,8 @@
       recall.currentId = nextQ[0] || null;
       recall.revealed = false;
       recall.typed = '';
+      recall.lastWrongTyped = '';
+      recall.confirmedTypedMistake = false;
       recall.hintLevel = 0;
       recall.checkResult = null;
       recall.matchedSyn = null;
@@ -8146,43 +8417,103 @@
 
     function rateRecallCard(stepId) {
       const id = recall.currentId; if (!id) return;
-      recordStudyActivityToday();
-      const xpBefore = getRankScoreAndIndex();
       const rawStep = SCHEDULE_STEPS.find(s => s.id === stepId) || SCHEDULE_STEPS[0];
       const baseAttempt = recall.pendingAttempt || { ts: Date.now(), mode: state.recallStyle, result: rawStep.id === 'again' ? 'miss' : (rawStep.id === 'hard' ? 'hard' : 'correct'), typed: '' };
       const isConfirmedCorrect = baseAttempt.result === 'accepted' || baseAttempt.result === 'synonym' || baseAttempt.result === 'exact';
-      const step = applyScheduleStep(id, stepId, { noLapse: isConfirmedCorrect });
-      const meta = ensureMeta(id);
-      const recallOk = isConfirmedCorrect || !(baseAttempt.result === 'miss' || step.id === 'again');
-      recordQuestionResult(recallOk);
-      recordRecallMilestone();
-      if (!recallOk) state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
-      else {
-        state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
-        checkCorrectRestorerMilestone();
+      const recallOk = isConfirmedCorrect || !(baseAttempt.result === 'miss' || rawStep.id === 'again');
+      const skipMissDoubleCount = !recallOk && recall.confirmedTypedMistake;
+      const shouldPrompt = !recallOk && !recall.confirmedTypedMistake;
+      const preSnap = shouldPrompt ? capturePreAnswerAutoSave() : '';
+      const uiSnap = shouldPrompt ? {
+        queue: [...recall.queue],
+        currentId: recall.currentId,
+        revealed: recall.revealed,
+        typed: recall.typed,
+        lastWrongTyped: recall.lastWrongTyped,
+        confirmedTypedMistake: recall.confirmedTypedMistake,
+        hintLevel: recall.hintLevel,
+        checkResult: recall.checkResult,
+        matchedSyn: recall.matchedSyn,
+        pluralMatch: recall.pluralMatch,
+        acceptedOriginal: recall.acceptedOriginal,
+        reviewedCount: recall.reviewedCount,
+        sessionDone: recall.sessionDone,
+        pendingAttempt: recall.pendingAttempt ? { ...recall.pendingAttempt } : null
+      } : null;
+
+      let step = rawStep;
+      let rest = [];
+      if (shouldPrompt) mistakeGuardCapturing = true;
+      try {
+        recordStudyActivityToday();
+        const xpBefore = getRankScoreAndIndex();
+        step = applyScheduleStep(id, stepId, { noLapse: isConfirmedCorrect });
+        const meta = ensureMeta(id);
+        recordRecallMilestone();
+        if (!recallOk) {
+          if (!skipMissDoubleCount) {
+            recordQuestionResult(false);
+            state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
+            recordDetailedModeAttempt('mainRecall', false, xpBefore);
+          } else {
+            syncTodayXpAndRank(xpBefore);
+          }
+        } else {
+          recordQuestionResult(true);
+          state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
+          checkCorrectRestorerMilestone();
+          recordDetailedModeAttempt('mainRecall', true, xpBefore);
+        }
+
+        meta.u = Date.now();
+        meta.recallHistory.unshift({ ...baseAttempt, ts: baseAttempt.ts || meta.u, stepId: step.id, stepLabel: getStepLabel(id, step) });
+        if (meta.recallHistory.length > 50) meta.recallHistory = meta.recallHistory.slice(0, 50);
+
+        if (!recallOk) {
+          const inc = ensureIncorrectFolder();
+          if (!inc.wordIds.includes(id)) inc.wordIds.push(id);
+          if (!state.stats.missedIds.includes(id)) state.stats.missedIds.push(id);
+          meta.lastWrongAt = Date.now();
+        }
+        recall.reviewedCount += 1;
+        rest = recall.queue.slice(1);
+        if (step.requeue) rest.splice(Math.min(2, rest.length), 0, id);
+        else if (!shouldPrompt) showToast(`Scheduled "${getWordById(id)?.en || 'word'}" for ${getStepLabel(id, step)}`);
+        recall.queue = rest; recall.currentId = rest[0] || null;
+        recall.revealed = false; recall.typed = ''; recall.lastWrongTyped = ''; recall.confirmedTypedMistake = false; recall.hintLevel = 0; recall.checkResult = null; recall.matchedSyn = null; recall.pluralMatch = false; recall.acceptedOriginal = null; recall.pendingAttempt = null;
+        recall.sessionDone = rest.length === 0;
+      } finally {
+        if (shouldPrompt) mistakeGuardCapturing = false;
       }
-      recordDetailedModeAttempt('mainRecall', recallOk, xpBefore);
-
-      meta.u = Date.now();
-      meta.recallHistory.unshift({ ...baseAttempt, ts: baseAttempt.ts || meta.u, stepId: step.id, stepLabel: getStepLabel(id, step) });
-      if (meta.recallHistory.length > 50) meta.recallHistory = meta.recallHistory.slice(0, 50);
-
-      if (!recallOk) {
-        const inc = ensureIncorrectFolder();
-        if (!inc.wordIds.includes(id)) inc.wordIds.push(id);
-        if (!state.stats.missedIds.includes(id)) state.stats.missedIds.push(id);
-        meta.lastWrongAt = Date.now();
+      if (!shouldPrompt) {
+        saveState();
+        render();
+        return;
       }
-      saveState();
-
-      recall.reviewedCount += 1;
-      const rest = recall.queue.slice(1);
-      if (step.requeue) rest.splice(Math.min(2, rest.length), 0, id);
-      else showToast(`Scheduled "${getWordById(id)?.en || 'word'}" for ${getStepLabel(id, step)}`);
-      recall.queue = rest; recall.currentId = rest[0] || null;
-      recall.revealed = false; recall.typed = ''; recall.hintLevel = 0; recall.checkResult = null; recall.matchedSyn = null; recall.pluralMatch = false; recall.acceptedOriginal = null; recall.pendingAttempt = null;
-      recall.sessionDone = rest.length === 0;
       render();
+      openMistakeGuard({
+        contextLabel: 'Active Recall',
+        attemptSummary: `You rated “${rawStep.label}” on “${getWordById(id)?.en || 'word'}”.`,
+        preAnswerStateJson: preSnap,
+        focusSelector: '#recallInput',
+        onUndo: () => Object.assign(recall, uiSnap),
+        onConfirmMistake: () => {
+          const nextQ = [id, ...recall.queue.filter(x => x !== id)];
+          recall.queue = nextQ;
+          recall.currentId = id;
+          recall.revealed = false;
+          recall.typed = '';
+          recall.lastWrongTyped = '';
+          recall.confirmedTypedMistake = false;
+          recall.hintLevel = 0;
+          recall.checkResult = null;
+          recall.matchedSyn = null;
+          recall.pluralMatch = false;
+          recall.acceptedOriginal = null;
+          recall.pendingAttempt = null;
+          recall.sessionDone = false;
+        }
+      });
     }
 
     function buildHintText(word, level) {
@@ -10135,21 +10466,28 @@
       saveState();
     }
 
-    function applyModeRecallRating({ stepId, checkResult, targetWordEn, typed = '', modeTag = 'type', source = '' }) {
+    function applyModeRecallRating({ stepId, checkResult, targetWordEn, typed = '', modeTag = 'type', source = '', skipMissDoubleCount = false }) {
       const step = SCHEDULE_STEPS.find(s => s.id === stepId) || SCHEDULE_STEPS[0];
       recordStudyActivityToday();
       const xpBefore = getRankScoreAndIndex();
       const isConfirmedCorrect = checkResult === 'accepted' || checkResult === 'synonym' || checkResult === 'exact';
       const recallOk = isConfirmedCorrect || !(checkResult === 'miss' || step.id === 'again');
-      recordQuestionResult(recallOk);
       recordRecallMilestone();
+      const resolvedSource = source || (modeTag === 'distinguish-recall' ? 'synonymsRecall' : ((modeTag === 'antonym-recall' || modeTag === 'antonym-pair-check') ? 'antonymsRecall' : ''));
       if (recallOk) {
+        recordQuestionResult(true);
         state.stats.totalCorrect = (state.stats.totalCorrect || 0) + 1;
         checkCorrectRestorerMilestone();
-      } else state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
-      const resolvedSource = source || (modeTag === 'distinguish-recall' ? 'synonymsRecall' : ((modeTag === 'antonym-recall' || modeTag === 'antonym-pair-check') ? 'antonymsRecall' : ''));
-      if (resolvedSource) recordDetailedModeAttempt(resolvedSource, recallOk, xpBefore);
-      else syncTodayXpAndRank(xpBefore);
+        if (resolvedSource) recordDetailedModeAttempt(resolvedSource, true, xpBefore);
+        else syncTodayXpAndRank(xpBefore);
+      } else if (!skipMissDoubleCount) {
+        recordQuestionResult(false);
+        state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
+        if (resolvedSource) recordDetailedModeAttempt(resolvedSource, false, xpBefore);
+        else syncTodayXpAndRank(xpBefore);
+      } else {
+        syncTodayXpAndRank(xpBefore);
+      }
       const local = targetWordEn ? findWordByEnVariant(targetWordEn) : null;
       let stepLabel = step.sm2 === 'good' ? '1d' : (step.sm2 === 'easy' ? '4d' : step.sub);
       if (local) {
@@ -10331,10 +10669,14 @@
 
     function resetDistinguishAttemptState() {
       distinguish.selectedSlot = null;
+      distinguish.wrongSlots = [];
+      distinguish.firstTry = true;
       distinguish.showHint = false;
       distinguish.showComparison = true;
       distinguish.recallRevealed = false;
       distinguish.recallTyped = '';
+      distinguish.lastWrongTyped = '';
+      distinguish.confirmedTypedMistake = false;
       distinguish.recallCheckResult = null;
       distinguish.recallHintLevel = 0;
       distinguish.recallAltSpelling = false;
@@ -10412,24 +10754,63 @@
     function selectDistinguishChoice(slot) {
       if (distinguish.studyMode === 'recall') return;
       if (distinguish.selectedSlot !== null || !distinguish.question || !['a', 'b'].includes(slot)) return;
+      if ((distinguish.wrongSlots || []).includes(slot)) return;
       const isRight = slot === distinguish.question.answer;
-      distinguish.selectedSlot = slot;
-      distinguish.sessionTotal += 1;
+      const pickedWord = distinguish.pair?.[slot]?.word || '';
       if (isRight) {
-        distinguish.sessionCorrect += 1;
-        distinguish.sessionStreak += 1;
-      } else {
+        distinguish.selectedSlot = slot;
+        if (distinguish.firstTry) {
+          distinguish.sessionTotal += 1;
+          distinguish.sessionCorrect += 1;
+          distinguish.sessionStreak += 1;
+          if (distinguish.studyMode === 'quiz') {
+            const ansWord = distinguish.pair?.[distinguish.question.answer]?.word || '';
+            applyModeQuizStats({ isCorrect: true, targetWordEn: ansWord, source: 'synonymsQuiz' });
+          } else if (distinguish.studyMode === 'practice') {
+            recordPracticeMilestone();
+            saveState();
+          }
+        } else if (distinguish.studyMode === 'practice') {
+          recordPracticeMilestone();
+          saveState();
+        }
+        distinguish.showComparison = true;
+        render();
+        return;
+      }
+      const preSnap = capturePreAnswerAutoSave();
+      const uiSnap = {
+        selectedSlot: distinguish.selectedSlot,
+        wrongSlots: [...(distinguish.wrongSlots || [])],
+        firstTry: distinguish.firstTry,
+        showComparison: distinguish.showComparison,
+        sessionTotal: distinguish.sessionTotal,
+        sessionCorrect: distinguish.sessionCorrect,
+        sessionStreak: distinguish.sessionStreak
+      };
+      mistakeGuardCapturing = true;
+      try {
+        if (!Array.isArray(distinguish.wrongSlots)) distinguish.wrongSlots = [];
+        distinguish.wrongSlots.push(slot);
+        distinguish.firstTry = false;
+        distinguish.selectedSlot = null;
+        distinguish.showComparison = false;
+        distinguish.sessionTotal += 1;
         distinguish.sessionStreak = 0;
+        if (distinguish.studyMode === 'quiz') {
+          const ansWord = distinguish.pair?.[distinguish.question.answer]?.word || '';
+          applyModeQuizStats({ isCorrect: false, targetWordEn: ansWord, source: 'synonymsQuiz' });
+        }
+      } finally {
+        mistakeGuardCapturing = false;
       }
-      if (distinguish.studyMode === 'quiz') {
-        const ansWord = distinguish.pair?.[distinguish.question.answer]?.word || '';
-        applyModeQuizStats({ isCorrect: isRight, targetWordEn: ansWord, source: 'synonymsQuiz' });
-      } else if (distinguish.studyMode === 'practice') {
-        recordPracticeMilestone();
-        saveState();
-      }
-      distinguish.showComparison = true;
       render();
+      openMistakeGuard({
+        contextLabel: distinguish.studyMode === 'quiz' ? 'Synonyms Distinguish (Quiz)' : 'Synonyms Distinguish (Practice)',
+        attemptSummary: pickedWord ? `You chose “${pickedWord}”.` : 'That choice was not correct.',
+        preAnswerStateJson: preSnap,
+        onUndo: () => Object.assign(distinguish, uiSnap)
+      });
     }
 
     function checkDistinguishRecall(inputVal) {
@@ -10440,34 +10821,76 @@
       const target = normalizeGuess(ansSide.word);
       const guessCanon = normalizeUsUkSpelling(guess);
       const targetCanon = normalizeUsUkSpelling(target);
-      distinguish.recallTyped = inputVal;
-      distinguish.recallRevealed = true;
-      distinguish.recallAltSpelling = false;
-      distinguish.recallRatedStepId = null;
-      if (!guess) {
-        distinguish.recallCheckResult = 'miss';
-      } else if (guess === target || guessCanon === targetCanon) {
+      const isExact = !!guess && (guess === target || guessCanon === targetCanon);
+      const isPlural = !!guess && !isExact && !isWordPluralOnly(ansSide.word) && isPluralFormOf(guess, target);
+      if (isExact || isPlural) {
+        distinguish.recallTyped = inputVal;
+        distinguish.recallRevealed = true;
         distinguish.recallCheckResult = 'exact';
-        distinguish.recallAltSpelling = (guess !== target);
-      } else if (!isWordPluralOnly(ansSide.word) && isPluralFormOf(guess, target)) {
-        distinguish.recallCheckResult = 'exact';
-        distinguish.recallAltSpelling = true;
-      } else if (isSpellingMatch(guess, otherSide.word)) {
-        distinguish.recallCheckResult = 'miss';
-      } else if (levenshtein(guessCanon, targetCanon) <= Math.max(1, Math.floor(targetCanon.length * 0.28))) {
-        distinguish.recallCheckResult = 'close';
-      } else {
-        distinguish.recallCheckResult = 'miss';
+        distinguish.recallAltSpelling = isPlural ? true : (guess !== target);
+        distinguish.recallRatedStepId = null;
+        distinguish.showComparison = true;
+        render();
+        return;
       }
-      distinguish.showComparison = true;
+      const isClose = !!guess && !isSpellingMatch(guess, otherSide.word) && levenshtein(guessCanon, targetCanon) <= Math.max(1, Math.floor(targetCanon.length * 0.28));
+      const resTag = isClose ? 'close' : 'miss';
+      const preSnap = capturePreAnswerAutoSave();
+      const uiSnap = {
+        recallTyped: distinguish.recallTyped,
+        lastWrongTyped: distinguish.lastWrongTyped,
+        confirmedTypedMistake: distinguish.confirmedTypedMistake,
+        recallRevealed: distinguish.recallRevealed,
+        recallCheckResult: distinguish.recallCheckResult,
+        recallAltSpelling: distinguish.recallAltSpelling,
+        recallRatedStepId: distinguish.recallRatedStepId,
+        showComparison: distinguish.showComparison
+      };
+      mistakeGuardCapturing = true;
+      try {
+        recordStudyActivityToday();
+        const xpBefore = getRankScoreAndIndex();
+        state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
+        recordQuestionResult(false);
+        recordDetailedModeAttempt('synonymsRecall', false, xpBefore);
+        const local = findWordByEnVariant(ansSide.word);
+        if (local) {
+          const meta = ensureMeta(local.id);
+          meta.lastWrongAt = Date.now();
+          meta.u = meta.lastWrongAt;
+          if (!state.stats.missedIds.includes(local.id)) state.stats.missedIds.push(local.id);
+          const inc = ensureIncorrectFolder();
+          if (!inc.wordIds.includes(local.id)) inc.wordIds.push(local.id);
+        }
+        distinguish.recallTyped = inputVal;
+        distinguish.lastWrongTyped = inputVal.trim() || '(blank)';
+        distinguish.confirmedTypedMistake = true;
+        distinguish.recallRevealed = false;
+        distinguish.recallCheckResult = resTag;
+        distinguish.recallAltSpelling = false;
+        distinguish.recallRatedStepId = null;
+        distinguish.showComparison = false;
+      } finally {
+        mistakeGuardCapturing = false;
+      }
       render();
+      openMistakeGuard({
+        contextLabel: 'Synonyms Distinguish (Recall)',
+        attemptSummary: inputVal.trim()
+          ? `You typed “${inputVal.trim()}”${isClose ? ' (very close spelling)' : ''}.`
+          : 'You submitted a blank answer.',
+        preAnswerStateJson: preSnap,
+        focusSelector: '#distinguishRecallInput',
+        onUndo: () => Object.assign(distinguish, uiSnap),
+        onConfirmMistake: () => { distinguish.recallTyped = ''; }
+      });
     }
 
     function revealDistinguishRecall() {
       const inp = document.getElementById('distinguishRecallInput');
       if (inp) distinguish.recallTyped = inp.value;
       distinguish.recallRevealed = true;
-      distinguish.recallCheckResult = 'flip';
+      if (!distinguish.confirmedTypedMistake) distinguish.recallCheckResult = 'flip';
       distinguish.showComparison = true;
       render();
     }
@@ -10475,6 +10898,12 @@
     function acceptDistinguishRecall() {
       if (!distinguish.recallRevealed) return;
       if (distinguish.recallCheckResult !== 'miss' && distinguish.recallCheckResult !== 'close') return;
+      if (distinguish.confirmedTypedMistake) {
+        const ansWord = distinguish.pair?.[distinguish.question?.answer]?.word || '';
+        const local = ansWord ? findWordByEnVariant(ansWord) : null;
+        reverseRecordedRecallMiss('synonymsRecall', local ? local.id : null);
+        distinguish.confirmedTypedMistake = false;
+      }
       distinguish.recallCheckResult = 'accepted';
       showToast('Counted as correct ✓ — pick your next review interval');
       render();
@@ -10483,24 +10912,80 @@
     function rateDistinguishRecall(stepId) {
       if (!distinguish.pair || !distinguish.question || !distinguish.recallRevealed) return;
       const ansWord = distinguish.pair[distinguish.question.answer].word;
-      const res = applyModeRecallRating({
-        stepId,
-        checkResult: distinguish.recallCheckResult,
-        targetWordEn: ansWord,
-        typed: distinguish.recallTyped,
-        modeTag: 'distinguish-recall'
-      });
-      distinguish.sessionTotal += 1;
-      if (res.recallOk) {
-        distinguish.sessionCorrect += 1;
-        distinguish.sessionStreak += 1;
-      } else {
-        distinguish.sessionStreak = 0;
+      const rawStep = SCHEDULE_STEPS.find(s => s.id === stepId) || SCHEDULE_STEPS[0];
+      const isConfirmedCorrect = distinguish.recallCheckResult === 'accepted' || distinguish.recallCheckResult === 'synonym' || distinguish.recallCheckResult === 'exact';
+      const recallOk = isConfirmedCorrect || !(distinguish.recallCheckResult === 'miss' || rawStep.id === 'again');
+      const skipMissDoubleCount = !recallOk && distinguish.confirmedTypedMistake;
+      const shouldPrompt = !recallOk && !distinguish.confirmedTypedMistake;
+      const keepPair = distinguish.pair;
+      const keepQuestion = distinguish.question;
+      const keepOrder = [...distinguish.order];
+      const preSnap = shouldPrompt ? capturePreAnswerAutoSave() : '';
+      const uiSnap = shouldPrompt ? {
+        pair: distinguish.pair,
+        question: distinguish.question,
+        order: [...distinguish.order],
+        selectedSlot: distinguish.selectedSlot,
+        wrongSlots: [...(distinguish.wrongSlots || [])],
+        firstTry: distinguish.firstTry,
+        showComparison: distinguish.showComparison,
+        recallRevealed: distinguish.recallRevealed,
+        recallTyped: distinguish.recallTyped,
+        lastWrongTyped: distinguish.lastWrongTyped,
+        confirmedTypedMistake: distinguish.confirmedTypedMistake,
+        recallCheckResult: distinguish.recallCheckResult,
+        recallHintLevel: distinguish.recallHintLevel,
+        recallAltSpelling: distinguish.recallAltSpelling,
+        recallRatedStepId: distinguish.recallRatedStepId,
+        sessionCorrect: distinguish.sessionCorrect,
+        sessionTotal: distinguish.sessionTotal,
+        sessionStreak: distinguish.sessionStreak,
+        recentPairIds: [...distinguish.recentPairIds],
+        recentQKeys: [...distinguish.recentQKeys]
+      } : null;
+
+      let res = null;
+      if (shouldPrompt) mistakeGuardCapturing = true;
+      try {
+        res = applyModeRecallRating({
+          stepId,
+          checkResult: distinguish.recallCheckResult,
+          targetWordEn: ansWord,
+          typed: distinguish.recallTyped,
+          modeTag: 'distinguish-recall',
+          skipMissDoubleCount
+        });
+        distinguish.sessionTotal += 1;
+        if (res.recallOk) {
+          distinguish.sessionCorrect += 1;
+          distinguish.sessionStreak += 1;
+        } else {
+          distinguish.sessionStreak = 0;
+        }
+        distinguish.recallRatedStepId = stepId;
+        if (!shouldPrompt) showToast(res.local ? `Scheduled “${res.local.en}” in ${res.stepLabel}` : `Rated ${res.step.label}`);
+        buildDistinguishQuestion();
+      } finally {
+        if (shouldPrompt) mistakeGuardCapturing = false;
       }
-      distinguish.recallRatedStepId = stepId;
-      showToast(res.local ? `Scheduled “${res.local.en}” in ${res.stepLabel}` : `Rated ${res.step.label}`);
-      buildDistinguishQuestion();
+      if (!shouldPrompt) {
+        render();
+        return;
+      }
       render();
+      openMistakeGuard({
+        contextLabel: 'Synonyms Distinguish (Recall)',
+        attemptSummary: `You rated “${rawStep.label}” on “${ansWord}”.`,
+        preAnswerStateJson: preSnap,
+        focusSelector: '#distinguishRecallInput',
+        onUndo: () => Object.assign(distinguish, uiSnap),
+        onConfirmMistake: () => {
+          distinguish.pair = keepPair;
+          distinguish.question = keepQuestion;
+          distinguish.order = keepOrder;
+          resetDistinguishAttemptState();
+        }
+      });
     }
 
     function renderDistinguishView() {
@@ -10586,6 +11071,7 @@
           }
           interactionHtml = `
             <div class="mt-5 space-y-2.5">
+              ${distinguish.lastWrongTyped ? `<div class="rounded-lg border tone-error px-3 py-2 text-xs tone-error-text">✗ Previous try “${esc(distinguish.lastWrongTyped)}” wasn't a match — keep trying or tap Reveal Answer.</div>` : ''}
               ${hintLines.length ? `<div class="rounded-lg border tone-primary-soft px-3 py-2 text-xs space-y-1">${hintLines.map(l => `<div>${l}</div>`).join('')}</div>` : ''}
               <form id="distinguishRecallForm" class="flex flex-wrap gap-2">
                 <input id="distinguishRecallInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
@@ -10605,23 +11091,27 @@
           const side = pair[slot];
           const isAnswer = slot === q.answer;
           const isPicked = distinguish.selectedSlot === slot;
+          const isWrongSlot = (distinguish.wrongSlots || []).includes(slot);
           let wrapCls = 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]';
           let statusTag = '';
           if (solved) {
             if (isAnswer) {
               wrapCls = 'tone-success';
-              statusTag = `<span class="text-xs font-semibold tone-success-text shrink-0">✓ Correct</span>`;
-            } else if (isPicked) {
+              statusTag = `<span class="text-xs font-semibold tone-success-text shrink-0">✓ ${distinguish.firstTry ? 'Correct' : 'Correct (after mistake)'}</span>`;
+            } else if (isPicked || isWrongSlot) {
               wrapCls = 'tone-error';
-              statusTag = `<span class="text-xs font-semibold tone-error-text shrink-0">✗ Chosen</span>`;
+              statusTag = `<span class="text-xs font-semibold tone-error-text shrink-0">✗ ${isWrongSlot ? 'Wrong' : 'Chosen'}</span>`;
             } else {
               wrapCls = 'border-[var(--border)] bg-[var(--card)] opacity-75';
             }
+          } else if (isWrongSlot) {
+            wrapCls = 'tone-error opacity-85';
+            statusTag = `<span class="text-xs font-semibold tone-error-text shrink-0">✗ Wrong</span>`;
           }
           return `
             <div class="choice-wrap rounded-xl border overflow-hidden transition-colors ${wrapCls}">
               <div class="flex items-stretch">
-                <button type="button" data-distinguish-choice="${slot}" ${solved ? 'disabled' : ''}
+                <button type="button" data-distinguish-choice="${slot}" ${(solved || isWrongSlot) ? 'disabled' : ''}
                   class="flex-1 min-w-0 text-left px-3.5 sm:px-4 py-3.5 flex items-start gap-3">
                   <kbd class="kbd mt-0.5 shrink-0">${idx + 1}</kbd>
                   <div class="flex-1 min-w-0 space-y-1">
@@ -11135,29 +11625,60 @@
         };
         recordAntonymPairHistory({ wordA: a, wordB: b, status: 'correct', source: src });
       } else {
-        const prevSessionStreak = antonyms.sessionStreak;
-        antonyms.sessionTotal += 1;
-        antonyms.sessionStreak = 0;
-        let quizMissSnapshot = null;
-        if (modeAtCheck === 'quiz') {
-          quizMissSnapshot = applyModeQuizStats({ isCorrect: false, targetWordEn: a, source: 'antonymsQuiz' });
-        } else if (modeAtCheck === 'practice') {
-          recordPracticeMilestone();
-          saveState();
-        }
-        antonyms.pairCheck.result = {
-          status: 'not_found',
-          wordA: a, wordB: b,
-          aInfo, bInfo,
-          aAntHints: (resA.antonyms || []).slice(0, 5),
-          bAntHints: (resB.antonyms || []).slice(0, 5),
-          studyModeAtCheck: modeAtCheck,
-          prevSessionStreak,
-          quizMissSnapshot,
-          savedPair: false,
-          ratedStepId: null
+        const preSnap = capturePreAnswerAutoSave();
+        const pcSnap = {
+          wordA: antonyms.pairCheck.wordA,
+          wordB: antonyms.pairCheck.wordB,
+          result: antonyms.pairCheck.result,
+          history: [...(antonyms.pairCheck.history || [])],
+          sessionTotal: antonyms.sessionTotal,
+          sessionCorrect: antonyms.sessionCorrect,
+          sessionStreak: antonyms.sessionStreak
         };
-        recordAntonymPairHistory({ wordA: a, wordB: b, status: 'not_found', source: 'Not listed' });
+        mistakeGuardCapturing = true;
+        try {
+          const prevSessionStreak = antonyms.sessionStreak;
+          antonyms.sessionTotal += 1;
+          antonyms.sessionStreak = 0;
+          let quizMissSnapshot = null;
+          if (modeAtCheck === 'quiz') {
+            quizMissSnapshot = applyModeQuizStats({ isCorrect: false, targetWordEn: a, source: 'antonymsQuiz' });
+          } else if (modeAtCheck === 'practice') {
+            recordPracticeMilestone();
+          }
+          antonyms.pairCheck.result = {
+            status: 'not_found',
+            wordA: a, wordB: b,
+            aInfo, bInfo,
+            aAntHints: (resA.antonyms || []).slice(0, 5),
+            bAntHints: (resB.antonyms || []).slice(0, 5),
+            studyModeAtCheck: modeAtCheck,
+            prevSessionStreak,
+            quizMissSnapshot,
+            savedPair: false,
+            ratedStepId: null
+          };
+          recordAntonymPairHistory({ wordA: a, wordB: b, status: 'not_found', source: 'Not listed' });
+        } finally {
+          mistakeGuardCapturing = false;
+        }
+        render();
+        openMistakeGuard({
+          contextLabel: modeAtCheck === 'quiz' ? 'Antonym Pair Checker (Quiz)' : 'Antonym Pair Checker',
+          attemptSummary: `“${a}” ↔ “${b}” was not matched as antonyms.`,
+          preAnswerStateJson: preSnap,
+          focusSelector: '#antPairWordA',
+          onUndo: () => {
+            antonyms.pairCheck.wordA = pcSnap.wordA;
+            antonyms.pairCheck.wordB = pcSnap.wordB;
+            antonyms.pairCheck.result = pcSnap.result;
+            antonyms.pairCheck.history = pcSnap.history;
+            antonyms.sessionTotal = pcSnap.sessionTotal;
+            antonyms.sessionCorrect = pcSnap.sessionCorrect;
+            antonyms.sessionStreak = pcSnap.sessionStreak;
+          }
+        });
+        return;
       }
       render();
     }
@@ -11212,11 +11733,15 @@
 
     function resetAntonymAttemptState() {
       antonyms.selectedIdx = null;
+      antonyms.wrongIdxs = [];
+      antonyms.firstTry = true;
       antonyms.solved = false;
       antonyms.isCorrect = null;
       antonyms.showHint = false;
       antonyms.recallRevealed = false;
       antonyms.recallTyped = '';
+      antonyms.lastWrongTyped = '';
+      antonyms.confirmedTypedMistake = false;
       antonyms.recallCheckResult = null;
       antonyms.recallHintLevel = 0;
       antonyms.recallAltSpelling = false;
@@ -11390,16 +11915,35 @@
             }
           }
         } else {
-          pg.mistakes += 1;
-          pg.wrongFlash = { leftIdx: pg.selectedLeft, rightIdx: pg.selectedRight };
-          pg.selectedLeft = null;
-          pg.selectedRight = null;
-          setTimeout(() => {
-            if (antonyms.pairing === pg && pg.wrongFlash) {
+          const preSnap = capturePreAnswerAutoSave();
+          const pgSnap = { mistakes: pg.mistakes, wrongFlash: null };
+          const lIdx = pg.selectedLeft;
+          const rIdx = pg.selectedRight;
+          mistakeGuardCapturing = true;
+          try {
+            pg.mistakes += 1;
+            pg.wrongFlash = { leftIdx: lIdx, rightIdx: rIdx };
+            pg.selectedLeft = null;
+            pg.selectedRight = null;
+          } finally {
+            mistakeGuardCapturing = false;
+          }
+          render();
+          openMistakeGuard({
+            contextLabel: 'Antonyms Pairing',
+            attemptSummary: `“${lItem.word}” and “${rItem.word}” are not a matching antonym pair.`,
+            preAnswerStateJson: preSnap,
+            onUndo: () => {
+              pg.mistakes = pgSnap.mistakes;
               pg.wrongFlash = null;
-              if (activeTab === 'antonyms') render();
+              pg.selectedLeft = null;
+              pg.selectedRight = null;
+            },
+            onConfirmMistake: () => {
+              if (antonyms.pairing === pg) pg.wrongFlash = null;
             }
-          }, 550);
+          });
+          return;
         }
       }
       render();
@@ -11434,24 +11978,77 @@
       if (antonyms.studyMode === 'recall' || antonyms.solved) return;
       const q = antonyms.question;
       if (!q || !Array.isArray(q.options) || !q.options[idx]) return;
-      antonyms.selectedIdx = idx;
-      antonyms.solved = true;
+      if ((antonyms.wrongIdxs || []).includes(idx)) return;
       const isRight = !!q.options[idx].isAnswer;
-      antonyms.isCorrect = isRight;
-      antonyms.sessionTotal += 1;
+      const pickedLabel = q.options[idx].label || q.options[idx].word || '';
       if (isRight) {
-        antonyms.sessionCorrect += 1;
-        antonyms.sessionStreak += 1;
-      } else {
-        antonyms.sessionStreak = 0;
+        antonyms.selectedIdx = idx;
+        antonyms.solved = true;
+        antonyms.isCorrect = true;
+        if (antonyms.firstTry) {
+          antonyms.sessionTotal += 1;
+          antonyms.sessionCorrect += 1;
+          antonyms.sessionStreak += 1;
+          if (antonyms.studyMode === 'quiz') {
+            applyModeQuizStats({ isCorrect: true, targetWordEn: q.ansSide?.word || '', source: 'antonymsQuiz' });
+          } else if (antonyms.studyMode === 'practice') {
+            recordPracticeMilestone();
+            saveState();
+          }
+        } else if (antonyms.studyMode === 'practice') {
+          recordPracticeMilestone();
+          saveState();
+        }
+        render();
+        return;
       }
-      if (antonyms.studyMode === 'quiz') {
-        applyModeQuizStats({ isCorrect: isRight, targetWordEn: q.ansSide?.word || '', source: 'antonymsQuiz' });
-      } else if (antonyms.studyMode === 'practice') {
-        recordPracticeMilestone();
-        saveState();
+      const preSnap = capturePreAnswerAutoSave();
+      const uiSnap = {
+        selectedIdx: antonyms.selectedIdx,
+        wrongIdxs: [...(antonyms.wrongIdxs || [])],
+        firstTry: antonyms.firstTry,
+        solved: antonyms.solved,
+        isCorrect: antonyms.isCorrect,
+        sessionTotal: antonyms.sessionTotal,
+        sessionCorrect: antonyms.sessionCorrect,
+        sessionStreak: antonyms.sessionStreak
+      };
+      mistakeGuardCapturing = true;
+      try {
+        if (!Array.isArray(antonyms.wrongIdxs)) antonyms.wrongIdxs = [];
+        antonyms.wrongIdxs.push(idx);
+        const wasFirstTry = antonyms.firstTry;
+        antonyms.firstTry = false;
+        antonyms.solved = false;
+        antonyms.selectedIdx = null;
+        antonyms.isCorrect = null;
+        if (wasFirstTry) {
+          antonyms.sessionTotal += 1;
+          antonyms.sessionStreak = 0;
+          if (antonyms.studyMode === 'quiz') {
+            applyModeQuizStats({ isCorrect: false, targetWordEn: q.ansSide?.word || '', source: 'antonymsQuiz' });
+          }
+        } else if (antonyms.studyMode === 'quiz') {
+          recordStudyActivityToday();
+          const xpBefore = getRankScoreAndIndex();
+          state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
+          recordDetailedModeAttempt('antonymsQuiz', false, xpBefore);
+          if ((state.stats.streak || 0) > 0) {
+            state.streakRestore.lastBrokenAnswerStreak = state.stats.streak;
+            state.streakRestore.lastBrokenAnswerAt = Date.now();
+          }
+          state.stats.streak = 0;
+        }
+      } finally {
+        mistakeGuardCapturing = false;
       }
       render();
+      openMistakeGuard({
+        contextLabel: antonyms.studyMode === 'quiz' ? 'Antonyms Testing (Quiz)' : 'Antonyms Testing (Practice)',
+        attemptSummary: pickedLabel ? `You chose “${pickedLabel}”.` : 'That choice was not correct.',
+        preAnswerStateJson: preSnap,
+        onUndo: () => Object.assign(antonyms, uiSnap)
+      });
     }
 
     function checkAntonymRecall(inputVal) {
@@ -11461,34 +12058,73 @@
       const target = normalizeGuess(q.ansSide.word);
       const guessCanon = normalizeUsUkSpelling(guess);
       const targetCanon = normalizeUsUkSpelling(target);
-      antonyms.recallTyped = inputVal;
-      antonyms.recallRevealed = true;
-      antonyms.solved = true;
-      antonyms.recallAltSpelling = false;
-      antonyms.recallRatedStepId = null;
-      if (!guess) {
-        antonyms.recallCheckResult = 'miss';
-        antonyms.isCorrect = false;
-      } else if (guess === target || guessCanon === targetCanon) {
+      const isExact = !!guess && (guess === target || guessCanon === targetCanon);
+      const isPlural = !!guess && !isExact && !isWordPluralOnly(q.ansSide.word) && isPluralFormOf(guess, target);
+      const isLocalAnt = !!guess && !isExact && !isPlural && q.promptSide && checkAntonymRelationLocal(q.promptSide.word, guess).matched;
+      if (isExact || isPlural || isLocalAnt) {
+        antonyms.recallTyped = inputVal;
+        antonyms.recallRevealed = true;
+        antonyms.solved = true;
         antonyms.recallCheckResult = 'exact';
-        antonyms.recallAltSpelling = (guess !== target);
+        antonyms.recallAltSpelling = isPlural || isLocalAnt || (guess !== target);
         antonyms.isCorrect = true;
-      } else if (!isWordPluralOnly(q.ansSide.word) && isPluralFormOf(guess, target)) {
-        antonyms.recallCheckResult = 'exact';
-        antonyms.recallAltSpelling = true;
-        antonyms.isCorrect = true;
-      } else if (q.promptSide && checkAntonymRelationLocal(q.promptSide.word, guess).matched) {
-        antonyms.recallCheckResult = 'exact';
-        antonyms.recallAltSpelling = true;
-        antonyms.isCorrect = true;
-      } else if (levenshtein(guessCanon, targetCanon) <= Math.max(1, Math.floor(targetCanon.length * 0.28))) {
-        antonyms.recallCheckResult = 'close';
+        antonyms.recallRatedStepId = null;
+        render();
+        return;
+      }
+      const isClose = !!guess && levenshtein(guessCanon, targetCanon) <= Math.max(1, Math.floor(targetCanon.length * 0.28));
+      const resTag = isClose ? 'close' : 'miss';
+      const preSnap = capturePreAnswerAutoSave();
+      const uiSnap = {
+        recallTyped: antonyms.recallTyped,
+        lastWrongTyped: antonyms.lastWrongTyped,
+        confirmedTypedMistake: antonyms.confirmedTypedMistake,
+        recallRevealed: antonyms.recallRevealed,
+        solved: antonyms.solved,
+        recallAltSpelling: antonyms.recallAltSpelling,
+        recallRatedStepId: antonyms.recallRatedStepId,
+        recallCheckResult: antonyms.recallCheckResult,
+        isCorrect: antonyms.isCorrect
+      };
+      mistakeGuardCapturing = true;
+      try {
+        recordStudyActivityToday();
+        const xpBefore = getRankScoreAndIndex();
+        state.stats.totalWrong = (state.stats.totalWrong || 0) + 1;
+        recordQuestionResult(false);
+        recordDetailedModeAttempt('antonymsRecall', false, xpBefore);
+        const local = findWordByEnVariant(q.ansSide.word);
+        if (local) {
+          const meta = ensureMeta(local.id);
+          meta.lastWrongAt = Date.now();
+          meta.u = meta.lastWrongAt;
+          if (!state.stats.missedIds.includes(local.id)) state.stats.missedIds.push(local.id);
+          const inc = ensureIncorrectFolder();
+          if (!inc.wordIds.includes(local.id)) inc.wordIds.push(local.id);
+        }
+        antonyms.recallTyped = inputVal;
+        antonyms.lastWrongTyped = inputVal.trim() || '(blank)';
+        antonyms.confirmedTypedMistake = true;
+        antonyms.recallRevealed = false;
+        antonyms.solved = false;
+        antonyms.recallAltSpelling = false;
+        antonyms.recallRatedStepId = null;
+        antonyms.recallCheckResult = resTag;
         antonyms.isCorrect = false;
-      } else {
-        antonyms.recallCheckResult = 'miss';
-        antonyms.isCorrect = false;
+      } finally {
+        mistakeGuardCapturing = false;
       }
       render();
+      openMistakeGuard({
+        contextLabel: 'Antonyms Testing (Recall)',
+        attemptSummary: inputVal.trim()
+          ? `You typed “${inputVal.trim()}”${isClose ? ' (very close spelling)' : ''}.`
+          : 'You submitted a blank answer.',
+        preAnswerStateJson: preSnap,
+        focusSelector: '#antonymRecallInput',
+        onUndo: () => Object.assign(antonyms, uiSnap),
+        onConfirmMistake: () => { antonyms.recallTyped = ''; }
+      });
     }
 
     function revealAntonymRecall() {
@@ -11496,13 +12132,21 @@
       if (inp) antonyms.recallTyped = inp.value;
       antonyms.recallRevealed = true;
       antonyms.solved = true;
-      antonyms.recallCheckResult = 'flip';
+      if (!antonyms.confirmedTypedMistake) antonyms.recallCheckResult = 'flip';
       render();
     }
 
     function acceptAntonymRecall() {
       if (!antonyms.recallRevealed) return;
       if (antonyms.recallCheckResult !== 'miss' && antonyms.recallCheckResult !== 'close') return;
+      if (antonyms.confirmedTypedMistake) {
+        const targetWordEn = antonyms.question?.type === 'pairing'
+          ? (antonyms.pairing?.pairs?.[0]?.a?.word || '')
+          : (antonyms.question?.ansSide?.word || '');
+        const local = targetWordEn ? findWordByEnVariant(targetWordEn) : null;
+        reverseRecordedRecallMiss('antonymsRecall', local ? local.id : null);
+        antonyms.confirmedTypedMistake = false;
+      }
       antonyms.recallCheckResult = 'accepted';
       antonyms.isCorrect = true;
       showToast('Counted as correct ✓ — pick your next review interval');
@@ -11514,24 +12158,78 @@
       const targetWordEn = antonyms.question.type === 'pairing'
         ? (antonyms.pairing?.pairs?.[0]?.a?.word || '')
         : (antonyms.question.ansSide?.word || '');
-      const res = applyModeRecallRating({
-        stepId,
-        checkResult: antonyms.recallCheckResult,
-        targetWordEn,
-        typed: antonyms.recallTyped,
-        modeTag: 'antonym-recall'
-      });
-      antonyms.sessionTotal += 1;
-      if (res.recallOk) {
-        antonyms.sessionCorrect += 1;
-        antonyms.sessionStreak += 1;
-      } else {
-        antonyms.sessionStreak = 0;
+      const rawStep = SCHEDULE_STEPS.find(s => s.id === stepId) || SCHEDULE_STEPS[0];
+      const isConfirmedCorrect = antonyms.recallCheckResult === 'accepted' || antonyms.recallCheckResult === 'synonym' || antonyms.recallCheckResult === 'exact';
+      const recallOk = isConfirmedCorrect || !(antonyms.recallCheckResult === 'miss' || rawStep.id === 'again');
+      const skipMissDoubleCount = !recallOk && antonyms.confirmedTypedMistake;
+      const shouldPrompt = !recallOk && !antonyms.confirmedTypedMistake;
+      const keepQuestion = antonyms.question;
+      const keepPairing = antonyms.pairing;
+      const preSnap = shouldPrompt ? capturePreAnswerAutoSave() : '';
+      const uiSnap = shouldPrompt ? {
+        question: antonyms.question,
+        pairing: antonyms.pairing,
+        selectedIdx: antonyms.selectedIdx,
+        wrongIdxs: [...(antonyms.wrongIdxs || [])],
+        firstTry: antonyms.firstTry,
+        solved: antonyms.solved,
+        isCorrect: antonyms.isCorrect,
+        recallRevealed: antonyms.recallRevealed,
+        recallTyped: antonyms.recallTyped,
+        lastWrongTyped: antonyms.lastWrongTyped,
+        confirmedTypedMistake: antonyms.confirmedTypedMistake,
+        recallCheckResult: antonyms.recallCheckResult,
+        recallHintLevel: antonyms.recallHintLevel,
+        recallAltSpelling: antonyms.recallAltSpelling,
+        recallRatedStepId: antonyms.recallRatedStepId,
+        sessionCorrect: antonyms.sessionCorrect,
+        sessionTotal: antonyms.sessionTotal,
+        sessionStreak: antonyms.sessionStreak,
+        recentIds: [...antonyms.recentIds],
+        lastMixedType: antonyms.lastMixedType
+      } : null;
+
+      let res = null;
+      if (shouldPrompt) mistakeGuardCapturing = true;
+      try {
+        res = applyModeRecallRating({
+          stepId,
+          checkResult: antonyms.recallCheckResult,
+          targetWordEn,
+          typed: antonyms.recallTyped,
+          modeTag: 'antonym-recall',
+          skipMissDoubleCount
+        });
+        antonyms.sessionTotal += 1;
+        if (res.recallOk) {
+          antonyms.sessionCorrect += 1;
+          antonyms.sessionStreak += 1;
+        } else {
+          antonyms.sessionStreak = 0;
+        }
+        antonyms.recallRatedStepId = stepId;
+        if (!shouldPrompt) showToast(res.local ? `Scheduled “${res.local.en}” in ${res.stepLabel}` : `Rated ${res.step.label}`);
+        buildAntonymQuestion();
+      } finally {
+        if (shouldPrompt) mistakeGuardCapturing = false;
       }
-      antonyms.recallRatedStepId = stepId;
-      showToast(res.local ? `Scheduled “${res.local.en}” in ${res.stepLabel}` : `Rated ${res.step.label}`);
-      buildAntonymQuestion();
+      if (!shouldPrompt) {
+        render();
+        return;
+      }
       render();
+      openMistakeGuard({
+        contextLabel: 'Antonyms Testing (Recall)',
+        attemptSummary: `You rated “${rawStep.label}” on “${targetWordEn || 'word'}”.`,
+        preAnswerStateJson: preSnap,
+        focusSelector: '#antonymRecallInput',
+        onUndo: () => Object.assign(antonyms, uiSnap),
+        onConfirmMistake: () => {
+          antonyms.question = keepQuestion;
+          antonyms.pairing = keepPairing;
+          resetAntonymAttemptState();
+        }
+      });
     }
 
     function renderAntonymPairDetailsCard(pair) {
@@ -11823,6 +12521,7 @@
               interactionHtml = `
                 <div class="mt-4 space-y-2.5">
                   ${rHints.length ? `<div class="rounded-lg border tone-primary-soft px-3 py-2 text-xs space-y-1">${rHints.map(l => `<div>${l}</div>`).join('')}</div>` : ''}
+                  ${antonyms.lastWrongTyped ? `<div class="rounded-lg border tone-error px-3 py-2 text-xs tone-error-text">✗ Previous try “${esc(antonyms.lastWrongTyped)}” wasn't a match — keep trying or tap Reveal Answer.</div>` : ''}
                   <form id="antonymRecallForm" class="flex flex-wrap gap-2">
                     <input id="antonymRecallInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
                       value="${esc(antonyms.recallTyped)}" placeholder="Type the antonym..."
@@ -11838,16 +12537,20 @@
           } else {
             const optsHtml = (q.options || []).map((opt, idx) => {
               const isPicked = antonyms.selectedIdx === idx;
+              const isWrongOpt = (antonyms.wrongIdxs || []).includes(idx);
               let cls = 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--tone-cyan)]';
               let tag = '';
               if (solved) {
-                if (opt.isAnswer) { cls = 'tone-success'; tag = '<span class="text-xs font-semibold tone-success-text shrink-0">✓ Correct</span>'; }
-                else if (isPicked) { cls = 'tone-error'; tag = '<span class="text-xs font-semibold tone-error-text shrink-0">✗ Chosen</span>'; }
+                if (opt.isAnswer) { cls = 'tone-success'; tag = `<span class="text-xs font-semibold tone-success-text shrink-0">✓ ${antonyms.firstTry ? 'Correct' : 'Correct (after mistake)'}</span>`; }
+                else if (isPicked || isWrongOpt) { cls = 'tone-error'; tag = `<span class="text-xs font-semibold tone-error-text shrink-0">✗ ${isWrongOpt ? 'Wrong' : 'Chosen'}</span>`; }
                 else { cls = 'border-[var(--border)] bg-[var(--background)] opacity-75'; }
+              } else if (isWrongOpt) {
+                cls = 'tone-error opacity-85';
+                tag = '<span class="text-xs font-semibold tone-error-text shrink-0">✗ Wrong</span>';
               }
               const mainLbl = opt.label || opt.word;
               const subLbl = solved ? (opt.zhHint || opt.zhTW || '') : (opt.pos || '');
-              return `<button type="button" data-ant-choice="${idx}" ${solved ? 'disabled' : ''} class="w-full text-left px-3.5 py-3 rounded-xl border transition-colors flex items-start gap-2.5 ${cls}">
+              return `<button type="button" data-ant-choice="${idx}" ${(solved || isWrongOpt) ? 'disabled' : ''} class="w-full text-left px-3.5 py-3 rounded-xl border transition-colors flex items-start gap-2.5 ${cls}">
                 <kbd class="kbd mt-0.5 shrink-0">${idx + 1}</kbd>
                 <div class="flex-1 min-w-0">
                   <div class="flex flex-wrap items-center justify-between gap-2">
@@ -12445,7 +13148,10 @@
       importError: '',
       answers: {},
       checked: {},
-      accepted: {}
+      accepted: {},
+      wrongPicks: {},
+      hadMistake: {},
+      lastWrongHint: {}
     };
 
     function getAllProficiencyItems() {
@@ -12653,11 +13359,14 @@
             <div class="space-y-2">
               ${opts.map((opt, idx) => {
                 const picked = pickedIdx === idx;
-                const cls = !isChecked ? 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--tone-indigo)]' : (opt.isAnswer ? 'tone-success' : (picked ? 'tone-error' : 'border-[var(--border)] bg-[var(--background)] opacity-75'));
-                return `<button type="button" data-prof-reg-choice="${idx}" ${isChecked ? 'disabled' : ''} class="w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm space-y-1 ${cls}">
+                const isWrongPick = Array.isArray(profState.wrongPicks?.[item.id]) && profState.wrongPicks[item.id].includes(idx);
+                const cls = !isChecked
+                  ? (isWrongPick ? 'tone-error opacity-85' : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--tone-indigo)]')
+                  : (opt.isAnswer ? 'tone-success' : ((picked || isWrongPick) ? 'tone-error' : 'border-[var(--border)] bg-[var(--background)] opacity-75'));
+                return `<button type="button" data-prof-reg-choice="${idx}" ${(isChecked || isWrongPick) ? 'disabled' : ''} class="w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm space-y-1 ${cls}">
                   <div class="flex items-start justify-between gap-2">
                     <span><strong>${String.fromCharCode(65 + idx)}.</strong> ${esc(opt.text)}</span>
-                    ${isChecked && opt.isAnswer ? '<span class="text-xs font-semibold tone-success-text shrink-0">✓ Best</span>' : (isChecked && picked ? '<span class="text-xs font-semibold tone-error-text shrink-0">✗ Chosen</span>' : '')}
+                    ${isChecked && opt.isAnswer ? '<span class="text-xs font-semibold tone-success-text shrink-0">✓ Best</span>' : ((isChecked && (picked || isWrongPick)) || (!isChecked && isWrongPick) ? `<span class="text-xs font-semibold tone-error-text shrink-0">✗ ${isWrongPick ? 'Wrong' : 'Chosen'}</span>` : '')}
                   </div>
                   ${isChecked && opt.note ? `<div class="text-[11px] text-[var(--muted-foreground)]">${esc(opt.note)}</div>` : ''}
                 </button>`;
@@ -12665,6 +13374,13 @@
             </div>
             ${isChecked ? `<div class="rounded-xl border tone-primary-soft px-3.5 py-2.5 text-xs text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Note:</strong> ${esc(item.explain)}${item.explainZh ? ` (${esc(item.explainZh)})` : ''}</div>` : ''}`;
         }
+
+        const profRetryBanner = (!isChecked && profState.hadMistake?.[item.id])
+          ? `<div class="rounded-xl border tone-error px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+               <span class="tone-error-text">${esc(profState.lastWrongHint?.[item.id] || 'Not quite right yet — keep trying or reveal the full answer.')}</span>
+               <button id="profRevealBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium shrink-0 hover:border-[var(--primary)]">Reveal Answer</button>
+             </div>`
+          : '';
 
         bodyHtml = `
           <section id="${esc(anchorId)}" class="card-surface rounded-2xl p-4 sm:p-5 space-y-4 anim-enter">
@@ -12676,6 +13392,7 @@
               </div>
               <span class="tabular-nums text-[var(--muted-foreground)]">${profState.currentIdx + 1} / ${list.length}</span>
             </div>
+            ${profRetryBanner}
             ${bodyHtml}
             ${renderKeyDictChips(item.keyWords, anchorId, item.title)}
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
@@ -12729,7 +13446,7 @@
       { id: 'prp_24', category: 'phrasal', headword: 'stem from', sentenceBefore: 'Most misunderstandings stem ', sentenceAfter: ' vague project deadlines.', answer: 'from', accepted: [], options: ['from', 'of', 'by', 'off'], pattern: 'stem from + cause', wrongExample: 'stem of vague deadlines', zhHint: '源自／起因於', explain: '"Stem from" indicates the root cause of a situation.', explainZh: 'stem from（源自於、起因於）。', keyWords: ['ambiguous'] }
     ];
 
-    let prepState = { category: 'all', inputMode: 'mcq', currentIdx: 0, importOpen: false, importText: '', importError: '', picked: {}, typed: {}, checked: {}, accepted: {}, showHint: {} };
+    let prepState = { category: 'all', inputMode: 'mcq', currentIdx: 0, importOpen: false, importText: '', importError: '', picked: {}, typed: {}, checked: {}, accepted: {}, showHint: {}, wrongPicks: {}, lastWrongTyped: {}, hadMistake: {} };
     const getAllPrepItems = () => [...PREPOSITION_EXERCISES, ...(Array.isArray(state.extStudy?.prepositions?.customItems) ? state.extStudy.prepositions.customItems : [])];
     const getFilteredPrepItems = () => { const all = getAllPrepItems(); return prepState.category === 'all' ? all : all.filter(x => x.category === prepState.category); };
 
@@ -12774,6 +13491,8 @@
         const isAcc = !!prepState.accepted[item.id];
         const pickedVal = prepState.picked[item.id];
         const typedVal = prepState.typed[item.id] || '';
+        const wrongList = Array.isArray(prepState.wrongPicks?.[item.id]) ? prepState.wrongPicks[item.id] : [];
+        const hasMistake = !!prepState.hadMistake?.[item.id];
         const isOk = isChecked && (isAcc || (prepState.inputMode === 'mcq' ? extWordMatch(pickedVal, item.answer, item.accepted) : extWordMatch(typedVal, item.answer, item.accepted)));
         const blankTxt = isChecked ? esc(isOk && (pickedVal || typedVal) ? (prepState.inputMode === 'mcq' ? pickedVal : typedVal) : item.answer) : '_____';
         const blankCls = !isChecked ? 'border-dashed border-[var(--tone-copper)]' : (isOk ? 'tone-success tone-success-text border-solid' : 'tone-error tone-error-text border-solid');
@@ -12781,11 +13500,14 @@
         const inputArea = prepState.inputMode === 'mcq'
           ? `<div class="grid grid-cols-2 gap-2.5">${(item.options || []).map((opt, idx) => {
               const chosen = pickedVal === opt;
+              const isWrongOpt = wrongList.includes(opt);
               const isAnsOpt = extWordMatch(opt, item.answer, item.accepted);
-              const cls = !isChecked ? 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--tone-copper)]' : (isAnsOpt ? 'tone-success' : (chosen ? 'tone-error' : 'border-[var(--border)] bg-[var(--background)] opacity-70'));
-              return `<button type="button" data-prep-choice="${esc(opt)}" ${isChecked ? 'disabled' : ''} class="px-3.5 py-2.5 rounded-xl border text-sm font-semibold flex items-center justify-between gap-2 ${cls}">
+              const cls = !isChecked
+                ? (isWrongOpt ? 'tone-error opacity-85' : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--tone-copper)]')
+                : (isAnsOpt ? 'tone-success' : ((chosen || isWrongOpt) ? 'tone-error' : 'border-[var(--border)] bg-[var(--background)] opacity-70'));
+              return `<button type="button" data-prep-choice="${esc(opt)}" ${(isChecked || isWrongOpt) ? 'disabled' : ''} class="px-3.5 py-2.5 rounded-xl border text-sm font-semibold flex items-center justify-between gap-2 ${cls}">
                 <span><kbd class="kbd mr-1.5">${idx + 1}</kbd>${esc(opt)}</span>
-                ${isChecked && isAnsOpt ? '<span class="tone-success-text text-xs">✓</span>' : (isChecked && chosen ? '<span class="tone-error-text text-xs">✗</span>' : '')}
+                ${isChecked && isAnsOpt ? '<span class="tone-success-text text-xs">✓</span>' : ((isChecked && (chosen || isWrongOpt)) || (!isChecked && isWrongOpt) ? '<span class="tone-error-text text-xs">✗ Wrong</span>' : '')}
               </button>`;
             }).join('')}</div>`
           : `<form id="prepTypeForm" class="flex flex-wrap gap-2">
@@ -12793,6 +13515,13 @@
                 placeholder="Type preposition (e.g. on, to, with)..." class="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />
               <button type="submit" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold hover:opacity-90" style="background: var(--tone-copper); color: #0b0d10;">Check</button>
             </form>`;
+
+        const prepRetryBanner = (!isChecked && hasMistake)
+          ? `<div class="rounded-xl border tone-error px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+               <span class="tone-error-text">${prepState.lastWrongTyped?.[item.id] ? `✗ Previous try “${esc(prepState.lastWrongTyped[item.id])}” wasn't right — keep trying or reveal.` : '✗ Not quite — keep trying or reveal the explanation.'}</span>
+               <button id="prepRevealBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium shrink-0 hover:border-[var(--primary)]">Reveal Answer</button>
+             </div>`
+          : '';
 
         cardHtml = `
           <section id="${esc(anchorId)}" class="card-surface rounded-2xl p-4 sm:p-5 space-y-4 anim-enter">
@@ -12807,6 +13536,7 @@
               ${esc(item.sentenceBefore)}<span class="inline-block px-2.5 py-0.5 mx-0.5 rounded-lg border ${blankCls} font-semibold">${blankTxt}</span>${esc(item.sentenceAfter)}
             </p>
             ${!isChecked && item.zhHint ? (prepState.showHint[item.id] ? `<div class="rounded-lg border tone-primary-soft px-3 py-2 text-xs"><strong>Hint:</strong> ${esc(item.zhHint)}</div>` : `<div><button id="prepHintBtn" type="button" class="text-xs font-medium underline" style="color: var(--tone-copper);">Show Chinese hint</button></div>`) : ''}
+            ${prepRetryBanner}
             ${inputArea}
             ${isChecked ? `
               <div class="rounded-xl border ${isOk ? 'tone-success' : 'tone-error'} p-3.5 space-y-2 text-xs sm:text-sm">
@@ -12871,7 +13601,7 @@
       { id: 'gr_24', topic: 'agreement', ruleTitle: 'Parenthetical "along with"', sentenceBefore: 'The principal, along with three prefects, ', sentenceAfter: ' attending the ceremony.', promptNote: 'Present continuous be-verb', answer: 'is', accepted: [], options: [{ text: 'is', why: 'The true subject is singular "The principal".' }, { text: 'are', why: '"Along with..." does not turn the subject plural.' }, { text: 'were', why: 'Plural verb.' }, { text: 'have', why: 'Wrong auxiliary for "-ing".' }], formula: 'Singular S, along with/as well as ..., + singular verb', explain: 'Phrases like "along with" and "as well as" do not make the subject plural.', explainZh: 'along with / as well as 屬附加片語，動詞仍配合主語 The principal。', keyWords: ['cordial'] }
     ];
 
-    let grammarState = { topic: 'all', inputMode: 'mcq', currentIdx: 0, importOpen: false, importText: '', importError: '', picked: {}, typed: {}, checked: {}, accepted: {}, showHint: {} };
+    let grammarState = { topic: 'all', inputMode: 'mcq', currentIdx: 0, importOpen: false, importText: '', importError: '', picked: {}, typed: {}, checked: {}, accepted: {}, showHint: {}, wrongPicks: {}, lastWrongTyped: {}, hadMistake: {} };
     const getAllGrammarItems = () => [...GRAMMAR_EXERCISES, ...(Array.isArray(state.extStudy?.grammar?.customItems) ? state.extStudy.grammar.customItems : [])];
     const getFilteredGrammarItems = () => { const all = getAllGrammarItems(); return grammarState.topic === 'all' ? all : all.filter(x => x.topic === grammarState.topic); };
 
@@ -12918,6 +13648,8 @@
         const isAcc = !!grammarState.accepted[item.id];
         const pickedVal = grammarState.picked[item.id];
         const typedVal = grammarState.typed[item.id] || '';
+        const wrongList = Array.isArray(grammarState.wrongPicks?.[item.id]) ? grammarState.wrongPicks[item.id] : [];
+        const hasMistake = !!grammarState.hadMistake?.[item.id];
         const isOk = isChecked && (isAcc || (grammarState.inputMode === 'mcq' ? extWordMatch(pickedVal, item.answer, item.accepted) : extWordMatch(typedVal, item.answer, item.accepted)));
         const blankTxt = isChecked ? esc(isOk && (pickedVal || typedVal) ? (grammarState.inputMode === 'mcq' ? pickedVal : typedVal) : item.answer) : '________';
         const blankCls = !isChecked ? 'border-dashed border-[var(--tone-plum)]' : (isOk ? 'tone-success tone-success-text border-solid' : 'tone-error tone-error-text border-solid');
@@ -12927,12 +13659,15 @@
               const oText = typeof opt === 'string' ? opt : (opt && opt.text ? opt.text : '');
               const oWhy = (opt && typeof opt === 'object') ? (opt.why || '') : '';
               const chosen = pickedVal === oText;
+              const isWrongOpt = wrongList.includes(oText);
               const isAnsOpt = extWordMatch(oText, item.answer, item.accepted);
-              const cls = !isChecked ? 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--tone-plum)]' : (isAnsOpt ? 'tone-success' : (chosen ? 'tone-error' : 'border-[var(--border)] bg-[var(--background)] opacity-75'));
-              return `<button type="button" data-gram-choice="${esc(oText)}" ${isChecked ? 'disabled' : ''} class="w-full text-left px-3.5 py-2.5 rounded-xl border text-sm space-y-0.5 ${cls}">
+              const cls = !isChecked
+                ? (isWrongOpt ? 'tone-error opacity-85' : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--tone-plum)]')
+                : (isAnsOpt ? 'tone-success' : ((chosen || isWrongOpt) ? 'tone-error' : 'border-[var(--border)] bg-[var(--background)] opacity-75'));
+              return `<button type="button" data-gram-choice="${esc(oText)}" ${(isChecked || isWrongOpt) ? 'disabled' : ''} class="w-full text-left px-3.5 py-2.5 rounded-xl border text-sm space-y-0.5 ${cls}">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-semibold"><kbd class="kbd mr-1.5">${idx + 1}</kbd>${esc(oText)}</span>
-                  ${isChecked && isAnsOpt ? '<span class="tone-success-text text-xs font-semibold">✓ Correct</span>' : (isChecked && chosen ? '<span class="tone-error-text text-xs font-semibold">✗ Chosen</span>' : '')}
+                  ${isChecked && isAnsOpt ? '<span class="tone-success-text text-xs font-semibold">✓ Correct</span>' : ((isChecked && (chosen || isWrongOpt)) || (!isChecked && isWrongOpt) ? `<span class="tone-error-text text-xs font-semibold">✗ ${isWrongOpt ? 'Wrong' : 'Chosen'}</span>` : '')}
                 </div>
                 ${isChecked && oWhy ? `<div class="text-xs text-[var(--muted-foreground)] pl-6">${esc(oWhy)}</div>` : ''}
               </button>`;
@@ -12942,6 +13677,13 @@
                 placeholder="Type the correct grammar form..." class="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm" />
               <button type="submit" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold hover:opacity-90" style="background: var(--tone-plum); color: #0b0d10;">Check</button>
             </form>`;
+
+        const gramRetryBanner = (!isChecked && hasMistake)
+          ? `<div class="rounded-xl border tone-error px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+               <span class="tone-error-text">${grammarState.lastWrongTyped?.[item.id] ? `✗ Previous try “${esc(grammarState.lastWrongTyped[item.id])}” wasn't right — keep trying or reveal.` : '✗ Not quite — keep trying or reveal the explanation.'}</span>
+               <button id="gramRevealBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium shrink-0 hover:border-[var(--primary)]">Reveal Answer</button>
+             </div>`
+          : '';
 
         cardHtml = `
           <section id="${esc(anchorId)}" class="card-surface rounded-2xl p-4 sm:p-5 space-y-4 anim-enter">
@@ -12958,6 +13700,7 @@
                 ${esc(item.sentenceBefore)}<span class="inline-block px-2.5 py-0.5 mx-0.5 rounded-lg border ${blankCls} font-semibold">${blankTxt}</span>${esc(item.sentenceAfter)}
               </p>
             </div>
+            ${gramRetryBanner}
             ${inputArea}
             ${isChecked ? `
               <div class="rounded-xl border ${isOk ? 'tone-success' : 'tone-error'} p-3.5 space-y-2 text-xs sm:text-sm">
@@ -13538,9 +14281,13 @@
       importError: '',
       mcqPicked: {},
       mcqChecked: {},
+      mcqWrongPicks: {},
+      mcqHadMistake: {},
       rewriteText: {},
       rewriteChecked: {},
-      rewriteAccepted: {}
+      rewriteAccepted: {},
+      rewriteLastWrong: {},
+      rewriteHadMistake: {}
     };
 
     const getAllSentenceStructureItems = () => [
@@ -13631,22 +14378,31 @@
           const opts = Array.isArray(mcq.options) ? mcq.options : [];
           const isChecked = !!ssState.mcqChecked[item.id];
           const pickedIdx = ssState.mcqPicked[item.id];
+          const wrongList = Array.isArray(ssState.mcqWrongPicks?.[item.id]) ? ssState.mcqWrongPicks[item.id] : [];
+          const mcqRetryBanner = (!isChecked && ssState.mcqHadMistake?.[item.id])
+            ? `<div class="rounded-xl border tone-error px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+                 <span class="tone-error-text">✗ Not the best sentence — keep trying or reveal the answer.</span>
+                 <button id="ssMcqRevealBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium shrink-0 hover:border-[var(--primary)]">Reveal Answer</button>
+               </div>`
+            : '';
           bodyHtml = opts.length ? `
             <div class="space-y-3">
               <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-1.5">
                 <div class="text-[11px] font-semibold uppercase tracking-wide" style="color: var(--tone-amber);">Target: ${esc(item.name)}</div>
                 <p class="text-sm sm:text-base font-medium leading-relaxed">${esc(mcq.prompt || 'Choose the grammatically accurate elevated sentence:')}</p>
               </div>
+              ${mcqRetryBanner}
               <div class="space-y-2">
                 ${opts.map((opt, idx) => {
                   const chosen = pickedIdx === idx;
+                  const isWrongOpt = wrongList.includes(idx);
                   const cls = !isChecked
-                    ? 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--tone-amber)]'
-                    : (opt.isAnswer ? 'tone-success' : (chosen ? 'tone-error' : 'border-[var(--border)] bg-[var(--background)] opacity-75'));
-                  return `<button type="button" data-ss-mcq="${idx}" ${isChecked ? 'disabled' : ''} class="w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm space-y-1 ${cls}">
+                    ? (isWrongOpt ? 'tone-error opacity-85' : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--tone-amber)]')
+                    : (opt.isAnswer ? 'tone-success' : ((chosen || isWrongOpt) ? 'tone-error' : 'border-[var(--border)] bg-[var(--background)] opacity-75'));
+                  return `<button type="button" data-ss-mcq="${idx}" ${(isChecked || isWrongOpt) ? 'disabled' : ''} class="w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm space-y-1 ${cls}">
                     <div class="flex items-start justify-between gap-2">
                       <span><strong class="mr-1">${String.fromCharCode(65 + idx)}.</strong>${esc(opt.text || '')}</span>
-                      ${isChecked && opt.isAnswer ? '<span class="tone-success-text text-xs font-semibold shrink-0">✓ Best</span>' : (isChecked && chosen ? '<span class="tone-error-text text-xs font-semibold shrink-0">✗ Chosen</span>' : '')}
+                      ${isChecked && opt.isAnswer ? '<span class="tone-success-text text-xs font-semibold shrink-0">✓ Best</span>' : ((isChecked && (chosen || isWrongOpt)) || (!isChecked && isWrongOpt) ? `<span class="tone-error-text text-xs font-semibold shrink-0">✗ ${isWrongOpt ? 'Wrong' : 'Chosen'}</span>` : '')}
                     </div>
                     ${isChecked && opt.why ? `<div class="text-[11px] text-[var(--muted-foreground)]">${esc(opt.why)}</div>` : ''}
                   </button>`;
@@ -13662,6 +14418,12 @@
           const normV = extNormText(val).replace(/[.!?]+$/, '');
           const autoMatch = normV && (normV === extNormText(rw.modelAnswer).replace(/[.!?]+$/, '') || (Array.isArray(rw.acceptedPatterns) ? rw.acceptedPatterns : []).some(p => normV === extNormText(p).replace(/[.!?]+$/, '')));
           const ok = isChecked && (autoMatch || isAcc);
+          const rwRetryBanner = (!isChecked && ssState.rewriteHadMistake?.[item.id])
+            ? `<div class="rounded-xl border tone-error px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+                 <span class="tone-error-text">${ssState.rewriteLastWrong?.[item.id] ? `✗ Your last rewrite didn't match the model yet — refine it or reveal to compare.` : '✗ Keep refining or reveal the model answer.'}</span>
+                 <button id="ssRewriteRevealBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium shrink-0 hover:border-[var(--primary)]">Reveal Model</button>
+               </div>`
+            : '';
           bodyHtml = rw.plainSentence ? `
             <div class="space-y-3">
               <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-2">
@@ -13672,6 +14434,7 @@
                   ${rw.startWith ? `<span class="text-[var(--muted-foreground)]">Start with: <strong>${esc(rw.startWith)}...</strong></span>` : ''}
                 </div>
               </div>
+              ${rwRetryBanner}
               <form id="ssRewriteForm" class="space-y-2">
                 <textarea id="ssRewriteInput" rows="2" placeholder="Rewrite the sentence using the target structure..."
                   class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm">${esc(val)}</textarea>
@@ -13915,7 +14678,10 @@
     function buildFillBlankQuestion(forceWordId = null) {
       const { words } = getFillBlankPool();
       fillBlankState.selectedOpt = null;
+      fillBlankState.wrongOpts = [];
+      fillBlankState.firstTry = true;
       fillBlankState.typed = '';
+      fillBlankState.lastWrongTyped = '';
       fillBlankState.checked = false;
       fillBlankState.isCorrect = false;
       fillBlankState.acceptedOverride = false;
@@ -13967,22 +14733,63 @@
     function selectFillBlankMcq(optVal) {
       const q = fillBlankState.question;
       if (!q || fillBlankState.checked) return;
+      if ((fillBlankState.wrongOpts || []).includes(optVal)) return;
       const ok = isSpellingMatch(optVal, q.answer);
-      fillBlankState.selectedOpt = optVal;
-      fillBlankState.checked = true;
-      fillBlankState.isCorrect = ok;
-      fillBlankState.sessionTotal += 1;
-      if (ok) { fillBlankState.sessionCorrect += 1; fillBlankState.sessionStreak += 1; }
-      else { fillBlankState.sessionStreak = 0; }
-      extRecordAttempt('fillBlank', q.key, ok);
+      if (ok) {
+        fillBlankState.selectedOpt = optVal;
+        fillBlankState.checked = true;
+        fillBlankState.isCorrect = true;
+        if (fillBlankState.firstTry) {
+          fillBlankState.sessionTotal += 1;
+          fillBlankState.sessionCorrect += 1;
+          fillBlankState.sessionStreak += 1;
+          extRecordAttempt('fillBlank', q.key, true);
+        }
+        render();
+        return;
+      }
+      const preSnap = capturePreAnswerAutoSave();
+      const uiSnap = {
+        selectedOpt: fillBlankState.selectedOpt,
+        wrongOpts: [...(fillBlankState.wrongOpts || [])],
+        firstTry: fillBlankState.firstTry,
+        checked: fillBlankState.checked,
+        isCorrect: fillBlankState.isCorrect,
+        sessionTotal: fillBlankState.sessionTotal,
+        sessionCorrect: fillBlankState.sessionCorrect,
+        sessionStreak: fillBlankState.sessionStreak
+      };
+      mistakeGuardCapturing = true;
+      try {
+        if (!Array.isArray(fillBlankState.wrongOpts)) fillBlankState.wrongOpts = [];
+        fillBlankState.wrongOpts.push(optVal);
+        const wasFirst = fillBlankState.firstTry;
+        fillBlankState.firstTry = false;
+        fillBlankState.checked = false;
+        fillBlankState.isCorrect = false;
+        fillBlankState.sessionStreak = 0;
+        if (wasFirst) {
+          fillBlankState.sessionTotal += 1;
+          extRecordAttempt('fillBlank', q.key, false);
+        } else if (state.extStudy?.fillBlank) {
+          state.extStudy.fillBlank.total = (Number(state.extStudy.fillBlank.total) || 0) + 1;
+        }
+      } finally {
+        mistakeGuardCapturing = false;
+      }
       render();
+      openMistakeGuard({
+        contextLabel: 'Fill in the Blank',
+        attemptSummary: `You chose “${optVal}”.`,
+        preAnswerStateJson: preSnap,
+        onUndo: () => Object.assign(fillBlankState, uiSnap)
+      });
     }
 
     function checkFillBlankTyped(rawVal) {
       const q = fillBlankState.question;
       if (!q || fillBlankState.checked) return;
       const val = String(rawVal || '').trim();
-      fillBlankState.typed = rawVal;
       const guess = normalizeGuess(val);
       const target = normalizeGuess(q.answer);
       const head = normalizeGuess(q.word?.en || '');
@@ -14001,15 +14808,63 @@
           pluralOk = true;
         }
       }
-      fillBlankState.checked = true;
-      fillBlankState.isCorrect = ok;
-      fillBlankState.altSpelling = altSp;
-      fillBlankState.pluralMatch = pluralOk;
-      fillBlankState.sessionTotal += 1;
-      if (ok) { fillBlankState.sessionCorrect += 1; fillBlankState.sessionStreak += 1; }
-      else { fillBlankState.sessionStreak = 0; }
-      extRecordAttempt('fillBlank', q.key, ok);
+      if (ok) {
+        fillBlankState.typed = rawVal;
+        fillBlankState.checked = true;
+        fillBlankState.isCorrect = true;
+        fillBlankState.altSpelling = altSp;
+        fillBlankState.pluralMatch = pluralOk;
+        if (fillBlankState.firstTry) {
+          fillBlankState.sessionTotal += 1;
+          fillBlankState.sessionCorrect += 1;
+          fillBlankState.sessionStreak += 1;
+          extRecordAttempt('fillBlank', q.key, true);
+        }
+        render();
+        return;
+      }
+      const preSnap = capturePreAnswerAutoSave();
+      const uiSnap = {
+        typed: fillBlankState.typed,
+        lastWrongTyped: fillBlankState.lastWrongTyped,
+        firstTry: fillBlankState.firstTry,
+        checked: fillBlankState.checked,
+        isCorrect: fillBlankState.isCorrect,
+        altSpelling: fillBlankState.altSpelling,
+        pluralMatch: fillBlankState.pluralMatch,
+        sessionTotal: fillBlankState.sessionTotal,
+        sessionCorrect: fillBlankState.sessionCorrect,
+        sessionStreak: fillBlankState.sessionStreak
+      };
+      mistakeGuardCapturing = true;
+      try {
+        fillBlankState.typed = rawVal;
+        fillBlankState.lastWrongTyped = val || '(blank)';
+        const wasFirst = fillBlankState.firstTry;
+        fillBlankState.firstTry = false;
+        fillBlankState.checked = false;
+        fillBlankState.isCorrect = false;
+        fillBlankState.altSpelling = false;
+        fillBlankState.pluralMatch = false;
+        fillBlankState.sessionStreak = 0;
+        if (wasFirst) {
+          fillBlankState.sessionTotal += 1;
+          extRecordAttempt('fillBlank', q.key, false);
+        } else if (state.extStudy?.fillBlank) {
+          state.extStudy.fillBlank.total = (Number(state.extStudy.fillBlank.total) || 0) + 1;
+        }
+      } finally {
+        mistakeGuardCapturing = false;
+      }
       render();
+      openMistakeGuard({
+        contextLabel: 'Fill in the Blank',
+        attemptSummary: val ? `You typed “${val}”.` : 'You submitted a blank answer.',
+        preAnswerStateJson: preSnap,
+        focusSelector: '#fbTypeInput',
+        onUndo: () => Object.assign(fillBlankState, uiSnap),
+        onConfirmMistake: () => { fillBlankState.typed = ''; }
+      });
     }
 
     function acceptFillBlankTyped() {
@@ -14105,25 +14960,36 @@
         : `<span class="inline-block min-w-[78px] px-2.5 py-0.5 mx-0.5 rounded-lg border-2 border-dashed text-center font-mono text-xs sm:text-sm" style="border-color: color-mix(in srgb, var(--tone-sky) 60%, var(--border)); background: color-mix(in srgb, var(--tone-sky) 10%, var(--background)); color: var(--tone-sky);">______</span>`;
 
       const answerControlsHtml = fillBlankState.inputMode === 'mcq'
-        ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            ${q.options.map((opt, idx) => {
-              const isAns = isSpellingMatch(opt, q.answer);
-              const isPicked = fillBlankState.selectedOpt === opt;
-              let cls = 'choice-btn border-[var(--border)] bg-[var(--background)]';
-              if (fillBlankState.checked) {
-                if (isAns) cls = 'tone-success';
-                else if (isPicked && !isAns) cls = 'tone-error';
-                else cls = 'border-[var(--border)] bg-[var(--background)] opacity-60';
-              }
-              return `<button type="button" data-fb-opt="${esc(opt)}" ${fillBlankState.checked ? 'disabled' : ''}
-                class="w-full px-3.5 py-2.5 rounded-xl border text-left text-sm font-medium flex items-center gap-2.5 ${cls}">
-                <span class="kbd shrink-0">${idx + 1}</span>
-                <span class="min-w-0 break-words">${esc(opt)}</span>
-              </button>`;
-            }).join('')}
+        ? `<div class="space-y-2.5">
+            ${(!fillBlankState.checked && !fillBlankState.firstTry) ? `
+              <div class="rounded-xl border tone-error px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+                <span class="tone-error-text">✗ Not quite — keep choosing or reveal the answer.</span>
+                <button id="fbRevealBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium shrink-0 hover:border-[var(--primary)]">Reveal Answer</button>
+              </div>` : ''}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${q.options.map((opt, idx) => {
+                const isAns = isSpellingMatch(opt, q.answer);
+                const isPicked = fillBlankState.selectedOpt === opt;
+                const isWrongOpt = (fillBlankState.wrongOpts || []).includes(opt);
+                let cls = 'choice-btn border-[var(--border)] bg-[var(--background)]';
+                if (fillBlankState.checked) {
+                  if (isAns) cls = 'tone-success';
+                  else if ((isPicked || isWrongOpt) && !isAns) cls = 'tone-error';
+                  else cls = 'border-[var(--border)] bg-[var(--background)] opacity-60';
+                } else if (isWrongOpt) {
+                  cls = 'tone-error opacity-85';
+                }
+                return `<button type="button" data-fb-opt="${esc(opt)}" ${(fillBlankState.checked || isWrongOpt) ? 'disabled' : ''}
+                  class="w-full px-3.5 py-2.5 rounded-xl border text-left text-sm font-medium flex items-center justify-between gap-2 ${cls}">
+                  <span class="flex items-center gap-2.5 min-w-0"><span class="kbd shrink-0">${idx + 1}</span><span class="min-w-0 break-words">${esc(opt)}</span></span>
+                  ${(!fillBlankState.checked && isWrongOpt) ? '<span class="text-xs font-semibold tone-error-text shrink-0">✗ Wrong</span>' : ''}
+                </button>`;
+              }).join('')}
+            </div>
           </div>`
         : (!fillBlankState.checked ? `
           <form id="fbTypeForm" class="space-y-2.5">
+            ${fillBlankState.lastWrongTyped ? `<div class="rounded-lg border tone-error px-3 py-2 text-xs tone-error-text">✗ Previous try “${esc(fillBlankState.lastWrongTyped)}” wasn't a match — keep trying or tap Reveal answer.</div>` : ''}
             <div class="flex flex-col sm:flex-row gap-2">
               <input id="fbTypeInput" type="text" value="${esc(fillBlankState.typed)}" autocomplete="off" spellcheck="false"
                 placeholder="Type the missing word or phrase..."
@@ -14143,7 +15009,7 @@
               ${fillBlankState.acceptedOverride
                 ? `✓ Accepted as correct — answer: “${esc(q.answer)}”`
                 : (fillBlankState.isCorrect
-                  ? `✓ Correct${fillBlankState.pluralMatch ? ' (plural form accepted)' : (fillBlankState.altSpelling ? ' (US/UK spelling accepted)' : '')}: “${esc(q.answer)}”`
+                  ? `✓ Correct${!fillBlankState.firstTry ? ' (after mistake)' : ''}${fillBlankState.pluralMatch ? ' (plural form accepted)' : (fillBlankState.altSpelling ? ' (US/UK spelling accepted)' : '')}: “${esc(q.answer)}”`
                   : `✗ Answer: “${esc(q.answer)}”${fillBlankState.typed ? ` (you typed: “${esc(fillBlankState.typed.trim())}”)` : ''}`)}
             </span>
             ${(!fillBlankState.isCorrect && fillBlankState.inputMode === 'type') ? renderAcceptBtnHtml('fbAcceptBtn', 'Accept') : ''}
@@ -14716,6 +15582,7 @@
            </div>
            ${!recall.revealed ? `
              <form id="recallTypeForm" class="mt-5 space-y-3">
+               ${recall.lastWrongTyped ? `<div class="rounded-lg border tone-error px-3 py-2 text-xs tone-error-text">✗ Previous try “${esc(recall.lastWrongTyped)}” wasn't a match — keep trying or tap Reveal without typing.</div>` : ''}
                <div class="flex flex-col sm:flex-row gap-2">
                  <input id="recallInput" type="text" value="${esc(recall.typed)}" autocomplete="off" spellcheck="false"
                    placeholder="Type the English word or a valid synonym..."
@@ -17475,7 +18342,8 @@
             const isPracMatch = (a, b) => { const sa = String(a || '').trim().toLowerCase(), sb = String(b || '').trim().toLowerCase(); return !!sa && !!sb && (sa === sb || isSpellingMatch(sa, sb)); };
             const answeredCnt = d.practice.reduce((n, _, i) => n + (dictPracticeState[`${practiceKeyPrefix}_${i}`] ? 1 : 0), 0);
             const correctCnt = d.practice.reduce((n, p, i) => { const c = dictPracticeState[`${practiceKeyPrefix}_${i}`]; return n + (c && isPracMatch(c, p.answer) ? 1 : 0); }, 0);
-            return `<div class="dict-section space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-semibold">Practice Exercise (練習)</h3>${answeredCnt > 0 ? `<div class="flex items-center gap-2 text-xs"><span class="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] tabular-nums font-medium ${correctCnt === d.practice.length ? 'tone-success-text' : 'text-[var(--muted-foreground)]'}">${correctCnt}/${d.practice.length} correct</span><button type="button" data-dict-prac-reset="${esc(practiceKeyPrefix)}" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)]">Reset</button></div>` : ''}</div><p class="text-xs text-[var(--muted-foreground)]">Fill in the blanks with the correct form:</p><ol class="space-y-2.5">${d.practice.map((p, idx) => { const pKey = `${practiceKeyPrefix}_${idx}`, chosen = dictPracticeState[pKey], isOk = !!(chosen && isPracMatch(chosen, p.answer)); return `<li class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 text-sm space-y-2"><div><span class="text-[var(--muted-foreground)] mr-1">${idx+1}.</span>${esc(p.before)}<span class="inline-block px-2 py-0.5 mx-0.5 rounded border border-dashed font-semibold text-xs ${chosen ? (isOk ? 'tone-success tone-success-text' : 'tone-error tone-error-text') : 'border-[var(--border)] text-[var(--muted-foreground)]'}">${chosen ? esc(chosen) : '______'}</span>${esc(p.after)}</div><div class="flex flex-wrap items-center gap-2">${p.options.map(opt => { const isChosenOpt = chosen === opt; const isCorrectOpt = isPracMatch(opt, p.answer); let btnStyle = 'border-color: var(--border); background: var(--card); color: var(--foreground);'; if (isChosenOpt && isCorrectOpt) btnStyle = 'border-color: var(--success); background: color-mix(in srgb, var(--success) 16%, var(--card)); color: var(--success); font-weight: 600;'; else if (isChosenOpt && !isCorrectOpt) btnStyle = 'border-color: var(--error); background: color-mix(in srgb, var(--error) 14%, var(--card)); color: var(--error); font-weight: 600;'; else if (chosen && !isOk && isCorrectOpt) btnStyle = 'border-color: color-mix(in srgb, var(--success) 55%, var(--border)); background: color-mix(in srgb, var(--success) 8%, var(--card)); color: var(--success); font-weight: 600;'; return `<button type="button" data-dict-prac="${esc(pKey)}" data-prac-val="${esc(opt)}" class="px-2.5 py-1 rounded-lg border text-xs transition-colors hover:border-[var(--primary)]" style="${btnStyle}">${esc(opt)}</button>`; }).join('')}${chosen ? `<span class="text-xs ${isOk ? 'tone-success-text' : 'tone-error-text'}">${isOk ? '✓ Correct' : `✗ ${esc(p.answer)}`}${p.explain ? ` — <span class="text-[var(--muted-foreground)]">${esc(p.explain)}</span>` : ''}</span>` : ''}</div></li>`; }).join('')}</ol></div>`;
+            const anyTriedCnt = d.practice.reduce((n, _, i) => n + ((dictPracticeState[`${practiceKeyPrefix}_${i}`] || (dictPracticeWrong[`${practiceKeyPrefix}_${i}`] || []).length) ? 1 : 0), 0);
+            return `<div class="dict-section space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-semibold">Practice Exercise (練習)</h3>${anyTriedCnt > 0 ? `<div class="flex items-center gap-2 text-xs"><span class="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] tabular-nums font-medium ${correctCnt === d.practice.length ? 'tone-success-text' : 'text-[var(--muted-foreground)]'}">${correctCnt}/${d.practice.length} correct</span><button type="button" data-dict-prac-reset="${esc(practiceKeyPrefix)}" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)]">Reset</button></div>` : ''}</div><p class="text-xs text-[var(--muted-foreground)]">Fill in the blanks with the correct form:</p><ol class="space-y-2.5">${d.practice.map((p, idx) => { const pKey = `${practiceKeyPrefix}_${idx}`, chosen = dictPracticeState[pKey], isOk = !!(chosen && isPracMatch(chosen, p.answer)), wrongArr = Array.isArray(dictPracticeWrong[pKey]) ? dictPracticeWrong[pKey] : []; return `<li class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 text-sm space-y-2"><div><span class="text-[var(--muted-foreground)] mr-1">${idx+1}.</span>${esc(p.before)}<span class="inline-block px-2 py-0.5 mx-0.5 rounded border border-dashed font-semibold text-xs ${chosen ? (isOk ? 'tone-success tone-success-text' : 'tone-error tone-error-text') : (wrongArr.length ? 'tone-error tone-error-text' : 'border-[var(--border)] text-[var(--muted-foreground)]')}">${chosen ? esc(chosen) : '______'}</span>${esc(p.after)}</div><div class="flex flex-wrap items-center gap-2">${p.options.map(opt => { const isChosenOpt = chosen === opt; const isCorrectOpt = isPracMatch(opt, p.answer); const isWrongOpt = wrongArr.includes(opt); let btnStyle = 'border-color: var(--border); background: var(--card); color: var(--foreground);'; if (isChosenOpt && isCorrectOpt) btnStyle = 'border-color: var(--success); background: color-mix(in srgb, var(--success) 16%, var(--card)); color: var(--success); font-weight: 600;'; else if ((isChosenOpt && !isCorrectOpt) || isWrongOpt) btnStyle = 'border-color: var(--error); background: color-mix(in srgb, var(--error) 14%, var(--card)); color: var(--error); font-weight: 600; opacity: 0.85;'; else if (chosen && !isOk && isCorrectOpt) btnStyle = 'border-color: color-mix(in srgb, var(--success) 55%, var(--border)); background: color-mix(in srgb, var(--success) 8%, var(--card)); color: var(--success); font-weight: 600;'; return `<button type="button" data-dict-prac="${esc(pKey)}" data-prac-val="${esc(opt)}" data-prac-ok="${isCorrectOpt ? '1' : '0'}" ${isWrongOpt ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg border text-xs transition-colors hover:border-[var(--primary)]" style="${btnStyle}">${isWrongOpt ? '✗ ' : ''}${esc(opt)}</button>`; }).join('')}${chosen ? `<span class="text-xs ${isOk ? 'tone-success-text' : 'tone-error-text'}">${isOk ? '✓ Correct' : `✗ ${esc(p.answer)}`}${p.explain ? ` — <span class="text-[var(--muted-foreground)]">${esc(p.explain)}</span>` : ''}</span>` : (wrongArr.length ? `<span class="text-xs tone-error-text">✗ Try again</span>` : '')}</div></li>`; }).join('')}</ol></div>`;
           })() : ''}`;
     }
 
@@ -18352,7 +19220,7 @@
       document.getElementById('scanResultsWrap').classList.add('hidden');
     }
 
-    function setWordModalMode(mode = 'single') {
+    function setWordModalMode(mode = 'json') {
       const isJson = mode === 'json';
       const singleForm = document.getElementById('customWordForm');
       const jsonPanel = document.getElementById('geminiJsonImportPanel');
@@ -18364,7 +19232,7 @@
       const idleStyle = 'background: transparent; color: var(--muted-foreground); border: 1px solid transparent;';
       if (btnSingle) btnSingle.setAttribute('style', isJson ? idleStyle : activeStyle);
       if (btnJson) btnJson.setAttribute('style', isJson ? activeStyle : idleStyle);
-      if (isJson) {
+      if (isJson && !document.getElementById('wordModal')?.classList.contains('hidden')) {
         setTimeout(() => { const ta = document.getElementById('geminiJsonInput'); if (ta) ta.focus(); }, 40);
       }
     }
@@ -18558,9 +19426,10 @@
         : `Saved ${allSaved.length} word(s) to vocabulary pool ✓`);
     }
 
-    function openWordModalWithPrefill(word = '', mode = 'single') {
+    function openWordModalWithPrefill(word = '', mode = null) {
       const m = document.getElementById('wordModal');
       if (!m) return;
+      const resolvedMode = mode || (word ? 'single' : 'json');
       const optsHtml = '<option value="">Don’t add to a folder</option>' + state.folders.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
       const sel = document.getElementById('cwFolderSelect');
       if (sel) sel.innerHTML = optsHtml;
@@ -18568,7 +19437,7 @@
       if (gSel) { const prevG = gSel.value; gSel.innerHTML = optsHtml; if (prevG && state.folders.some(f => f.id === prevG)) gSel.value = prevG; }
       setGeminiJsonStatus('');
       updateGeminiBatchPreview();
-      setWordModalMode(mode);
+      setWordModalMode(resolvedMode);
       m.classList.remove('hidden');
       m.scrollTop = 0;
       if (word) {
@@ -18907,7 +19776,7 @@
         render();
       };
       const rhb = document.getElementById('recallHintBtn'); if (rhb) rhb.onclick = () => { const i = document.getElementById('recallInput'); if (i) recall.typed = i.value; recall.hintLevel = Math.min(2, recall.hintLevel + 1); render(); };
-      const rrb = document.getElementById('recallRevealBtn'); if (rrb) rrb.onclick = () => { const i = document.getElementById('recallInput'); if (i) recall.typed = i.value; recall.revealed = true; recall.pendingAttempt = { ts: Date.now(), mode: state.recallStyle, result: 'flip', typed: '' }; render(); };
+      const rrb = document.getElementById('recallRevealBtn'); if (rrb) rrb.onclick = () => { const i = document.getElementById('recallInput'); if (i) recall.typed = i.value; recall.revealed = true; if (!recall.confirmedTypedMistake) recall.pendingAttempt = { ts: Date.now(), mode: state.recallStyle, result: 'flip', typed: '' }; render(); };
       document.querySelectorAll('[data-rate-step]').forEach(b => b.onclick = () => rateRecallCard(b.dataset.rateStep));
       const snr = document.getElementById('startNewRecallBtn'); if (snr) snr.onclick = () => { if (recall.customBatchIds?.length) initRecallSessionForIds(recall.customBatchIds, recall.customBatchLabel); else initRecallSession(recall.folderFilterId, { preserveFilters: true }); render(); };
       const efr = document.getElementById('exitFolderRecallBtn'); if (efr) efr.onclick = () => { initRecallSession(null, { preserveFilters: true, folderIds: [] }); render(); };
@@ -19112,17 +19981,50 @@
         }
       });
       document.querySelectorAll('[data-dict-prac]').forEach(b => b.onclick = () => {
+        const pKey = b.dataset.dictPrac;
+        const val = b.dataset.pracVal;
+        const isOk = b.dataset.pracOk === '1';
         const prevY = Math.round(window.scrollY || document.documentElement.scrollTop || 0);
+        if (dictPracticeState[pKey] && isOk) return;
+        if (isOk) {
+          skipNextDictAnim = true;
+          dictPracticeState[pKey] = val;
+          render();
+          try { window.scrollTo({ top: prevY, behavior: 'auto' }); } catch {}
+          return;
+        }
+        const curWrong = Array.isArray(dictPracticeWrong[pKey]) ? dictPracticeWrong[pKey] : [];
+        if (curWrong.includes(val)) return;
+        const preSnap = capturePreAnswerAutoSave();
+        const uiSnap = { pKey, wrongArr: [...curWrong], chosen: dictPracticeState[pKey] };
+        mistakeGuardCapturing = true;
+        try {
+          dictPracticeWrong[pKey] = [...curWrong, val];
+        } finally {
+          mistakeGuardCapturing = false;
+        }
         skipNextDictAnim = true;
-        dictPracticeState[b.dataset.dictPrac] = b.dataset.pracVal;
         render();
         try { window.scrollTo({ top: prevY, behavior: 'auto' }); } catch {}
+        openMistakeGuard({
+          contextLabel: 'Dictionary Practice',
+          attemptSummary: `You chose “${val}”.`,
+          preAnswerStateJson: preSnap,
+          onUndo: () => {
+            if (uiSnap.wrongArr.length) dictPracticeWrong[uiSnap.pKey] = uiSnap.wrongArr;
+            else delete dictPracticeWrong[uiSnap.pKey];
+            if (uiSnap.chosen !== undefined) dictPracticeState[uiSnap.pKey] = uiSnap.chosen;
+            else delete dictPracticeState[uiSnap.pKey];
+            skipNextDictAnim = true;
+          }
+        });
       });
       document.querySelectorAll('[data-dict-prac-reset]').forEach(b => b.onclick = () => {
         const pfx = (b.dataset.dictPracReset || '') + '_';
         if (pfx === '_') return;
         const prevY = Math.round(window.scrollY || document.documentElement.scrollTop || 0);
         Object.keys(dictPracticeState).forEach(k => { if (k.startsWith(pfx)) delete dictPracticeState[k]; });
+        Object.keys(dictPracticeWrong).forEach(k => { if (k.startsWith(pfx)) delete dictPracticeWrong[k]; });
         skipNextDictAnim = true;
         render();
         try { window.scrollTo({ top: prevY, behavior: 'auto' }); } catch {}
@@ -19528,20 +20430,81 @@
       if (pReset) pReset.onclick = () => {
         state.extStudy.proficiency.completedIds = []; state.extStudy.proficiency.correct = 0; state.extStudy.proficiency.total = 0;
         profState.answers = {}; profState.checked = {}; profState.accepted = {};
+        profState.wrongPicks = {}; profState.hadMistake = {}; profState.lastWrongHint = {};
         saveState(); showToast('Proficiency progress reset'); render();
       };
       const curProfItem = getFilteredProficiencyItems()[profState.currentIdx];
       if (curProfItem) {
         const pid = curProfItem.id;
         const ensureProfAns = () => { if (!profState.answers[pid]) profState.answers[pid] = {}; return profState.answers[pid]; };
+        const snapProfItemUi = () => ({
+          ans: JSON.parse(JSON.stringify(profState.answers[pid] || {})),
+          checked: !!profState.checked[pid],
+          hadMistake: !!profState.hadMistake?.[pid],
+          wrongPicks: Array.isArray(profState.wrongPicks?.[pid]) ? [...profState.wrongPicks[pid]] : [],
+          lastWrongHint: profState.lastWrongHint?.[pid] || ''
+        });
+        const restoreProfItemUi = (uiSnap) => {
+          profState.answers[pid] = uiSnap.ans;
+          profState.checked[pid] = uiSnap.checked;
+          if (!profState.hadMistake) profState.hadMistake = {};
+          if (!profState.wrongPicks) profState.wrongPicks = {};
+          if (!profState.lastWrongHint) profState.lastWrongHint = {};
+          profState.hadMistake[pid] = uiSnap.hadMistake;
+          profState.wrongPicks[pid] = uiSnap.wrongPicks;
+          profState.lastWrongHint[pid] = uiSnap.lastWrongHint;
+        };
+        const recordProfAttemptOrRetry = (isOk, { summary = '', hint = '', wrongIdx = null, focusSelector = '' } = {}) => {
+          if (isOk) {
+            if (!profState.hadMistake?.[pid] && !profState.checked[pid]) extRecordAttempt('proficiency', pid, true);
+            profState.checked[pid] = true;
+            render();
+            return;
+          }
+          const preSnap = capturePreAnswerAutoSave();
+          const uiSnap = snapProfItemUi();
+          mistakeGuardCapturing = true;
+          try {
+            if (!profState.hadMistake) profState.hadMistake = {};
+            if (!profState.wrongPicks) profState.wrongPicks = {};
+            if (!profState.lastWrongHint) profState.lastWrongHint = {};
+            const wasFirst = !profState.hadMistake[pid];
+            profState.hadMistake[pid] = true;
+            if (wrongIdx !== null) {
+              const arr = Array.isArray(profState.wrongPicks[pid]) ? profState.wrongPicks[pid] : [];
+              if (!arr.includes(wrongIdx)) arr.push(wrongIdx);
+              profState.wrongPicks[pid] = arr;
+            }
+            profState.lastWrongHint[pid] = hint || '✗ Not quite right yet — keep trying or reveal the answer.';
+            profState.checked[pid] = false;
+            if (wasFirst) extRecordAttempt('proficiency', pid, false);
+            else if (state.extStudy?.proficiency) state.extStudy.proficiency.total = (Number(state.extStudy.proficiency.total) || 0) + 1;
+          } finally {
+            mistakeGuardCapturing = false;
+          }
+          render();
+          openMistakeGuard({
+            contextLabel: 'Language Proficiency',
+            attemptSummary: summary || 'Your answer did not match yet.',
+            preAnswerStateJson: preSnap,
+            focusSelector,
+            onUndo: () => restoreProfItemUi(uiSnap)
+          });
+        };
+        const pRev = document.getElementById('profRevealBtn');
+        if (pRev) pRev.onclick = () => { profState.checked[pid] = true; render(); };
+
         document.querySelectorAll('[data-prof-pr-input]').forEach(inp => inp.oninput = () => { ensureProfAns()[`l_${inp.dataset.profPrInput}`] = inp.value; });
         document.querySelectorAll('[data-prof-pr-noerr]').forEach(chk => chk.onchange = () => { ensureProfAns()[`ne_${chk.dataset.profPrNoerr}`] = chk.checked; render(); });
         const pChkPr = document.getElementById('profCheckProofBtn');
         if (pChkPr) pChkPr.onclick = () => {
           const a = ensureProfAns();
-          const allOk = (curProfItem.lines || []).every(ln => ln.hasError ? (!a[`ne_${ln.num}`] && extWordMatch(a[`l_${ln.num}`], ln.fix, ln.acceptedFixes)) : !!a[`ne_${ln.num}`]);
-          if (!profState.checked[pid]) extRecordAttempt('proficiency', pid, allOk);
-          profState.checked[pid] = true; render();
+          const lines = curProfItem.lines || [];
+          const wrongCnt = lines.filter(ln => !(ln.hasError ? (!a[`ne_${ln.num}`] && extWordMatch(a[`l_${ln.num}`], ln.fix, ln.acceptedFixes)) : !!a[`ne_${ln.num}`])).length;
+          recordProfAttemptOrRetry(wrongCnt === 0, {
+            summary: `${wrongCnt} line${wrongCnt === 1 ? '' : 's'} still need correction.`,
+            hint: `✗ ${wrongCnt} line${wrongCnt === 1 ? '' : 's'} didn't match yet — edit and re-check, or reveal answers.`
+          });
         };
         document.querySelectorAll('[data-prof-proof-accept]').forEach(b => b.onclick = () => {
           const num = Number(b.dataset.profProofAccept);
@@ -19556,9 +20519,12 @@
         const pChkCl = document.getElementById('profCheckClozeBtn');
         if (pChkCl) pChkCl.onclick = () => {
           const a = ensureProfAns();
-          const allOk = (curProfItem.blanks || []).every(bl => extWordMatch(a[`b_${bl.num}`], bl.answer, bl.accepted));
-          if (!profState.checked[pid]) extRecordAttempt('proficiency', pid, allOk);
-          profState.checked[pid] = true; render();
+          const blanks = curProfItem.blanks || [];
+          const wrongCnt = blanks.filter(bl => !extWordMatch(a[`b_${bl.num}`], bl.answer, bl.accepted)).length;
+          recordProfAttemptOrRetry(wrongCnt === 0, {
+            summary: `${wrongCnt} blank${wrongCnt === 1 ? '' : 's'} still need adjustment.`,
+            hint: `✗ ${wrongCnt} blank${wrongCnt === 1 ? '' : 's'} didn't match yet — edit and re-check, or reveal answers.`
+          });
         };
         document.querySelectorAll('[data-prof-cloze-accept]').forEach(b => b.onclick = () => {
           const num = Number(b.dataset.profClozeAccept);
@@ -19576,8 +20542,12 @@
           e.preventDefault();
           const v = document.getElementById('profWordFormInput')?.value || '';
           ensureProfAns().val = v;
-          if (!profState.checked[pid]) extRecordAttempt('proficiency', pid, extWordMatch(v, curProfItem.answer, curProfItem.accepted));
-          profState.checked[pid] = true; render();
+          const ok = extWordMatch(v, curProfItem.answer, curProfItem.accepted);
+          recordProfAttemptOrRetry(ok, {
+            summary: v.trim() ? `You typed “${v.trim()}”.` : 'You submitted a blank answer.',
+            hint: v.trim() ? `✗ Previous try “${v.trim()}” wasn't right — keep trying or reveal.` : '✗ Try typing a word form or reveal.',
+            focusSelector: '#profWordFormInput'
+          });
         };
         const pwAcc = document.getElementById('profWordFormAcceptBtn');
         if (pwAcc) pwAcc.onclick = () => {
@@ -19593,9 +20563,12 @@
           const v = document.getElementById('profTransInput')?.value || '';
           ensureProfAns().val = v;
           const nv = extNormText(v).replace(/[.!?]+$/, '');
-          const autoOk = nv && (nv === extNormText(curProfItem.modelAnswer).replace(/[.!?]+$/, '') || (curProfItem.acceptedPatterns || []).some(p => nv === extNormText(p).replace(/[.!?]+$/, '')));
-          if (!profState.checked[pid]) extRecordAttempt('proficiency', pid, !!autoOk);
-          profState.checked[pid] = true; render();
+          const autoOk = !!(nv && (nv === extNormText(curProfItem.modelAnswer).replace(/[.!?]+$/, '') || (curProfItem.acceptedPatterns || []).some(p => nv === extNormText(p).replace(/[.!?]+$/, ''))));
+          recordProfAttemptOrRetry(autoOk, {
+            summary: v.trim() ? 'Your rewrite did not match the model answer yet.' : 'You submitted a blank rewrite.',
+            hint: '✗ Your rewrite didn’t match the model yet — refine it or reveal to compare / self-accept.',
+            focusSelector: '#profTransInput'
+          });
         };
         const ptAcc = document.getElementById('profTransAcceptBtn');
         if (ptAcc) ptAcc.onclick = () => {
@@ -19605,10 +20578,14 @@
         };
         document.querySelectorAll('[data-prof-reg-choice]').forEach(b => b.onclick = () => {
           const idx = Number(b.dataset.profRegChoice);
+          if (Array.isArray(profState.wrongPicks?.[pid]) && profState.wrongPicks[pid].includes(idx)) return;
           ensureProfAns().pickedIdx = idx;
           const opt = (curProfItem.options || [])[idx];
-          if (!profState.checked[pid]) extRecordAttempt('proficiency', pid, !!(opt && opt.isAnswer));
-          profState.checked[pid] = true; render();
+          recordProfAttemptOrRetry(!!(opt && opt.isAnswer), {
+            summary: opt?.text ? `You chose option ${String.fromCharCode(65 + idx)}: “${opt.text.slice(0, 80)}${opt.text.length > 80 ? '…' : ''}”.` : 'That option was not the best choice.',
+            hint: '✗ Not the best register/tone — keep trying or reveal the answer.',
+            wrongIdx: idx
+          });
         });
       }
 
@@ -19660,6 +20637,7 @@
       if (prpReset) prpReset.onclick = () => {
         state.extStudy.prepositions.completedIds = []; state.extStudy.prepositions.correct = 0; state.extStudy.prepositions.total = 0;
         prepState.picked = {}; prepState.typed = {}; prepState.checked = {}; prepState.accepted = {};
+        prepState.wrongPicks = {}; prepState.lastWrongTyped = {}; prepState.hadMistake = {};
         saveState(); showToast('Prepositions progress reset'); render();
       };
       const curPrep = getFilteredPrepItems()[prepState.currentIdx];
@@ -19667,20 +20645,99 @@
         const id = curPrep.id;
         const ph = document.getElementById('prepHintBtn');
         if (ph) ph.onclick = () => { prepState.showHint[id] = true; render(); };
+        const pRev = document.getElementById('prepRevealBtn');
+        if (pRev) pRev.onclick = () => { prepState.checked[id] = true; render(); };
+        const snapPrep = () => ({
+          picked: prepState.picked[id],
+          typed: prepState.typed[id] || '',
+          checked: !!prepState.checked[id],
+          hadMistake: !!prepState.hadMistake?.[id],
+          wrongPicks: Array.isArray(prepState.wrongPicks?.[id]) ? [...prepState.wrongPicks[id]] : [],
+          lastWrongTyped: prepState.lastWrongTyped?.[id] || ''
+        });
+        const restorePrep = (s) => {
+          prepState.picked[id] = s.picked;
+          prepState.typed[id] = s.typed;
+          prepState.checked[id] = s.checked;
+          if (!prepState.hadMistake) prepState.hadMistake = {};
+          if (!prepState.wrongPicks) prepState.wrongPicks = {};
+          if (!prepState.lastWrongTyped) prepState.lastWrongTyped = {};
+          prepState.hadMistake[id] = s.hadMistake;
+          prepState.wrongPicks[id] = s.wrongPicks;
+          prepState.lastWrongTyped[id] = s.lastWrongTyped;
+        };
         document.querySelectorAll('[data-prep-choice]').forEach(b => b.onclick = () => {
           if (prepState.checked[id]) return;
           const v = b.dataset.prepChoice;
-          prepState.picked[id] = v; prepState.checked[id] = true;
-          extRecordAttempt('prepositions', id, extWordMatch(v, curPrep.answer, curPrep.accepted));
+          if (Array.isArray(prepState.wrongPicks?.[id]) && prepState.wrongPicks[id].includes(v)) return;
+          if (extWordMatch(v, curPrep.answer, curPrep.accepted)) {
+            prepState.picked[id] = v;
+            if (!prepState.hadMistake?.[id]) extRecordAttempt('prepositions', id, true);
+            prepState.checked[id] = true;
+            render();
+            return;
+          }
+          const preSnap = capturePreAnswerAutoSave();
+          const uiSnap = snapPrep();
+          mistakeGuardCapturing = true;
+          try {
+            if (!prepState.hadMistake) prepState.hadMistake = {};
+            if (!prepState.wrongPicks) prepState.wrongPicks = {};
+            const wasFirst = !prepState.hadMistake[id];
+            prepState.hadMistake[id] = true;
+            const arr = Array.isArray(prepState.wrongPicks[id]) ? prepState.wrongPicks[id] : [];
+            if (!arr.includes(v)) arr.push(v);
+            prepState.wrongPicks[id] = arr;
+            prepState.checked[id] = false;
+            if (wasFirst) extRecordAttempt('prepositions', id, false);
+            else if (state.extStudy?.prepositions) state.extStudy.prepositions.total = (Number(state.extStudy.prepositions.total) || 0) + 1;
+          } finally {
+            mistakeGuardCapturing = false;
+          }
           render();
+          openMistakeGuard({
+            contextLabel: 'Preposition Practices',
+            attemptSummary: `You chose “${v}”.`,
+            preAnswerStateJson: preSnap,
+            onUndo: () => restorePrep(uiSnap)
+          });
         });
         const ptForm = document.getElementById('prepTypeForm');
         if (ptForm) ptForm.onsubmit = (e) => {
           e.preventDefault();
           const v = document.getElementById('prepTypeInput')?.value || '';
-          prepState.typed[id] = v;
-          if (!prepState.checked[id]) extRecordAttempt('prepositions', id, extWordMatch(v, curPrep.answer, curPrep.accepted));
-          prepState.checked[id] = true; render();
+          if (extWordMatch(v, curPrep.answer, curPrep.accepted)) {
+            prepState.typed[id] = v;
+            if (!prepState.hadMistake?.[id] && !prepState.checked[id]) extRecordAttempt('prepositions', id, true);
+            prepState.checked[id] = true;
+            render();
+            return;
+          }
+          const preSnap = capturePreAnswerAutoSave();
+          const uiSnap = snapPrep();
+          mistakeGuardCapturing = true;
+          try {
+            if (!prepState.hadMistake) prepState.hadMistake = {};
+            if (!prepState.lastWrongTyped) prepState.lastWrongTyped = {};
+            const wasFirst = !prepState.hadMistake[id];
+            prepState.hadMistake[id] = true;
+            prepState.typed[id] = v;
+            prepState.lastWrongTyped[id] = v.trim() || '(blank)';
+            prepState.checked[id] = false;
+            if (wasFirst) extRecordAttempt('prepositions', id, false);
+            else if (state.extStudy?.prepositions) state.extStudy.prepositions.total = (Number(state.extStudy.prepositions.total) || 0) + 1;
+          } finally {
+            mistakeGuardCapturing = false;
+          }
+          render();
+          openMistakeGuard({
+            contextLabel: 'Preposition Practices',
+            attemptSummary: v.trim() ? `You typed “${v.trim()}”.` : 'You submitted a blank answer.',
+            preAnswerStateJson: preSnap,
+            focusSelector: '#prepTypeInput',
+            onUndo: () => restorePrep(uiSnap),
+            onConfirmMistake: () => { prepState.typed[id] = ''; }
+          });
         };
         const pAcc = document.getElementById('prepAcceptBtn');
         if (pAcc) pAcc.onclick = () => { if (!prepState.accepted[id]) { prepState.accepted[id] = true; extReverseMissToCorrect('prepositions'); } showToast('Accepted as correct ✓'); render(); };
@@ -19740,25 +20797,105 @@
       if (gReset) gReset.onclick = () => {
         state.extStudy.grammar.completedIds = []; state.extStudy.grammar.correct = 0; state.extStudy.grammar.total = 0;
         grammarState.picked = {}; grammarState.typed = {}; grammarState.checked = {}; grammarState.accepted = {};
+        grammarState.wrongPicks = {}; grammarState.lastWrongTyped = {}; grammarState.hadMistake = {};
         saveState(); showToast('Grammar progress reset'); render();
       };
       const curGram = getFilteredGrammarItems()[grammarState.currentIdx];
       if (curGram) {
         const id = curGram.id;
+        const gRev = document.getElementById('gramRevealBtn');
+        if (gRev) gRev.onclick = () => { grammarState.checked[id] = true; render(); };
+        const snapGram = () => ({
+          picked: grammarState.picked[id],
+          typed: grammarState.typed[id] || '',
+          checked: !!grammarState.checked[id],
+          hadMistake: !!grammarState.hadMistake?.[id],
+          wrongPicks: Array.isArray(grammarState.wrongPicks?.[id]) ? [...grammarState.wrongPicks[id]] : [],
+          lastWrongTyped: grammarState.lastWrongTyped?.[id] || ''
+        });
+        const restoreGram = (s) => {
+          grammarState.picked[id] = s.picked;
+          grammarState.typed[id] = s.typed;
+          grammarState.checked[id] = s.checked;
+          if (!grammarState.hadMistake) grammarState.hadMistake = {};
+          if (!grammarState.wrongPicks) grammarState.wrongPicks = {};
+          if (!grammarState.lastWrongTyped) grammarState.lastWrongTyped = {};
+          grammarState.hadMistake[id] = s.hadMistake;
+          grammarState.wrongPicks[id] = s.wrongPicks;
+          grammarState.lastWrongTyped[id] = s.lastWrongTyped;
+        };
         document.querySelectorAll('[data-gram-choice]').forEach(b => b.onclick = () => {
           if (grammarState.checked[id]) return;
           const v = b.dataset.gramChoice;
-          grammarState.picked[id] = v; grammarState.checked[id] = true;
-          extRecordAttempt('grammar', id, extWordMatch(v, curGram.answer, curGram.accepted));
+          if (Array.isArray(grammarState.wrongPicks?.[id]) && grammarState.wrongPicks[id].includes(v)) return;
+          if (extWordMatch(v, curGram.answer, curGram.accepted)) {
+            grammarState.picked[id] = v;
+            if (!grammarState.hadMistake?.[id]) extRecordAttempt('grammar', id, true);
+            grammarState.checked[id] = true;
+            render();
+            return;
+          }
+          const preSnap = capturePreAnswerAutoSave();
+          const uiSnap = snapGram();
+          mistakeGuardCapturing = true;
+          try {
+            if (!grammarState.hadMistake) grammarState.hadMistake = {};
+            if (!grammarState.wrongPicks) grammarState.wrongPicks = {};
+            const wasFirst = !grammarState.hadMistake[id];
+            grammarState.hadMistake[id] = true;
+            const arr = Array.isArray(grammarState.wrongPicks[id]) ? grammarState.wrongPicks[id] : [];
+            if (!arr.includes(v)) arr.push(v);
+            grammarState.wrongPicks[id] = arr;
+            grammarState.checked[id] = false;
+            if (wasFirst) extRecordAttempt('grammar', id, false);
+            else if (state.extStudy?.grammar) state.extStudy.grammar.total = (Number(state.extStudy.grammar.total) || 0) + 1;
+          } finally {
+            mistakeGuardCapturing = false;
+          }
           render();
+          openMistakeGuard({
+            contextLabel: 'Grammar Practices',
+            attemptSummary: `You chose “${v}”.`,
+            preAnswerStateJson: preSnap,
+            onUndo: () => restoreGram(uiSnap)
+          });
         });
         const gtForm = document.getElementById('gramTypeForm');
         if (gtForm) gtForm.onsubmit = (e) => {
           e.preventDefault();
           const v = document.getElementById('gramTypeInput')?.value || '';
-          grammarState.typed[id] = v;
-          if (!grammarState.checked[id]) extRecordAttempt('grammar', id, extWordMatch(v, curGram.answer, curGram.accepted));
-          grammarState.checked[id] = true; render();
+          if (extWordMatch(v, curGram.answer, curGram.accepted)) {
+            grammarState.typed[id] = v;
+            if (!grammarState.hadMistake?.[id] && !grammarState.checked[id]) extRecordAttempt('grammar', id, true);
+            grammarState.checked[id] = true;
+            render();
+            return;
+          }
+          const preSnap = capturePreAnswerAutoSave();
+          const uiSnap = snapGram();
+          mistakeGuardCapturing = true;
+          try {
+            if (!grammarState.hadMistake) grammarState.hadMistake = {};
+            if (!grammarState.lastWrongTyped) grammarState.lastWrongTyped = {};
+            const wasFirst = !grammarState.hadMistake[id];
+            grammarState.hadMistake[id] = true;
+            grammarState.typed[id] = v;
+            grammarState.lastWrongTyped[id] = v.trim() || '(blank)';
+            grammarState.checked[id] = false;
+            if (wasFirst) extRecordAttempt('grammar', id, false);
+            else if (state.extStudy?.grammar) state.extStudy.grammar.total = (Number(state.extStudy.grammar.total) || 0) + 1;
+          } finally {
+            mistakeGuardCapturing = false;
+          }
+          render();
+          openMistakeGuard({
+            contextLabel: 'Grammar Practices',
+            attemptSummary: v.trim() ? `You typed “${v.trim()}”.` : 'You submitted a blank answer.',
+            preAnswerStateJson: preSnap,
+            focusSelector: '#gramTypeInput',
+            onUndo: () => restoreGram(uiSnap),
+            onConfirmMistake: () => { grammarState.typed[id] = ''; }
+          });
         };
         const gAcc = document.getElementById('gramAcceptBtn');
         if (gAcc) gAcc.onclick = () => { if (!grammarState.accepted[id]) { grammarState.accepted[id] = true; extReverseMissToCorrect('grammar'); } showToast('Accepted as correct ✓'); render(); };
@@ -19833,20 +20970,63 @@
       const ssReset = document.getElementById('ssResetStatsBtn');
       if (ssReset) ssReset.onclick = () => {
         state.extStudy.sentenceStructure.completedIds = []; state.extStudy.sentenceStructure.correct = 0; state.extStudy.sentenceStructure.total = 0;
-        ssState.mcqPicked = {}; ssState.mcqChecked = {}; ssState.rewriteText = {}; ssState.rewriteChecked = {}; ssState.rewriteAccepted = {};
+        ssState.mcqPicked = {}; ssState.mcqChecked = {}; ssState.mcqWrongPicks = {}; ssState.mcqHadMistake = {};
+        ssState.rewriteText = {}; ssState.rewriteChecked = {}; ssState.rewriteAccepted = {}; ssState.rewriteLastWrong = {}; ssState.rewriteHadMistake = {};
         saveState(); showToast('Sentence Structure progress reset'); render();
       };
       const curSs = getFilteredSentenceStructureItems()[ssState.currentIdx];
       if (curSs) {
         const sid = curSs.id;
+        const ssMcqRev = document.getElementById('ssMcqRevealBtn');
+        if (ssMcqRev) ssMcqRev.onclick = () => { ssState.mcqChecked[sid] = true; render(); };
+        const ssRwRev = document.getElementById('ssRewriteRevealBtn');
+        if (ssRwRev) ssRwRev.onclick = () => { ssState.rewriteChecked[sid] = true; render(); };
         document.querySelectorAll('[data-ss-mcq]').forEach(b => b.onclick = () => {
           if (ssState.mcqChecked[sid]) return;
           const idx = Number(b.dataset.ssMcq);
-          ssState.mcqPicked[sid] = idx;
-          ssState.mcqChecked[sid] = true;
+          if (Array.isArray(ssState.mcqWrongPicks?.[sid]) && ssState.mcqWrongPicks[sid].includes(idx)) return;
           const opt = curSs.mcq && Array.isArray(curSs.mcq.options) ? curSs.mcq.options[idx] : null;
-          extRecordAttempt('sentenceStructure', sid, !!(opt && opt.isAnswer));
+          if (opt && opt.isAnswer) {
+            ssState.mcqPicked[sid] = idx;
+            if (!ssState.mcqHadMistake?.[sid]) extRecordAttempt('sentenceStructure', sid, true);
+            ssState.mcqChecked[sid] = true;
+            render();
+            return;
+          }
+          const preSnap = capturePreAnswerAutoSave();
+          const uiSnap = {
+            picked: ssState.mcqPicked[sid],
+            checked: !!ssState.mcqChecked[sid],
+            hadMistake: !!ssState.mcqHadMistake?.[sid],
+            wrongPicks: Array.isArray(ssState.mcqWrongPicks?.[sid]) ? [...ssState.mcqWrongPicks[sid]] : []
+          };
+          mistakeGuardCapturing = true;
+          try {
+            if (!ssState.mcqHadMistake) ssState.mcqHadMistake = {};
+            if (!ssState.mcqWrongPicks) ssState.mcqWrongPicks = {};
+            const wasFirst = !ssState.mcqHadMistake[sid];
+            ssState.mcqHadMistake[sid] = true;
+            const arr = Array.isArray(ssState.mcqWrongPicks[sid]) ? ssState.mcqWrongPicks[sid] : [];
+            if (!arr.includes(idx)) arr.push(idx);
+            ssState.mcqWrongPicks[sid] = arr;
+            ssState.mcqChecked[sid] = false;
+            if (wasFirst) extRecordAttempt('sentenceStructure', sid, false);
+            else if (state.extStudy?.sentenceStructure) state.extStudy.sentenceStructure.total = (Number(state.extStudy.sentenceStructure.total) || 0) + 1;
+          } finally {
+            mistakeGuardCapturing = false;
+          }
           render();
+          openMistakeGuard({
+            contextLabel: 'Sentence Structure',
+            attemptSummary: opt?.text ? `You chose option ${String.fromCharCode(65 + idx)}: “${opt.text.slice(0, 80)}${opt.text.length > 80 ? '…' : ''}”.` : 'That choice was not the best sentence.',
+            preAnswerStateJson: preSnap,
+            onUndo: () => {
+              ssState.mcqPicked[sid] = uiSnap.picked;
+              ssState.mcqChecked[sid] = uiSnap.checked;
+              ssState.mcqHadMistake[sid] = uiSnap.hadMistake;
+              ssState.mcqWrongPicks[sid] = uiSnap.wrongPicks;
+            }
+          });
         });
         const ssRwInp = document.getElementById('ssRewriteInput');
         if (ssRwInp) ssRwInp.oninput = () => { ssState.rewriteText[sid] = ssRwInp.value; };
@@ -19857,10 +21037,46 @@
           ssState.rewriteText[sid] = v;
           const rw = curSs.rewrite || {};
           const nv = extNormText(v).replace(/[.!?]+$/, '');
-          const autoOk = nv && (nv === extNormText(rw.modelAnswer).replace(/[.!?]+$/, '') || (Array.isArray(rw.acceptedPatterns) ? rw.acceptedPatterns : []).some(p => nv === extNormText(p).replace(/[.!?]+$/, '')));
-          if (!ssState.rewriteChecked[sid]) extRecordAttempt('sentenceStructure', sid, !!autoOk);
-          ssState.rewriteChecked[sid] = true;
+          const autoOk = !!(nv && (nv === extNormText(rw.modelAnswer).replace(/[.!?]+$/, '') || (Array.isArray(rw.acceptedPatterns) ? rw.acceptedPatterns : []).some(p => nv === extNormText(p).replace(/[.!?]+$/, ''))));
+          if (autoOk) {
+            if (!ssState.rewriteHadMistake?.[sid] && !ssState.rewriteChecked[sid]) extRecordAttempt('sentenceStructure', sid, true);
+            ssState.rewriteChecked[sid] = true;
+            render();
+            return;
+          }
+          const preSnap = capturePreAnswerAutoSave();
+          const uiSnap = {
+            text: ssState.rewriteText[sid] || '',
+            checked: !!ssState.rewriteChecked[sid],
+            hadMistake: !!ssState.rewriteHadMistake?.[sid],
+            lastWrong: ssState.rewriteLastWrong?.[sid] || ''
+          };
+          mistakeGuardCapturing = true;
+          try {
+            if (!ssState.rewriteHadMistake) ssState.rewriteHadMistake = {};
+            if (!ssState.rewriteLastWrong) ssState.rewriteLastWrong = {};
+            const wasFirst = !ssState.rewriteHadMistake[sid];
+            ssState.rewriteHadMistake[sid] = true;
+            ssState.rewriteLastWrong[sid] = v.trim() || '(blank)';
+            ssState.rewriteChecked[sid] = false;
+            if (wasFirst) extRecordAttempt('sentenceStructure', sid, false);
+            else if (state.extStudy?.sentenceStructure) state.extStudy.sentenceStructure.total = (Number(state.extStudy.sentenceStructure.total) || 0) + 1;
+          } finally {
+            mistakeGuardCapturing = false;
+          }
           render();
+          openMistakeGuard({
+            contextLabel: 'Sentence Structure (Rewrite)',
+            attemptSummary: v.trim() ? 'Your rewrite did not match the model answer yet.' : 'You submitted a blank rewrite.',
+            preAnswerStateJson: preSnap,
+            focusSelector: '#ssRewriteInput',
+            onUndo: () => {
+              ssState.rewriteText[sid] = uiSnap.text;
+              ssState.rewriteChecked[sid] = uiSnap.checked;
+              ssState.rewriteHadMistake[sid] = uiSnap.hadMistake;
+              ssState.rewriteLastWrong[sid] = uiSnap.lastWrong;
+            }
+          });
         };
         const ssRwAcc = document.getElementById('ssRewriteAcceptBtn');
         if (ssRwAcc) ssRwAcc.onclick = () => {
@@ -20014,8 +21230,19 @@
       };
       const fbRev = document.getElementById('fbRevealBtn');
       if (fbRev) fbRev.onclick = () => {
+        const q = fillBlankState.question;
+        if (!q || fillBlankState.checked) return;
         const i = document.getElementById('fbTypeInput');
-        checkFillBlankTyped(i ? i.value : '');
+        if (i) fillBlankState.typed = i.value;
+        fillBlankState.checked = true;
+        fillBlankState.isCorrect = false;
+        fillBlankState.sessionStreak = 0;
+        if (fillBlankState.firstTry) {
+          fillBlankState.firstTry = false;
+          fillBlankState.sessionTotal += 1;
+          extRecordAttempt('fillBlank', q.key, false);
+        }
+        render();
       };
       const fbAcc = document.getElementById('fbAcceptBtn');
       if (fbAcc) fbAcc.onclick = acceptFillBlankTyped;
@@ -20028,6 +21255,9 @@
           state.extStudy.fillBlank.correct = 0;
           state.extStudy.fillBlank.total = 0;
         }
+        fillBlankState.wrongOpts = [];
+        fillBlankState.firstTry = true;
+        fillBlankState.lastWrongTyped = '';
         fillBlankState.sessionCorrect = 0;
         fillBlankState.sessionTotal = 0;
         fillBlankState.sessionStreak = 0;
@@ -20139,6 +21369,8 @@
       }
       if (t.closest('#dictBackToOriginBtn')) { e.preventDefault(); returnFromDictionary(); return; }
       if (t.closest('#dictDismissReturnBtn')) { e.preventDefault(); dictReturnContext = null; render(); return; }
+      if (t.closest('#mistakeGuardUndoBtn')) { e.preventDefault(); undoMistakeGuard(); return; }
+      if (t.closest('#mistakeGuardConfirmBtn')) { e.preventDefault(); confirmMistakeGuard(); return; }
       if (t.closest('#addWordBtn') || t.closest('[data-open-add-word]')) { e.preventDefault(); openWordModalWithPrefill(''); return; }
       if (t.closest('[data-restore-builtin-words]')) { e.preventDefault(); restoreBuiltInWords(); return; }
       if (t.closest('#settingsBtn')) {
@@ -20602,7 +21834,7 @@
       if (gfh) { gfh.textContent = ''; gfh.classList.add('hidden'); }
       setGeminiJsonStatus('');
       updateGeminiBatchPreview();
-      setWordModalMode('single');
+      setWordModalMode('json');
       const af = document.getElementById('cwAutoFillBtn');
       if (af) { af.disabled = false; af.textContent = 'Auto-fill'; }
     }
@@ -20964,6 +22196,7 @@
     });
 
     document.addEventListener('keydown', (e) => {
+      if (mistakeGuard.open) return;
       if (['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
       if (e.key === 'Escape') { closeHeaderMenus(); closeWordModal(); closeFolderPicker(); closeScanModal(); closeStatsModal(); closeAuthModal(); closeRemoveDataModal(); return; }
       if (activeSection === 'fillBlank') {
@@ -21028,6 +22261,7 @@
     });
 
     // Hydration finished: capture baseline snapshot before enabling auto-save
+    try { localStorage.removeItem(PRE_ANSWER_AUTOSAVE_KEY); } catch {}
     const needsCompensationPersist20261230 = (() => {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
