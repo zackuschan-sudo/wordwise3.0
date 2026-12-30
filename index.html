@@ -3388,7 +3388,7 @@
       stateUpdatedAt: 0,
       deletedIds: { words: {}, folders: {}, notes: {}, folderRemovals: {} },
       studyDays: [], // array of 'YYYY-MM-DD'
-      streakRestore: { tokens: 1, starterGrantApplied: true, totalEarned: 1, usedCount: 0, lastBrokenStreak: 0, lastBrokenDate: null, lastBrokenAnswerStreak: 0, lastBrokenAnswerAt: null, weekKey: '', promoBestRestore20261226Used: false },
+      streakRestore: { tokens: 3, starterGrantApplied: true, bonusGrant20261230Applied: true, totalEarned: 3, usedCount: 0, lastBrokenStreak: 0, lastBrokenDate: null, lastBrokenAnswerStreak: 0, lastBrokenAnswerAt: null, weekKey: '', promoBestRestore20261226Used: false },
       stats: {
         answered: 0,
         totalCorrect: 0,
@@ -3407,6 +3407,7 @@
         bestDayStreak: 0,
         lastStudyDate: null,
         inAppSeconds: 0,
+        ignoreLastTwoErrors20261230Applied: true,
         modeStats: {
           mainQuiz:       { c: 0, w: 0 },
           mainRecall:     { c: 0, w: 0 },
@@ -3668,6 +3669,7 @@
           st.totalRecalls = toNonNegInt(st.totalRecalls);
           st.totalPractices = toNonNegInt(st.totalPractices);
           st.inAppSeconds = toNonNegInt(st.inAppSeconds);
+          st.ignoreLastTwoErrors20261230Applied = p.stats?.ignoreLastTwoErrors20261230Applied === true;
           const rawMs = (p.stats?.modeStats && typeof p.stats.modeStats === 'object') ? p.stats.modeStats : {};
           const modeKeys = ['mainQuiz', 'mainRecall', 'synonymsQuiz', 'synonymsRecall', 'antonymsQuiz', 'antonymsRecall'];
           const cleanMs = {};
@@ -3763,6 +3765,7 @@
         streakRestore: (() => {
           const rawSr = (p.streakRestore && typeof p.streakRestore === 'object') ? p.streakRestore : {};
           const starterApplied = rawSr.starterGrantApplied === true;
+          const bonus20261230Applied = rawSr.bonusGrant20261230Applied === true;
           let tokens = (typeof rawSr.tokens === 'number' && Number.isFinite(rawSr.tokens)) ? Math.max(0, Math.floor(rawSr.tokens)) : 0;
           const usedCount = Math.max(0, Math.floor(Number(rawSr.usedCount) || 0));
           let totalEarned = Math.max(tokens + usedCount, Math.floor(Number(rawSr.totalEarned) || 0));
@@ -3770,9 +3773,14 @@
             tokens += 1;
             totalEarned += 1;
           }
+          if (!bonus20261230Applied) {
+            tokens += 2;
+            totalEarned += 2;
+          }
           return {
             tokens,
             starterGrantApplied: true,
+            bonusGrant20261230Applied: true,
             totalEarned,
             usedCount,
             lastBrokenStreak: Math.max(0, Math.floor(Number(rawSr.lastBrokenStreak) || 0)),
@@ -3915,6 +3923,169 @@
             merged.wordMeta[id] = { addedAt: Date.now(), firstAttemptCorrect: false, quizAttempts: 1, quizWrongCount: 1, quizCorrectCount: 0, lastWrongAt: Date.now(), recallHistory: [], u: Date.now() };
           }
         });
+      }
+      // One-time compensation (2026-12-30): ignore latest 2 errors across every stat
+      if (merged.stats.ignoreLastTwoErrors20261230Applied !== true) {
+        const MAX_IGNORE = 2;
+        const isRecallErr = (h) => {
+          if (!h || typeof h !== 'object') return false;
+          const res = String(h.result || '');
+          if (res === 'accepted' || res === 'synonym' || res === 'exact') return false;
+          return res === 'miss' || h.stepId === 'again';
+        };
+        const isResultOk = (r) => !!(r && (r === true || r === 1 || r.ok));
+
+        // 1. Collect timestamped error events from wordMeta (recall misses + quiz misses)
+        const errEvents = [];
+        Object.entries(merged.wordMeta || {}).forEach(([wid, m]) => {
+          if (!m || typeof m !== 'object') return;
+          const hist = Array.isArray(m.recallHistory) ? m.recallHistory : [];
+          const recallMissTs = [];
+          hist.forEach((h, histIdx) => {
+            if (isRecallErr(h)) {
+              const ts = Number(h.ts) || 0;
+              recallMissTs.push(ts);
+              const mode = String(h.mode || '');
+              const bucket = mode === 'distinguish-recall'
+                ? 'synonymsRecall'
+                : ((mode === 'antonym-recall' || mode === 'antonym-pair-check') ? 'antonymsRecall' : 'mainRecall');
+              errEvents.push({ kind: 'recall', id: wid, ts, histIdx, bucket });
+            }
+          });
+          const qWrong = Math.max(0, Math.floor(Number(m.quizWrongCount) || 0));
+          if (qWrong > 0) {
+            const rawLw = Number(m.lastWrongAt) || 0;
+            const lwMatchesRecall = rawLw > 0 && recallMissTs.some(t => Math.abs(t - rawLw) <= 5000);
+            const lw = lwMatchesRecall ? 0 : rawLw;
+            for (let k = 0; k < Math.min(MAX_IGNORE, qWrong); k++) {
+              errEvents.push({ kind: 'quiz', id: wid, ts: lw > 0 ? lw - k : 0, bucket: null });
+            }
+          }
+        });
+        errEvents.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+        // 2. Remove up to 2 latest error events from wordMeta / missedIds / Incorrect Words folder
+        const pickedEvents = errEvents.slice(0, MAX_IGNORE);
+        const recallDropMap = new Map();
+        const touchedWords = new Set();
+        const modeHints = [];
+        pickedEvents.forEach(ev => {
+          const m = merged.wordMeta[ev.id];
+          if (!m) return;
+          touchedWords.add(ev.id);
+          if (ev.kind === 'recall') {
+            if (!recallDropMap.has(ev.id)) recallDropMap.set(ev.id, new Set());
+            recallDropMap.get(ev.id).add(ev.histIdx);
+            modeHints.push(ev.bucket);
+          } else {
+            m.quizWrongCount = Math.max(0, Math.floor(Number(m.quizWrongCount) || 0) - 1);
+            modeHints.push('__quiz__');
+          }
+        });
+        recallDropMap.forEach((idxSet, wid) => {
+          const m = merged.wordMeta[wid];
+          if (m && Array.isArray(m.recallHistory)) {
+            m.recallHistory = m.recallHistory.filter((_, idx) => !idxSet.has(idx));
+          }
+        });
+        touchedWords.forEach(wid => {
+          const m = merged.wordMeta[wid];
+          if (!m) return;
+          const remQuizWrong = Math.max(0, Math.floor(Number(m.quizWrongCount) || 0));
+          const remRecallMissTs = (Array.isArray(m.recallHistory) ? m.recallHistory : [])
+            .filter(isRecallErr)
+            .map(h => Number(h.ts) || 0)
+            .sort((a, b) => b - a)[0] || 0;
+          if (remQuizWrong === 0) {
+            const qCorrect = Math.max(0, Math.floor(Number(m.quizCorrectCount) || 0));
+            if (m.firstAttemptCorrect === false) m.firstAttemptCorrect = qCorrect > 0 ? true : null;
+            m.lastWrongAt = remRecallMissTs > 0 ? remRecallMissTs : null;
+          }
+          if (remQuizWrong === 0 && remRecallMissTs === 0) {
+            if (Array.isArray(merged.stats.missedIds)) {
+              merged.stats.missedIds = merged.stats.missedIds.filter(id => id !== wid);
+            }
+            if (inc && Array.isArray(inc.wordIds)) {
+              inc.wordIds = inc.wordIds.filter(id => id !== wid);
+            }
+          }
+        });
+
+        // 3. Remove up to 2 latest wrong counts from totalWrong
+        const prevTotalWrong = Math.max(0, Math.floor(Number(merged.stats.totalWrong) || 0));
+        const removedWrong = Math.min(MAX_IGNORE, prevTotalWrong);
+        merged.stats.totalWrong = prevTotalWrong - removedWrong;
+
+        // 4. Remove up to 2 latest wrong entries from recentResults (rolling 10/25/50/100)
+        if (Array.isArray(merged.stats.recentResults) && merged.stats.recentResults.length) {
+          let rrRem = MAX_IGNORE;
+          const kept = [];
+          for (let i = merged.stats.recentResults.length - 1; i >= 0; i--) {
+            const r = merged.stats.recentResults[i];
+            if (rrRem > 0 && !isResultOk(r)) {
+              rrRem -= 1;
+              continue;
+            }
+            kept.push(r);
+          }
+          merged.stats.recentResults = kept.reverse();
+        }
+
+        // 5. Remove up to 2 wrong counts from modeStats (guided by wordMeta hints, then fallback)
+        const ms = merged.stats.modeStats;
+        if (ms && typeof ms === 'object') {
+          let msRem = MAX_IGNORE;
+          const decBucket = (k) => {
+            if (msRem > 0 && ms[k] && ms[k].w > 0) {
+              ms[k].w -= 1;
+              msRem -= 1;
+              return true;
+            }
+            return false;
+          };
+          modeHints.forEach(h => {
+            if (msRem <= 0) return;
+            if (h === '__quiz__') {
+              decBucket('mainQuiz') || decBucket('synonymsQuiz') || decBucket('antonymsQuiz');
+            } else if (h) {
+              decBucket(h);
+            }
+          });
+          ['mainQuiz', 'mainRecall', 'synonymsQuiz', 'synonymsRecall', 'antonymsQuiz', 'antonymsRecall'].forEach(k => {
+            while (msRem > 0 && ms[k] && ms[k].w > 0) {
+              ms[k].w -= 1;
+              msRem -= 1;
+            }
+          });
+        }
+
+        // 6. Remove up to 2 wrong counts from the latest day(s) in dailyLog
+        const dl = merged.stats.dailyLog;
+        if (dl && typeof dl === 'object') {
+          let dlRem = MAX_IGNORE;
+          const dlKeysDesc = Object.keys(dl).sort().reverse();
+          for (const dk of dlKeysDesc) {
+            if (dlRem <= 0) break;
+            const d = dl[dk];
+            if (d && d.w > 0) {
+              const take = Math.min(dlRem, d.w);
+              d.w -= take;
+              d.q = Math.max(d.c + d.w, d.q - take);
+              dlRem -= take;
+            }
+          }
+        }
+
+        // 7. Restore broken Quiz Answer Streak if an ignored error broke it (without spending a token)
+        const sr = merged.streakRestore;
+        if ((removedWrong > 0 || pickedEvents.length > 0) && sr && (sr.lastBrokenAnswerStreak || 0) > (merged.stats.streak || 0)) {
+          merged.stats.streak = Math.floor(Number(sr.lastBrokenAnswerStreak) || 0);
+          merged.stats.bestStreak = Math.max(merged.stats.bestStreak || 0, merged.stats.streak);
+          sr.lastBrokenAnswerStreak = 0;
+          sr.lastBrokenAnswerAt = null;
+        }
+
+        merged.stats.ignoreLastTwoErrors20261230Applied = true;
       }
       return restoreCompactTwMirrors(merged);
     }
@@ -4197,10 +4368,13 @@
       idbVaultActive = !!db;
       const idbSt = await idbGet('primary_state');
       if (idbSt && typeof idbSt === 'object') {
+        const idbNeedsCompSave = idbSt.streakRestore?.bonusGrant20261230Applied !== true
+          || idbSt.stats?.ignoreLastTwoErrors20261230Applied !== true;
         const norm = normalizeState(idbSt);
         if ((norm.stateUpdatedAt || 0) > (state.stateUpdatedAt || 0) && hasMeaningfulProgress(norm)) {
           state = norm;
           lastSavedSnapshotStr = JSON.stringify(stripStateForLocalStorage(state));
+          if (idbNeedsCompSave) flushSaveState();
           reconcileViewsAfterStateLoad();
           updateAuthButton();
           render();
@@ -4607,6 +4781,7 @@
       out.streakRestore = {
         tokens: Math.max(Number(lsr.tokens) || 0, Number(rsr.tokens) || 0),
         starterGrantApplied: true,
+        bonusGrant20261230Applied: Boolean(lsr.bonusGrant20261230Applied || rsr.bonusGrant20261230Applied),
         totalEarned: Math.max(Number(lsr.totalEarned) || 0, Number(rsr.totalEarned) || 0),
         usedCount: Math.max(Number(lsr.usedCount) || 0, Number(rsr.usedCount) || 0),
         lastBrokenStreak: Math.max(lBrokenDay, rBrokenDay),
@@ -4634,6 +4809,7 @@
         bestDayStreak: Math.max(la.bestDayStreak || 0, ra.bestDayStreak || 0),
         lastStudyDate: [la.lastStudyDate, ra.lastStudyDate].filter(Boolean).sort().pop() || null,
         inAppSeconds: Math.max(Number(la.inAppSeconds) || 0, Number(ra.inAppSeconds) || 0),
+        ignoreLastTwoErrors20261230Applied: Boolean(la.ignoreLastTwoErrors20261230Applied || ra.ignoreLastTwoErrors20261230Applied),
         modeStats: (() => {
           const lm = (la.modeStats && typeof la.modeStats === 'object') ? la.modeStats : {};
           const rm = (ra.modeStats && typeof ra.modeStats === 'object') ? ra.modeStats : {};
@@ -5704,7 +5880,7 @@
     function grantStreakRestorer(count = 1, reason = '') {
       const amt = Math.max(1, Math.floor(Number(count) || 1));
       if (!state.streakRestore || typeof state.streakRestore !== 'object') {
-        state.streakRestore = { tokens: 0, starterGrantApplied: true, totalEarned: 0, usedCount: 0, lastBrokenStreak: 0, lastBrokenDate: null, lastBrokenAnswerStreak: 0, lastBrokenAnswerAt: null, weekKey: '', promoBestRestore20261226Used: false };
+        state.streakRestore = { tokens: 0, starterGrantApplied: true, bonusGrant20261230Applied: true, totalEarned: 0, usedCount: 0, lastBrokenStreak: 0, lastBrokenDate: null, lastBrokenAnswerStreak: 0, lastBrokenAnswerAt: null, weekKey: '', promoBestRestore20261226Used: false };
       }
       state.streakRestore.tokens = Math.min(MAX_STREAK_RESTORERS, getStreakRestorerCount() + amt);
       state.streakRestore.totalEarned = Math.max(state.streakRestore.tokens, Math.floor(Number(state.streakRestore.totalEarned) || 0) + amt);
@@ -20852,10 +21028,23 @@
     });
 
     // Hydration finished: capture baseline snapshot before enabling auto-save
+    const needsCompensationPersist20261230 = (() => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const p = JSON.parse(raw);
+        if (!p || typeof p !== 'object') return false;
+        return p.streakRestore?.bonusGrant20261230Applied !== true
+          || p.stats?.ignoreLastTwoErrors20261230Applied !== true;
+      } catch { return false; }
+    })();
     state = normalizeState(state);
     lastSavedSnapshotStr = JSON.stringify(stripStateForLocalStorage(state));
     inAppLastTickAt = Date.now();
     isHydrated = true;
+    if (needsCompensationPersist20261230 && hasMeaningfulProgress(state)) {
+      flushSaveState();
+    }
     setInterval(() => {
       if (isHydrated && document.visibilityState === 'visible') flushInAppTime();
     }, 15000);
