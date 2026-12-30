@@ -283,26 +283,42 @@
     .settings-popover {
       position: absolute;
       right: 0;
-      top: calc(100% + 6px);
-      width: 236px;
-      z-index: 45;
-      border-radius: 12px;
-      padding: 8px;
-      box-shadow: 0 12px 32px color-mix(in srgb, var(--foreground) 16%, transparent);
+      top: calc(100% + 8px);
+      width: 292px;
+      max-width: calc(100vw - 24px);
+      max-height: 75dvh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      z-index: 60;
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow: 0 14px 36px color-mix(in srgb, var(--foreground) 18%, transparent);
+    }
+    @media (max-width: 639px) {
+      .settings-popover {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-width: calc(100vw - 24px);
+        max-height: 72dvh;
+      }
     }
     .settings-item {
       width: 100%;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
       padding: 9px 10px;
-      border-radius: 8px;
+      border-radius: 10px;
       border: 1px solid transparent;
       font-size: 13px;
       font-weight: 500;
       text-align: left;
-      min-height: 40px;
+      min-height: 44px;
+      white-space: normal;
+      overflow-wrap: break-word;
     }
     .settings-item:hover {
       background: color-mix(in srgb, var(--primary) 8%, var(--background));
@@ -338,7 +354,11 @@
     /* OLED dark polish & low-saturation semantic color system */
     html[data-theme="dark"] .card-surface { box-shadow: none; }
     html[data-theme="dark"] [role="dialog"] > .card-surface { box-shadow: 0 20px 56px rgba(0, 0, 0, 0.85); }
-    html[data-theme="dark"] .settings-popover { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8); }
+    html[data-theme="dark"] .settings-popover {
+      background: var(--card);
+      border-color: color-mix(in srgb, var(--foreground) 14%, var(--border));
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.88);
+    }
 
     [data-tab="quiz"],          #mobileNavToggle[data-active-tab="quiz"]          { --tab-accent: var(--tone-teal); }
     [data-tab="practice"],      #mobileNavToggle[data-active-tab="practice"]      { --tab-accent: var(--tone-olive); }
@@ -664,34 +684,48 @@
           </div>
         </div>
         <div id="settingsMenuWrap" class="relative">
-          <button id="settingsBtn" type="button" title="Settings (Accent &amp; Scan)" aria-label="Settings" aria-expanded="false" aria-controls="settingsMenu"
+          <button id="settingsBtn" type="button" title="Settings (Accent, Reminder &amp; Scan)" aria-label="Settings" aria-expanded="false" aria-controls="settingsMenu"
             class="px-2.5 py-1.5 rounded-lg border text-xs font-medium btn-tone btn-tone-stone inline-flex items-center justify-center"
             style="min-width: 38px;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
-          <div id="settingsMenu" class="hidden settings-popover card-surface anim-pop space-y-1">
-            <div class="px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Settings</div>
+          <div id="settingsMenu" class="hidden settings-popover card-surface anim-pop space-y-1.5">
+            <div class="flex items-center justify-between gap-2 px-2 pb-1.5 border-b border-[var(--border)]">
+              <span class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Settings</span>
+              <button id="closeSettingsMenuBtn" type="button" aria-label="Close settings menu"
+                class="w-7 h-7 rounded-lg inline-flex items-center justify-center text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--background)]">✕</button>
+            </div>
             <button id="accentToggle" type="button" title="Switch UK / US pronunciation" class="settings-item">
-              <span class="inline-flex items-center gap-2">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-                <span>Accent</span>
+              <span class="inline-flex items-center gap-2 min-w-0 flex-1">
+                <svg class="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                <span class="min-w-0">Accent</span>
               </span>
-              <span id="accentToggleValue" class="px-2 py-0.5 rounded-md tone-primary-soft border text-xs font-semibold" style="color: var(--primary);">UK</span>
+              <span id="accentToggleValue" class="px-2 py-0.5 rounded-md tone-primary-soft border text-xs font-semibold shrink-0 whitespace-nowrap" style="color: var(--primary);">UK</span>
+            </button>
+            <button id="mistakeGuardToggle" type="button" aria-pressed="true" title="Toggle Typo / Misclick reminder on wrong answers" class="settings-item">
+              <span class="inline-flex items-start gap-2 min-w-0 flex-1">
+                <svg class="shrink-0 mt-0.5" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                <span class="min-w-0">
+                  <span class="block leading-tight">Typo / Misclick Reminder</span>
+                  <span class="block text-[11px] font-normal text-[var(--muted-foreground)] leading-snug mt-0.5">Ask to undo before keeping mistakes</span>
+                </span>
+              </span>
+              <span id="mistakeGuardToggleValue" class="px-2.5 py-0.5 rounded-md border text-xs font-semibold shrink-0 whitespace-nowrap tone-primary-soft" style="color: var(--primary);">On</span>
             </button>
             <button id="scanImageBtn" type="button" class="settings-item">
-              <span class="inline-flex items-center gap-2">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>
-                <span>Scan Image</span>
+              <span class="inline-flex items-center gap-2 min-w-0 flex-1">
+                <svg class="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>
+                <span class="min-w-0">Scan Image</span>
               </span>
-              <span class="text-xs text-[var(--muted-foreground)]">OCR</span>
+              <span class="text-xs text-[var(--muted-foreground)] shrink-0 whitespace-nowrap">OCR</span>
             </button>
             <div class="my-1 border-t border-[var(--border)]"></div>
             <button id="settingsRemoveDataBtn" type="button" class="settings-item" style="color: var(--error);" title="Permanently remove all local WordWise data">
-              <span class="inline-flex items-center gap-2">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                <span>Remove Data</span>
+              <span class="inline-flex items-center gap-2 min-w-0 flex-1">
+                <svg class="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                <span class="min-w-0">Remove Data</span>
               </span>
-              <span class="text-[11px] opacity-80">Reset</span>
+              <span class="text-[11px] opacity-80 shrink-0 whitespace-nowrap">Reset</span>
             </button>
           </div>
         </div>
@@ -3389,6 +3423,7 @@
       recallFirst: false,
       recallStyle: 'type',
       recallRandomize: false,
+      mistakeGuardEnabled: true,
       hideBuiltInWords: false,
       customWords: [],
       customAntonymPairs: [],
@@ -3676,6 +3711,7 @@
         script: 'zhTW',
         accent: p.accent || base.accent || 'en-GB',
         hideBuiltInWords: p.hideBuiltInWords === true,
+        mistakeGuardEnabled: p.mistakeGuardEnabled !== false,
         stateUpdatedAt: Number(p.stateUpdatedAt) || 0,
         deletedIds: {
           words: (p.deletedIds?.words && typeof p.deletedIds.words === 'object') ? p.deletedIds.words : {},
@@ -4439,7 +4475,12 @@
       focusSelector: ''
     };
 
+    function isMistakeGuardEnabled() {
+      return !state || state.mistakeGuardEnabled !== false;
+    }
+
     function capturePreAnswerAutoSave() {
+      if (!isMistakeGuardEnabled()) return '';
       if (mistakeGuard.open) confirmMistakeGuard(true);
       cancelPendingAutoSave();
       let snapJson = '';
@@ -4456,6 +4497,19 @@
     }
 
     function openMistakeGuard({ contextLabel = 'Quiz', attemptSummary = '', preAnswerStateJson = '', onUndo = null, onConfirmMistake = null, focusSelector = '' } = {}) {
+      if (!isMistakeGuardEnabled()) {
+        try { localStorage.removeItem(PRE_ANSWER_AUTOSAVE_KEY); } catch {}
+        if (typeof onConfirmMistake === 'function') onConfirmMistake();
+        saveState();
+        render();
+        if (focusSelector) {
+          setTimeout(() => {
+            const el = document.querySelector(focusSelector);
+            if (el && typeof el.focus === 'function') { try { el.focus(); } catch {} }
+          }, 30);
+        }
+        return;
+      }
       mistakeGuard = {
         open: true,
         contextLabel,
@@ -5085,6 +5139,7 @@
           recallFirst: state.recallFirst,
           recallStyle: state.recallStyle,
           recallRandomize: state.recallRandomize,
+          mistakeGuardEnabled: state.mistakeGuardEnabled !== false,
           accountCreatedAt: state.accountCreatedAt,
           stateUpdatedAt: exportedAt,
           studyDays: state.studyDays || [],
@@ -8422,7 +8477,7 @@
       const isConfirmedCorrect = baseAttempt.result === 'accepted' || baseAttempt.result === 'synonym' || baseAttempt.result === 'exact';
       const recallOk = isConfirmedCorrect || !(baseAttempt.result === 'miss' || rawStep.id === 'again');
       const skipMissDoubleCount = !recallOk && recall.confirmedTypedMistake;
-      const shouldPrompt = !recallOk && !recall.confirmedTypedMistake;
+      const shouldPrompt = isMistakeGuardEnabled() && !recallOk && !recall.confirmedTypedMistake;
       const preSnap = shouldPrompt ? capturePreAnswerAutoSave() : '';
       const uiSnap = shouldPrompt ? {
         queue: [...recall.queue],
@@ -9427,6 +9482,20 @@
 
       const accValEl = document.getElementById('accentToggleValue');
       if (accValEl) accValEl.textContent = state.accent === 'en-US' ? 'US (en-US)' : 'UK (en-GB)';
+      const mgOn = isMistakeGuardEnabled();
+      const mgBtnEl = document.getElementById('mistakeGuardToggle');
+      if (mgBtnEl) mgBtnEl.setAttribute('aria-pressed', mgOn ? 'true' : 'false');
+      const mgValEl = document.getElementById('mistakeGuardToggleValue');
+      if (mgValEl) {
+        mgValEl.textContent = mgOn ? 'On' : 'Off';
+        if (mgOn) {
+          mgValEl.className = 'px-2.5 py-0.5 rounded-md border text-xs font-semibold shrink-0 whitespace-nowrap tone-primary-soft';
+          mgValEl.style.cssText = 'color: var(--primary);';
+        } else {
+          mgValEl.className = 'px-2.5 py-0.5 rounded-md border text-xs font-semibold shrink-0 whitespace-nowrap';
+          mgValEl.style.cssText = 'background: var(--background); border-color: var(--border); color: var(--muted-foreground);';
+        }
+      }
       document.getElementById('headerStreak').textContent = `Streak: ${state.stats.streak}`;
       const tot = (state.stats.totalCorrect || 0) + (state.stats.totalWrong || 0);
       document.getElementById('headerAccuracy').textContent = `Acc: ${tot > 0 ? Math.round(((state.stats.totalCorrect || 0) / tot) * 100) + '%' : '—'}`;
@@ -10916,7 +10985,7 @@
       const isConfirmedCorrect = distinguish.recallCheckResult === 'accepted' || distinguish.recallCheckResult === 'synonym' || distinguish.recallCheckResult === 'exact';
       const recallOk = isConfirmedCorrect || !(distinguish.recallCheckResult === 'miss' || rawStep.id === 'again');
       const skipMissDoubleCount = !recallOk && distinguish.confirmedTypedMistake;
-      const shouldPrompt = !recallOk && !distinguish.confirmedTypedMistake;
+      const shouldPrompt = isMistakeGuardEnabled() && !recallOk && !distinguish.confirmedTypedMistake;
       const keepPair = distinguish.pair;
       const keepQuestion = distinguish.question;
       const keepOrder = [...distinguish.order];
@@ -11929,6 +11998,16 @@
             mistakeGuardCapturing = false;
           }
           render();
+          if (!isMistakeGuardEnabled()) {
+            saveState();
+            setTimeout(() => {
+              if (antonyms.pairing === pg) {
+                pg.wrongFlash = null;
+                render();
+              }
+            }, 450);
+            return;
+          }
           openMistakeGuard({
             contextLabel: 'Antonyms Pairing',
             attemptSummary: `“${lItem.word}” and “${rItem.word}” are not a matching antonym pair.`,
@@ -12162,7 +12241,7 @@
       const isConfirmedCorrect = antonyms.recallCheckResult === 'accepted' || antonyms.recallCheckResult === 'synonym' || antonyms.recallCheckResult === 'exact';
       const recallOk = isConfirmedCorrect || !(antonyms.recallCheckResult === 'miss' || rawStep.id === 'again');
       const skipMissDoubleCount = !recallOk && antonyms.confirmedTypedMistake;
-      const shouldPrompt = !recallOk && !antonyms.confirmedTypedMistake;
+      const shouldPrompt = isMistakeGuardEnabled() && !recallOk && !antonyms.confirmedTypedMistake;
       const keepQuestion = antonyms.question;
       const keepPairing = antonyms.pairing;
       const preSnap = shouldPrompt ? capturePreAnswerAutoSave() : '';
@@ -21269,11 +21348,13 @@
 
     // Static listeners
     // Centralized click delegation (guarantees Add Word, Scan, Stats, Auth, Folder Close/Done & Mobile Nav always work)
-    function positionSectionsMenu() {
-      const menu = document.getElementById('sectionsMenu');
-      const btn = document.getElementById('sectionsMenuBtn');
+    function positionHeaderPopover(menuId, btnId) {
+      const menu = document.getElementById(menuId);
+      const btn = document.getElementById(btnId);
       if (!menu || !btn) return;
       if (window.innerWidth < 640) {
+        menu.style.left = '';
+        menu.style.right = '';
         const rect = btn.getBoundingClientRect();
         const maxTop = Math.max(8, window.innerHeight - 160);
         const topPx = Math.min(Math.max(8, Math.round(rect.bottom + 8)), maxTop);
@@ -21282,12 +21363,37 @@
       } else {
         menu.style.top = '';
         menu.style.maxHeight = '';
+        menu.style.left = 'auto';
+        menu.style.right = '0';
+        const r = menu.getBoundingClientRect();
+        if (r.left < 12) {
+          menu.style.right = 'auto';
+          menu.style.left = '0';
+          const r2 = menu.getBoundingClientRect();
+          if (r2.right > window.innerWidth - 12) {
+            let shift = Math.round(window.innerWidth - 12 - r2.right);
+            if (r2.left + shift < 12) shift = Math.round(12 - r2.left);
+            menu.style.left = shift + 'px';
+          }
+        }
+        const rf = menu.getBoundingClientRect();
+        if (rf.bottom > window.innerHeight - 12) {
+          menu.style.maxHeight = Math.max(180, Math.floor(window.innerHeight - Math.max(8, rf.top) - 12)) + 'px';
+        }
       }
     }
-    window.addEventListener('resize', () => {
-      const menu = document.getElementById('sectionsMenu');
-      if (menu && !menu.classList.contains('hidden')) positionSectionsMenu();
-    });
+    function positionSectionsMenu() { positionHeaderPopover('sectionsMenu', 'sectionsMenuBtn'); }
+    function positionSettingsMenu() { positionHeaderPopover('settingsMenu', 'settingsBtn'); }
+    function repositionOpenHeaderPopovers() {
+      const secM = document.getElementById('sectionsMenu');
+      if (secM && !secM.classList.contains('hidden')) positionSectionsMenu();
+      const setM = document.getElementById('settingsMenu');
+      if (setM && !setM.classList.contains('hidden')) positionSettingsMenu();
+    }
+    window.addEventListener('resize', repositionOpenHeaderPopovers);
+    window.addEventListener('scroll', () => {
+      if (window.innerWidth < 640) repositionOpenHeaderPopovers();
+    }, { passive: true });
 
     document.addEventListener('click', (e) => {
       const t = e.target;
@@ -21373,6 +21479,14 @@
       if (t.closest('#mistakeGuardConfirmBtn')) { e.preventDefault(); confirmMistakeGuard(); return; }
       if (t.closest('#addWordBtn') || t.closest('[data-open-add-word]')) { e.preventDefault(); openWordModalWithPrefill(''); return; }
       if (t.closest('[data-restore-builtin-words]')) { e.preventDefault(); restoreBuiltInWords(); return; }
+      if (t.closest('#closeSettingsMenuBtn')) {
+        e.preventDefault();
+        const menu = document.getElementById('settingsMenu');
+        const btn = document.getElementById('settingsBtn');
+        if (menu) menu.classList.add('hidden');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+        return;
+      }
       if (t.closest('#settingsBtn')) {
         e.preventDefault();
         const secM = document.getElementById('sectionsMenu');
@@ -21385,6 +21499,7 @@
           const opening = menu.classList.contains('hidden');
           menu.classList.toggle('hidden', !opening);
           btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+          if (opening) positionSettingsMenu();
         }
         return;
       }
@@ -21593,6 +21708,16 @@
 
     // nav-tab handled via centralized click delegation
     document.getElementById('accentToggle').addEventListener('click', () => { state.accent = state.accent === 'en-US' ? 'en-GB' : 'en-US'; saveState(); updateHeaderMeta(); showToast(`Accent: ${state.accent === 'en-US' ? 'US' : 'UK'}`); });
+    const mistakeGuardToggleBtn = document.getElementById('mistakeGuardToggle');
+    if (mistakeGuardToggleBtn) {
+      mistakeGuardToggleBtn.addEventListener('click', () => {
+        state.mistakeGuardEnabled = !isMistakeGuardEnabled();
+        if (!state.mistakeGuardEnabled && mistakeGuard.open) confirmMistakeGuard(true);
+        saveState();
+        updateHeaderMeta();
+        showToast(state.mistakeGuardEnabled ? 'Typo / Misclick reminder: On' : 'Typo / Misclick reminder: Off');
+      });
+    }
     
     
     // Single-source controller on #authModal (Path A JSON File Sync & drag/drop)
