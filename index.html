@@ -502,11 +502,11 @@
       display: flex;
       align-items: flex-start;
       gap: 10px;
-      padding: 10px 11px;
+      padding: 8px 11px;
       border-radius: 10px;
       border: 1px solid transparent;
       text-align: left;
-      min-height: 48px;
+      min-height: 44px;
       white-space: normal;
       overflow-wrap: break-word;
       transition: background-color 0.14s ease, border-color 0.14s ease;
@@ -639,6 +639,16 @@
                   <span class="section-menu-check">Active</span>
                 </span>
                 <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">Inversion · Rhetorical Questions · Clefts · Participles · Variety</span>
+              </span>
+            </button>
+            <button type="button" data-section-pick="fillBlank" class="section-menu-item" style="--sec-c: var(--tone-sky);">
+              <span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style="background: var(--tone-sky);" aria-hidden="true"></span>
+              <span class="min-w-0 flex-1">
+                <span class="flex items-center gap-2">
+                  <span class="text-xs sm:text-sm font-semibold text-[var(--foreground)]">Fill in the Blank</span>
+                  <span class="section-menu-check">Active</span>
+                </span>
+                <span class="block text-[11px] text-[var(--muted-foreground)] leading-snug mt-0.5">Context Cloze · Folders · POS · Familiarity Filters</span>
               </span>
             </button>
             <button type="button" data-section-pick="paper4" class="section-menu-item" style="--sec-c: var(--tone-rose);">
@@ -3363,6 +3373,7 @@
         prepositions: { completedIds: [], correct: 0, total: 0, customItems: [] },
         grammar: { completedIds: [], correct: 0, total: 0, customItems: [] },
         sentenceStructure: { completedIds: [], correct: 0, total: 0, customItems: [] },
+        fillBlank: { completedIds: [], correct: 0, total: 0, customItems: [] },
         paper4: { practicedIds: [], notes: {}, customItems: [] }
       },
       srs: {},
@@ -3703,6 +3714,7 @@
             prepositions: normBucket(rawExt.prepositions),
             grammar: normBucket(rawExt.grammar),
             sentenceStructure: normBucket(rawExt.sentenceStructure),
+            fillBlank: normBucket(rawExt.fillBlank),
             paper4: {
               practicedIds: Array.isArray(rawP4.practicedIds) ? [...new Set(rawP4.practicedIds.filter(x => typeof x === 'string' && x))].slice(0, 500) : [],
               notes: cleanNotes,
@@ -3896,7 +3908,7 @@
     function hasMeaningfulProgress(st) {
       const s = summarizeProgress(st);
       const ex = st.extStudy || {};
-      const hasExt = ['proficiency', 'prepositions', 'grammar', 'sentenceStructure'].some(k => {
+      const hasExt = ['proficiency', 'prepositions', 'grammar', 'sentenceStructure', 'fillBlank'].some(k => {
         const b = ex[k];
         return b && ((b.total || 0) > 0 || (b.completedIds?.length || 0) > 0 || (b.customItems?.length || 0) > 0);
       }) || !!(ex.paper4 && ((ex.paper4.practicedIds?.length || 0) > 0 || (ex.paper4.customItems?.length || 0) > 0 || Object.keys(ex.paper4.notes || {}).some(k => String(ex.paper4.notes[k] || '').trim())));
@@ -4541,6 +4553,7 @@
         prepositions: mergeExtBucket(lExt.prepositions, rExt.prepositions),
         grammar: mergeExtBucket(lExt.grammar, rExt.grammar),
         sentenceStructure: mergeExtBucket(lExt.sentenceStructure, rExt.sentenceStructure),
+        fillBlank: mergeExtBucket(lExt.fillBlank, rExt.fillBlank),
         paper4: {
           practicedIds: [...new Set([...(Array.isArray(lp4.practicedIds) ? lp4.practicedIds : []), ...(Array.isArray(rp4.practicedIds) ? rp4.practicedIds : [])])].slice(0, 500),
           notes: p4Notes,
@@ -5266,19 +5279,22 @@
         word: null, direction: 'en-zh', options: [], wrongSelected: [],
         solved: false, firstTry: true, choicesHidden: false,
         expandedOptionIds: [], exploredIds: [], recentIds: [],
-        folderIds: [], folderPickerOpen: false, streakRestoredThisQ: false
+        folderIds: [], folderPickerOpen: false, streakRestoredThisQ: false,
+        posFilters: [], famFilter: 'all', filterPanelOpen: false
       };
       practiceQuiz = {
         word: null, direction: 'en-zh', options: [], wrongSelected: [],
         solved: false, firstTry: true, choicesHidden: false,
         expandedOptionIds: [], exploredIds: [], recentIds: [],
         scheduledStepId: null, scheduledLabel: null, correctExpanded: false,
-        sessionCount: 0, folderIds: [], folderPickerOpen: false
+        sessionCount: 0, folderIds: [], folderPickerOpen: false,
+        posFilters: [], famFilter: 'all', filterPanelOpen: false
       };
       recall = {
         queue: [], currentId: null, revealed: false, typed: '',
         hintLevel: 0, checkResult: null, matchedSyn: null,
-        reviewedCount: 0, sessionDone: false, folderFilterId: null, pendingAttempt: null
+        reviewedCount: 0, sessionDone: false, folderFilterId: null, pendingAttempt: null,
+        folderIds: [], posFilters: [], famFilter: 'all', filterPanelOpen: false
       };
       distinguish = {
         studyMode: 'practice', pair: null, question: null, order: ['a', 'b'],
@@ -5314,6 +5330,14 @@
         category: 'all', mode: 'learn', currentIdx: 0, importOpen: false, importText: '', importError: '',
         mcqPicked: {}, mcqChecked: {}, rewriteText: {}, rewriteChecked: {}, rewriteAccepted: {}
       };
+      fillBlankState = {
+        inputMode: 'mcq', folderIds: [], posFilters: [], famFilter: 'all', filterPanelOpen: true,
+        question: null, selectedOpt: null, typed: '', checked: false, isCorrect: false,
+        acceptedOverride: false, altSpelling: false, pluralMatch: false,
+        hintLevel: 0, showZhHint: false,
+        sessionCorrect: 0, sessionTotal: 0, sessionStreak: 0,
+        recentWordIds: [], recentKeys: []
+      };
       paper4State = {
         viewMode: 'all', selectedTopicId: 'p4_ai_schools', expandedSamples: {},
         timerPresetSec: 480, timerLeftSec: 480, timerRunning: false,
@@ -5340,6 +5364,7 @@
       prepositions:      { title: 'Preposition Practices', label: 'Preposition Practices', subtitle: 'Dependent Prepositions · Collocations · Phrasal Verbs · Time & Place', colorVar: '--tone-copper' },
       grammar:           { title: 'Grammar Practices', label: 'Grammar Practices', subtitle: 'Tenses · Conditionals · Passive & Participles · Clauses · Inversion · Agreement', colorVar: '--tone-plum' },
       sentenceStructure: { title: 'Sentence Structure', label: 'Sentence Structure', subtitle: 'Inversion · Rhetorical Questions · Clefts · Participle & Absolute Clauses · Complex Variety', colorVar: '--tone-amber' },
+      fillBlank:         { title: 'Fill in the Blank', label: 'Fill in the Blank', subtitle: 'Vocabulary Cloze · Filter by Folders, Part of Speech & Familiarity', colorVar: '--tone-sky' },
       paper4:            { title: 'English Paper 4', label: 'English Paper 4 Samples & Exercises', subtitle: 'HKDSE Speaking · Part A Group Interaction · Part B Individual Response · Timer & Gemini Import', colorVar: '--tone-rose' }
     };
 
@@ -5490,7 +5515,10 @@
       exploredIds: [], recentIds: [],
       folderIds: [],
       folderPickerOpen: false,
-      streakRestoredThisQ: false
+      streakRestoredThisQ: false,
+      posFilters: [],
+      famFilter: 'all',
+      filterPanelOpen: false
     };
 
     let practiceQuiz = {
@@ -5500,7 +5528,10 @@
       scheduledStepId: null, scheduledLabel: null, correctExpanded: false,
       sessionCount: 0,
       folderIds: [],
-      folderPickerOpen: false
+      folderPickerOpen: false,
+      posFilters: [],
+      famFilter: 'all',
+      filterPanelOpen: false
     };
 
     let distinguish = {
@@ -5553,7 +5584,31 @@
     let recall = {
       queue: [], currentId: null, revealed: false, typed: '',
       hintLevel: 0, checkResult: null, matchedSyn: null,
-      reviewedCount: 0, sessionDone: false, folderFilterId: null, pendingAttempt: null
+      reviewedCount: 0, sessionDone: false, folderFilterId: null, pendingAttempt: null,
+      folderIds: [], posFilters: [], famFilter: 'all', filterPanelOpen: false
+    };
+
+    let fillBlankState = {
+      inputMode: 'mcq',
+      folderIds: [],
+      posFilters: [],
+      famFilter: 'all',
+      filterPanelOpen: true,
+      question: null,
+      selectedOpt: null,
+      typed: '',
+      checked: false,
+      isCorrect: false,
+      acceptedOverride: false,
+      altSpelling: false,
+      pluralMatch: false,
+      hintLevel: 0,
+      showZhHint: false,
+      sessionCorrect: 0,
+      sessionTotal: 0,
+      sessionStreak: 0,
+      recentWordIds: [],
+      recentKeys: []
     };
 
     /* ================================================================
@@ -6784,13 +6839,244 @@
     }
 
     /* ================================================================
+       SHARED VOCABULARY FILTERS (Folders + POS + Familiarity)
+    ================================================================ */
+    const VOCAB_FAMILIARITY_FILTERS = [
+      { id: 'all',    label: 'All',       short: 'All',     group: 'all' },
+      { id: 'lt25',   label: 'Below 25%', short: '< 25%',   group: 'threshold' },
+      { id: 'lt50',   label: 'Below 50%', short: '< 50%',   group: 'threshold' },
+      { id: 'lt75',   label: 'Below 75%', short: '< 75%',   group: 'threshold' },
+      { id: 'gt25',   label: 'Above 25%', short: '> 25%',   group: 'threshold' },
+      { id: 'gt50',   label: 'Above 50%', short: '> 50%',   group: 'threshold' },
+      { id: 'gt75',   label: 'Above 75%', short: '> 75%',   group: 'threshold' },
+      { id: '0-25',   label: '0–25%',     short: '0–25%',   group: 'range' },
+      { id: '25-50',  label: '25–50%',    short: '25–50%',  group: 'range' },
+      { id: '50-75',  label: '50–75%',    short: '50–75%',  group: 'range' },
+      { id: '75-100', label: '75–100%',   short: '75–100%', group: 'range' }
+    ];
+
+    function matchesFamiliarityFilter(wordOrId, famFilter) {
+      if (!famFilter || famFilter === 'all') return true;
+      const id = typeof wordOrId === 'string' ? wordOrId : wordOrId?.id;
+      if (!id) return false;
+      const s = getWordFamiliarityScore(id);
+      if (famFilter === 'lt25') return s < 25;
+      if (famFilter === 'lt50') return s < 50;
+      if (famFilter === 'lt75') return s < 75;
+      if (famFilter === 'gt25') return s > 25;
+      if (famFilter === 'gt50') return s > 50;
+      if (famFilter === 'gt75') return s > 75;
+      if (famFilter === '0-25') return s >= 0 && s <= 25;
+      if (famFilter === '25-50') return s >= 25 && s <= 50;
+      if (famFilter === '50-75') return s >= 50 && s <= 75;
+      if (famFilter === '75-100') return s >= 75 && s <= 100;
+      return true;
+    }
+
+    function getFamiliarityFilterLabel(famFilter) {
+      const f = VOCAB_FAMILIARITY_FILTERS.find(x => x.id === famFilter);
+      return f ? f.label : 'All';
+    }
+
+    function filterWordsByStudyCriteria(words, { posIds = [], famFilter = 'all' } = {}) {
+      const byPos = filterWordsByPos(words, posIds);
+      if (!famFilter || famFilter === 'all') return byPos;
+      return byPos.filter(w => matchesFamiliarityFilter(w, famFilter));
+    }
+
+    function toggleMultiFolderIds(curIds, folderId, allowUnprepared = false) {
+      const list = Array.isArray(curIds) ? [...curIds] : [];
+      if (!folderId) return list;
+      const isUnp = isUnpreparedFolderId(folderId);
+      if (!allowUnprepared && isUnp) return list;
+      if (folderId === ALL_SAVED_ID) {
+        const hasAllSaved = list.includes(ALL_SAVED_ID);
+        const keepUnp = list.filter(isUnpreparedFolderId);
+        return hasAllSaved ? keepUnp : [...keepUnp, ALL_SAVED_ID];
+      }
+      if (folderId === ALL_UNPREPARED_ID) {
+        const hasAllUnp = list.includes(ALL_UNPREPARED_ID);
+        const keepPrep = list.filter(fid => !isUnpreparedFolderId(fid));
+        return hasAllUnp ? keepPrep : [...keepPrep, ALL_UNPREPARED_ID];
+      }
+      if (isUnp) {
+        const cur = list.filter(fid => fid !== ALL_UNPREPARED_ID);
+        return cur.includes(folderId) ? cur.filter(fid => fid !== folderId) : [...cur, folderId];
+      }
+      const cur = list.filter(fid => fid !== ALL_SAVED_ID);
+      return cur.includes(folderId) ? cur.filter(fid => fid !== folderId) : [...cur, folderId];
+    }
+
+    function resolveFolderFilteredWords(folderIds, allowUnprepared = false) {
+      const rawIds = Array.isArray(folderIds) ? folderIds : [];
+      const validIds = [...new Set(rawIds)].filter(fid => {
+        if (fid === ALL_SAVED_ID || state.folders.some(f => f.id === fid)) return true;
+        if (allowUnprepared && isUnpreparedFolderId(fid)) return true;
+        return false;
+      });
+      const wordIdSet = new Set();
+      validIds.forEach(fid => getAnyFolderWords(fid, allowUnprepared).forEach(wid => wordIdSet.add(wid)));
+      const words = [...wordIdSet].map(id => getWordById(id)).filter(w => !!w && (allowUnprepared || !isWordUnprepared(w)));
+      return {
+        active: validIds.length > 0,
+        folderIds: validIds,
+        words,
+        labels: validIds.map(getAnyFolderName)
+      };
+    }
+
+    function describeActiveStudyFilters({ folderLabels = [], posFilters = [], famFilter = 'all' } = {}) {
+      const parts = [];
+      if (Array.isArray(folderLabels) && folderLabels.length) parts.push(`Folders: ${folderLabels.join(', ')}`);
+      if (Array.isArray(posFilters) && posFilters.length) {
+        const labels = posFilters.map(id => (POS_CATEGORIES.find(c => c.id === id)?.label || id));
+        parts.push(`POS: ${labels.join(', ')}`);
+      }
+      if (famFilter && famFilter !== 'all') parts.push(`Familiarity: ${getFamiliarityFilterLabel(famFilter)}`);
+      return parts.join(' · ');
+    }
+
+    function renderStudyFilterIconBtnHtml({ btnId, panelId, isOpen, activeCount = 0, title = 'Filter by Folder, Part of Speech & Familiarity', accentVar = '--primary' }) {
+      const isActive = isOpen || activeCount > 0;
+      const styleStr = isActive
+        ? `border-color: color-mix(in srgb, var(${accentVar}) 54%, var(--border)); background: color-mix(in srgb, var(${accentVar}) 14%, var(--card)); color: var(${accentVar});`
+        : `border-color: var(--border); background: var(--card); color: var(--muted-foreground);`;
+      const badge = activeCount > 0
+        ? `<span class="absolute -top-1.5 -right-1.5 min-w-[15px] h-[15px] px-0.5 rounded-full text-[9px] font-bold flex items-center justify-center tabular-nums leading-none" style="background: var(${accentVar}); color: #0b0d10;">${activeCount}</span>`
+        : '';
+      return `<button id="${esc(btnId)}" type="button" aria-expanded="${isOpen ? 'true' : 'false'}" aria-controls="${esc(panelId)}" title="${esc(title)}" aria-label="${esc(title)}"
+        class="relative inline-flex items-center justify-center w-8 h-[30px] rounded-lg border shrink-0 hover:border-[var(--primary)] hover:text-[var(--foreground)] transition-colors" style="${styleStr}">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+        ${badge}
+      </button>`;
+    }
+
+    function renderStudyFilterPanelHtml({ panelId, closeBtnId, clearBtnId, scopeAttr, folderIds = [], posFilters = [], famFilter = 'all', allowUnprepared = false, baseWordsForCounts = [], matchedCount = 0, accentVar = '--primary', title = 'Filter Words', showDoneBtn = true }) {
+      const fIds = Array.isArray(folderIds) ? folderIds : [];
+      const pSel = Array.isArray(posFilters) ? posFilters : [];
+      const fam = famFilter || 'all';
+      const hasAny = fIds.length > 0 || pSel.length > 0 || fam !== 'all';
+      const baseList = Array.isArray(baseWordsForCounts) ? baseWordsForCounts : [];
+      const activeChipStyle = `border-color: color-mix(in srgb, var(${accentVar}) 54%, var(--border)); background: color-mix(in srgb, var(${accentVar}) 15%, var(--card)); color: var(${accentVar}); font-weight: 600;`;
+      const idleChipStyle = `border-color: var(--border); background: var(--background); color: var(--foreground);`;
+
+      const allSavedCount = getAllSavedWordIds().length;
+      const preparedChips = [
+        { id: ALL_SAVED_ID, name: 'All Saved', count: allSavedCount },
+        ...state.folders.map(f => ({ id: f.id, name: f.name, count: getFolderWords(f.id).length }))
+      ];
+      const unpFolders = allowUnprepared ? (state.unpreparedFolders || []) : [];
+      const allUnpCount = allowUnprepared ? getUnpreparedWordIds().length : 0;
+
+      const wordsForPosCounts = baseList.filter(w => matchesFamiliarityFilter(w, fam));
+      const posCounts = Object.fromEntries(POS_CATEGORIES.map(c => [c.id, 0]));
+      wordsForPosCounts.forEach(w => {
+        getWordPosBuckets(w).forEach(b => { posCounts[b] = (posCounts[b] || 0) + 1; });
+      });
+      const shownPos = POS_CATEGORIES.filter(c => ['noun', 'verb', 'adj', 'adv', 'phrase'].includes(c.id) || posCounts[c.id] > 0 || pSel.includes(c.id));
+
+      const wordsForFamCounts = filterWordsByPos(baseList, pSel);
+      const famCounts = {};
+      VOCAB_FAMILIARITY_FILTERS.forEach(f => {
+        famCounts[f.id] = f.id === 'all' ? wordsForFamCounts.length : wordsForFamCounts.filter(w => matchesFamiliarityFilter(w, f.id)).length;
+      });
+      const thresholdFams = VOCAB_FAMILIARITY_FILTERS.filter(f => f.group === 'all' || f.group === 'threshold');
+      const rangeFams = VOCAB_FAMILIARITY_FILTERS.filter(f => f.group === 'range');
+
+      return `<div id="${esc(panelId)}" class="card-surface rounded-2xl p-3.5 space-y-3 text-xs anim-pop">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <span class="font-semibold text-[var(--foreground)]">${esc(title)}</span>
+            <span class="px-2 py-0.5 rounded-full tone-muted-badge tabular-nums font-medium">${matchedCount} word${matchedCount === 1 ? '' : 's'}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${hasAny ? `<button id="${esc(clearBtnId)}" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-medium">Clear</button>` : ''}
+            ${showDoneBtn ? `<button id="${esc(closeBtnId)}" type="button" class="px-2.5 py-1 rounded-lg font-semibold" style="background: var(${accentVar}); color: #0b0d10;">Done</button>` : `<button id="${esc(closeBtnId)}" type="button" aria-label="Close filters" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>`}
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Folders</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${preparedChips.map(fc => {
+              const on = fIds.includes(fc.id);
+              return `<button type="button" data-${esc(scopeAttr)}-folder="${esc(fc.id)}" aria-pressed="${on ? 'true' : 'false'}" class="px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5 max-w-full transition-colors" style="${on ? activeChipStyle : idleChipStyle}">
+                ${on ? '<span aria-hidden="true">✓</span>' : ''}
+                <span class="truncate max-w-[180px]">${esc(fc.name)}</span>
+                <span class="tabular-nums opacity-75">${fc.count}</span>
+              </button>`;
+            }).join('')}
+          </div>
+          ${unpFolders.length > 0 ? `
+            <div class="pt-1.5 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[10px] font-semibold uppercase tracking-wide" style="color: var(--tone-amber);">Unprepared Folders</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] border border-[var(--border)] tone-muted-badge">Not in Quiz / Recall</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${[{ id: ALL_UNPREPARED_ID, name: 'All Unprepared', count: allUnpCount }, ...unpFolders.map(uf => ({ id: uf.id, name: uf.name, count: getUnpreparedFolderWords(uf.id).length }))].map(uc => {
+                  const on = fIds.includes(uc.id);
+                  const unpStyle = on
+                    ? 'border-color: var(--tone-amber); background: color-mix(in srgb, var(--tone-amber) 14%, var(--card)); color: var(--tone-amber); font-weight: 600;'
+                    : idleChipStyle;
+                  return `<button type="button" data-${esc(scopeAttr)}-folder="${esc(uc.id)}" aria-pressed="${on ? 'true' : 'false'}" class="px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5 max-w-full transition-colors" style="${unpStyle}">
+                    ${on ? '<span aria-hidden="true">✓</span>' : ''}
+                    <span class="truncate max-w-[180px]">${esc(uc.name)}</span>
+                    <span class="tabular-nums opacity-75">${uc.count}</span>
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>` : ''}
+        </div>
+
+        <div class="pt-2 border-t border-[var(--border)] space-y-1.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Part of Speech</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-${esc(scopeAttr)}-pos="all" aria-pressed="${pSel.length === 0 ? 'true' : 'false'}" class="px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style="${pSel.length === 0 ? activeChipStyle : idleChipStyle}">
+              <span>All</span><span class="tabular-nums opacity-75">${wordsForPosCounts.length}</span>
+            </button>
+            ${shownPos.map(c => {
+              const on = pSel.includes(c.id);
+              return `<button type="button" data-${esc(scopeAttr)}-pos="${esc(c.id)}" aria-pressed="${on ? 'true' : 'false'}" class="px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style="${on ? activeChipStyle : idleChipStyle}">
+                <span>${esc(c.label)}</span><span class="tabular-nums opacity-75">${posCounts[c.id] || 0}</span>
+              </button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-[var(--border)] space-y-1.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Familiarity</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${thresholdFams.map(f => {
+              const on = fam === f.id;
+              return `<button type="button" data-${esc(scopeAttr)}-fam="${esc(f.id)}" aria-pressed="${on ? 'true' : 'false'}" class="px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style="${on ? activeChipStyle : idleChipStyle}">
+                <span>${esc(f.short)}</span><span class="tabular-nums opacity-75">${famCounts[f.id] || 0}</span>
+              </button>`;
+            }).join('')}
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${rangeFams.map(f => {
+              const on = fam === f.id;
+              return `<button type="button" data-${esc(scopeAttr)}-fam="${esc(f.id)}" aria-pressed="${on ? 'true' : 'false'}" class="px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5" style="${on ? activeChipStyle : idleChipStyle}">
+                <span>${esc(f.short)}</span><span class="tabular-nums opacity-75">${famCounts[f.id] || 0}</span>
+              </button>`;
+            }).join('')}
+          </div>
+        </div>
+      </div>`;
+    }
+
+    /* ================================================================
        QUIZ ENGINE (INLINE EXPLORER — Move Image 1 → Image 2!)
     ================================================================ */
     function buildQuestion(forceWordId = null, isPractice = false) {
       const qObj = isPractice ? practiceQuiz : quiz;
       const pf = getQuizFolderState(isPractice);
       if (!isPractice && forceWordId && isWordUnprepared(forceWordId)) forceWordId = null;
-      const pool = pf.active ? pf.words : getDeckWords(isPractice);
+      const posFilters = Array.isArray(qObj.posFilters) ? qObj.posFilters : [];
+      const famFilter = qObj.famFilter || 'all';
+      const basePool = pf.active ? pf.words : getDeckWords(isPractice);
+      const pool = filterWordsByStudyCriteria(basePool, { posIds: posFilters, famFilter });
       const all = isPractice ? getAllWords() : getPreparedWords();
       if (!forceWordId && pool.length === 0) {
         const emptyState = {
@@ -6808,6 +7094,9 @@
           correctExpanded: false,
           folderIds: pf.folderIds,
           folderPickerOpen: !!qObj.folderPickerOpen,
+          posFilters,
+          famFilter,
+          filterPanelOpen: !!qObj.filterPanelOpen,
           streakRestoredThisQ: false
         };
         if (isPractice) practiceQuiz = { ...emptyState, sessionCount: qObj.sessionCount || 0 };
@@ -6833,7 +7122,7 @@
       shuffle(all.filter(w => w.deck === word.deck)).forEach(add);
       shuffle(all).forEach(add);
       const dir = state.quizMode === 'mixed' ? ['en-zh', 'zh-en', 'en-def'][Math.floor(Math.random() * 3)] : state.quizMode;
-      const nextState = { ...qObj, word, direction: dir, options: shuffle([word, ...distractors]), wrongSelected: [], solved: false, firstTry: true, choicesHidden: state.recallFirst, expandedOptionIds: [], exploredIds: [], scheduledStepId: null, scheduledLabel: null, correctExpanded: false, folderIds: pf.folderIds, folderPickerOpen: !!qObj.folderPickerOpen, streakRestoredThisQ: false };
+      const nextState = { ...qObj, word, direction: dir, options: shuffle([word, ...distractors]), wrongSelected: [], solved: false, firstTry: true, choicesHidden: state.recallFirst, expandedOptionIds: [], exploredIds: [], scheduledStepId: null, scheduledLabel: null, correctExpanded: false, folderIds: pf.folderIds, folderPickerOpen: !!qObj.folderPickerOpen, posFilters, famFilter, filterPanelOpen: !!qObj.filterPanelOpen, streakRestoredThisQ: false };
       if (isPractice) practiceQuiz = { ...nextState, sessionCount: qObj.sessionCount || 0 };
       else quiz = nextState;
     }
@@ -7217,12 +7506,20 @@
       render();
     }
 
-    function initRecallSession(folderId = null) {
+    function initRecallSession(folderId = null, opts = {}) {
+      const preserve = !!opts.preserveFilters;
+      const posFilters = preserve ? [...(recall.posFilters || [])] : (Array.isArray(opts.posFilters) ? [...opts.posFilters] : []);
+      const famFilter = preserve ? (recall.famFilter || 'all') : (opts.famFilter || 'all');
+      const filterPanelOpen = preserve ? !!recall.filterPanelOpen : !!opts.filterPanelOpen;
+      let rawFolderIds = Array.isArray(opts.folderIds)
+        ? [...opts.folderIds]
+        : (folderId ? [folderId] : (preserve ? [...(recall.folderIds || [])] : []));
+      const validFolderIds = [...new Set(rawFolderIds)].filter(fid => fid === ALL_SAVED_ID || state.folders.some(f => f.id === fid));
+      const effectiveFolderId = validFolderIds.length === 1 ? validFolderIds[0] : null;
+      const hasFilters = validFolderIds.length > 0 || posFilters.length > 0 || famFilter !== 'all';
+
       let queue = [];
-      if (folderId) {
-        const raw = getFolderWords(folderId).filter(id => !isWordUnprepared(id));
-        queue = state.recallRandomize ? shuffle(raw) : [...raw];
-      } else {
+      if (!hasFilters) {
         const due = getDueIds(), all = getDeckWords(false);
         queue = [...due];
         if (queue.length < 5) {
@@ -7231,14 +7528,46 @@
           queue = [...queue, ...extra, ...fallback].slice(0, Math.min(8, all.length));
         }
         if (state.recallRandomize) queue = shuffle(queue);
+      } else {
+        let baseWords = [];
+        if (validFolderIds.length > 0) {
+          const idSet = new Set();
+          validFolderIds.forEach(fid => getFolderWords(fid).forEach(id => idSet.add(id)));
+          baseWords = [...idSet].map(id => getWordById(id)).filter(w => !!w && !isWordUnprepared(w));
+        } else {
+          baseWords = getDeckWords(false);
+        }
+        const filteredIds = filterWordsByStudyCriteria(baseWords, { posIds: posFilters, famFilter }).map(w => w.id);
+        if (state.recallRandomize) {
+          queue = shuffle(filteredIds);
+        } else if (validFolderIds.length > 0) {
+          queue = filteredIds;
+        } else {
+          const dueSet = new Set(getDueIds());
+          const dueIds = filteredIds.filter(id => dueSet.has(id));
+          const restIds = filteredIds.filter(id => !dueSet.has(id));
+          queue = [...dueIds, ...restIds];
+        }
       }
-      recall = { queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0, checkResult: null, matchedSyn: null, pluralMatch: false, acceptedOriginal: null, reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: folderId, customBatchIds: null, customBatchLabel: '', pendingAttempt: null };
+      recall = {
+        queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0,
+        checkResult: null, matchedSyn: null, pluralMatch: false, acceptedOriginal: null,
+        reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: effectiveFolderId,
+        folderIds: validFolderIds, posFilters, famFilter, filterPanelOpen,
+        customBatchIds: null, customBatchLabel: '', pendingAttempt: null
+      };
     }
 
     function initRecallSessionForIds(ids, label = 'Imported batch') {
       const validIds = [...new Set((Array.isArray(ids) ? ids : []).filter(id => id && getWordById(id) && !isWordUnprepared(id)))];
       const queue = state.recallRandomize ? shuffle(validIds) : [...validIds];
-      recall = { queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0, checkResult: null, matchedSyn: null, pluralMatch: false, acceptedOriginal: null, reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: null, customBatchIds: [...validIds], customBatchLabel: label, pendingAttempt: null };
+      recall = {
+        queue, currentId: queue[0] || null, revealed: false, typed: '', hintLevel: 0,
+        checkResult: null, matchedSyn: null, pluralMatch: false, acceptedOriginal: null,
+        reviewedCount: 0, sessionDone: queue.length === 0, folderFilterId: null,
+        folderIds: [], posFilters: [], famFilter: 'all', filterPanelOpen: false,
+        customBatchIds: [...validIds], customBatchLabel: label, pendingAttempt: null
+      };
     }
 
     function shuffleActiveRecallQueue() {
@@ -8495,17 +8824,19 @@
     function renderQuizView(isPractice = false) {
       let q = isPractice ? practiceQuiz : quiz;
       const pf = getQuizFolderState(isPractice);
-      if (pf.active) {
-        if (pf.words.length > 0 && (!q.word || !pf.words.some(pw => pw.id === q.word.id))) {
+      const posFilters = Array.isArray(q.posFilters) ? q.posFilters : [];
+      const famFilter = q.famFilter || 'all';
+      const hasExtraFilters = posFilters.length > 0 || famFilter !== 'all';
+      const basePool = pf.active ? pf.words : getDeckWords(isPractice);
+      const filteredPool = filterWordsByStudyCriteria(basePool, { posIds: posFilters, famFilter });
+      if (!q.solved) {
+        if (filteredPool.length > 0 && (!q.word || !filteredPool.some(pw => pw.id === q.word.id) || (!isPractice && isWordUnprepared(q.word.id)))) {
           buildQuestion(null, isPractice);
           q = isPractice ? practiceQuiz : quiz;
-        } else if (pf.words.length === 0 && q.word) {
+        } else if (filteredPool.length === 0 && q.word) {
           buildQuestion(null, isPractice);
           q = isPractice ? practiceQuiz : quiz;
         }
-      } else if (!q.word || !getWordById(q.word.id) || (!isPractice && isWordUnprepared(q.word.id))) {
-        buildQuestion(null, isPractice);
-        q = isPractice ? practiceQuiz : quiz;
       }
       const customOnlyCount = (state.customWords || []).filter(cw => cw && !cw.builtInOverride && (isPractice || !isWordUnprepared(cw))).length;
       const hasCustom = customOnlyCount > 0;
@@ -8634,6 +8965,29 @@
           </div>
         </div>` : '';
 
+      const studyFilterBtnCount = (posFilters.length ? 1 : 0) + (famFilter !== 'all' ? 1 : 0);
+      const quizStudyFilterBtnHtml = renderStudyFilterIconBtnHtml({
+        btnId: 'quizStudyFilterBtn',
+        panelId: 'quizStudyFilterPanel',
+        isOpen: !!q.filterPanelOpen,
+        activeCount: studyFilterBtnCount,
+        accentVar: isPractice ? '--tone-olive' : '--primary'
+      });
+      const quizStudyFilterPanelHtml = q.filterPanelOpen ? renderStudyFilterPanelHtml({
+        panelId: 'quizStudyFilterPanel',
+        closeBtnId: 'quizStudyFilterCloseBtn',
+        clearBtnId: 'quizStudyFilterClearBtn',
+        scopeAttr: 'qsf',
+        folderIds: pf.folderIds,
+        posFilters,
+        famFilter,
+        allowUnprepared: isPractice,
+        baseWordsForCounts: basePool,
+        matchedCount: filteredPool.length,
+        accentVar: isPractice ? '--tone-olive' : '--primary',
+        title: `${modeVerbTitle} Filters`
+      }) : '';
+
       const controlsBarHtml = `
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap items-center gap-1.5">
@@ -8651,13 +9005,15 @@
               <input id="recallFirstToggle" type="checkbox" ${state.recallFirst ? 'checked' : ''} class="accent-[var(--primary)]" />
               <span class="font-medium">Recall first</span>
             </label>
+            ${quizStudyFilterBtnHtml}
           </div>
         </div>
         ${quizFolderPanelHtml}
+        ${quizStudyFilterPanelHtml}
         ${quizFolderBannerHtml}
         ${practiceUnpreparedHomeBannerHtml}`;
 
-      if (pf.active && pf.words.length === 0) {
+      if (pf.active && pf.words.length === 0 && !hasExtraFilters) {
         return controlsBarHtml + `
           <section class="card-surface rounded-2xl p-6 text-center space-y-3 anim-enter">
             <p class="text-sm font-medium text-[var(--foreground)]">No words in <strong>${esc(pf.labels.join(', '))}</strong> yet.</p>
@@ -8666,6 +9022,19 @@
               <button id="quizEmptyChooseBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Choose other folders</button>
               <button id="quizExitFoldersBtn" type="button" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">${modeVerbTitle} All Decks</button>
               <button type="button" data-tab-switch="saved" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Open Saved Words</button>
+            </div>
+          </section>`;
+      }
+
+      if (filteredPool.length === 0 && (hasExtraFilters || pf.active)) {
+        const desc = describeActiveStudyFilters({ folderLabels: pf.labels, posFilters, famFilter });
+        return controlsBarHtml + `
+          <section id="quizEmptyFilterState" class="card-surface rounded-2xl p-6 text-center space-y-3 anim-enter">
+            <p class="text-sm font-semibold text-[var(--foreground)]">No words match your current filter</p>
+            ${desc ? `<p class="text-xs text-[var(--muted-foreground)]">${esc(desc)}</p>` : ''}
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button id="quizEmptyFilterAdjustBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Adjust Filters</button>
+              <button id="quizEmptyFilterClearBtn" type="button" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Clear Filters</button>
             </div>
           </section>`;
       }
@@ -11048,7 +11417,7 @@
             <div class="flex flex-wrap items-center gap-1.5">
               <button type="button" data-section-pick="wordwise" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)]">← Main WordWise</button>
               <button type="button" data-ext-dict="" data-return-detail="${esc(dictDetail || meta.label)}" class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold btn-tone btn-tone-dict">Dictionary →</button>
-              <button id="${esc(importToggleId)}" type="button" class="px-2.5 py-1.5 rounded-lg border text-xs font-medium btn-tone btn-tone-gemini">${importOpen ? 'Close Import ▲' : '+ Import from Gemini'}</button>
+              ${importToggleId ? `<button id="${esc(importToggleId)}" type="button" class="px-2.5 py-1.5 rounded-lg border text-xs font-medium btn-tone btn-tone-gemini">${importOpen ? 'Close Import ▲' : '+ Import from Gemini'}</button>` : ''}
               ${resetBtnId ? `<button id="${esc(resetBtnId)}" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Reset</button>` : ''}
             </div>
           </div>
@@ -12686,6 +13055,478 @@
     }
 
     /* ================================================================
+       SEPARATED SECTION: FILL IN THE BLANK (Vocabulary Cloze + Filters)
+    ================================================================ */
+    function getFillBlankPool() {
+      const pf = resolveFolderFilteredWords(fillBlankState.folderIds, true);
+      if (pf.folderIds.length !== (Array.isArray(fillBlankState.folderIds) ? fillBlankState.folderIds.length : 0)) {
+        fillBlankState.folderIds = pf.folderIds;
+      }
+      const baseWords = pf.active ? pf.words : getPreparedWords();
+      const words = filterWordsByStudyCriteria(baseWords, {
+        posIds: fillBlankState.posFilters,
+        famFilter: fillBlankState.famFilter
+      });
+      return { pf, baseWords, words };
+    }
+
+    function buildFillBlankDistractors(word, answer, seedOptions = [], before = '') {
+      const ans = String(answer || '').trim();
+      const ansIsPhrase = /\s/.test(ans);
+      const excluded = [];
+      const addExcl = (v) => { const s = String(v || '').trim(); if (s) excluded.push(s); };
+      addExcl(ans);
+      addExcl(word?.en);
+      getSynonymsForWord(word).forEach(s => addExcl(s?.word));
+      const isExcluded = (cand) => excluded.some(ex => isSpellingMatch(cand, ex));
+
+      const out = [];
+      const seen = new Set([ans.toLowerCase()]);
+      const addOpt = (raw) => {
+        if (out.length >= 4) return;
+        let c = String(raw || '').trim();
+        if (!c || seen.has(c.toLowerCase()) || isExcluded(c)) return;
+        const startsSentence = before.trim() === '' || /[.!?]\s*$/.test(before);
+        if (startsSentence && /^[A-Z]/.test(ans) && /^[a-z]/.test(c)) {
+          c = c[0].toUpperCase() + c.slice(1);
+        }
+        if (seen.has(c.toLowerCase())) return;
+        seen.add(c.toLowerCase());
+        out.push(c);
+      };
+      out.push(ans);
+
+      // 1. Seed options from curated practice items / buildPracticeFromExamples
+      (Array.isArray(seedOptions) ? seedOptions : []).forEach(addOpt);
+
+      // 2. Confusables & antonyms
+      if (Array.isArray(word?.confusables)) {
+        shuffle(word.confusables).forEach(cid => {
+          const cw = getWordById(cid);
+          if (cw && (/\s/.test(cw.en) === ansIsPhrase)) addOpt(cw.en);
+        });
+      }
+      const rd = word?.richDict || (word ? FULL_DICTIONARY[word.id] : null);
+      const antList = [];
+      if (Array.isArray(word?.customAntonyms)) word.customAntonyms.forEach(a => antList.push(typeof a === 'object' ? (a?.word || '') : a));
+      if (Array.isArray(rd?.antonyms)) rd.antonyms.forEach(a => antList.push(typeof a === 'object' ? (a?.word || '') : a));
+      shuffle(antList).forEach(a => {
+        const clean = String(a || '').replace(/\s*\([^)]*\)\s*/g, '').trim();
+        if (clean && (/\s/.test(clean) === ansIsPhrase)) addOpt(clean);
+      });
+
+      // 3. Distinct related word forms (great grammatical distractors for cloze!)
+      if (Array.isArray(rd?.wordForms)) {
+        shuffle(rd.wordForms).forEach(wf => {
+          const wft = String(wf?.word || '').split('/')[0].replace(/\s*\([^)]*\)\s*/g, '').trim();
+          if (wft && (/\s/.test(wft) === ansIsPhrase)) addOpt(wft);
+        });
+      }
+
+      // 4. Same POS bucket & shape words from app vocabulary
+      const targetPos = getWordPosBuckets(word)[0] || '';
+      const allWords = getAllWords().filter(x => x && x.id !== word?.id && (/\s/.test(x.en) === ansIsPhrase));
+      shuffle(allWords.filter(x => getWordPosBuckets(x)[0] === targetPos)).forEach(x => addOpt(x.en));
+      shuffle(allWords).forEach(x => addOpt(x.en));
+      return shuffle(out);
+    }
+
+    function buildFillBlankCandidatesForWord(w) {
+      if (!w) return [];
+      const rd = w.richDict || FULL_DICTIONARY[w.id] || null;
+      const fd = (w.richDict && FULL_DICTIONARY[w.id]) ? FULL_DICTIONARY[w.id] : null;
+      const cands = [];
+      const seenKey = new Set();
+      const pushCand = (c) => {
+        const ans = String(c?.answer || '').trim();
+        if (!ans) return;
+        const before = String(c?.before || '');
+        const after = String(c?.after || '');
+        const key = `${w.id}|${(before + '___' + after).trim().toLowerCase().slice(0, 120)}`;
+        if (seenKey.has(key)) return;
+        seenKey.add(key);
+        cands.push({
+          key,
+          before,
+          after,
+          answer: ans,
+          seedOptions: Array.isArray(c.options) ? c.options : [],
+          sentenceZh: String(c.sentenceZh || '').trim(),
+          explain: String(c.explain || w.def || '').trim(),
+          source: c.source || 'example'
+        });
+      };
+
+      // Priority 1: Curated / Gemini practice exercises
+      [rd?.practice, fd?.practice].forEach(arr => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach(p => {
+          if (p && p.answer && (p.before || p.after)) {
+            pushCand({
+              before: p.before || '',
+              after: p.after || '',
+              answer: p.answer,
+              options: p.options || [],
+              sentenceZh: p.zhTW || '',
+              explain: p.explain || w.def || '',
+              source: 'practice'
+            });
+          }
+        });
+      });
+
+      // Priority 2: Sample sentences turned into cloze blanks
+      const exObjs = [];
+      const seenEx = new Set();
+      const addEx = (en, zhText = '') => {
+        const cleanEn = String(en || '').trim();
+        if (!cleanEn) return;
+        const k = cleanEn.toLowerCase();
+        if (seenEx.has(k)) return;
+        seenEx.add(k);
+        exObjs.push({ en: cleanEn, zhTW: String(zhText || '').trim() });
+      };
+      addEx(w.ex, w.exZhTW || '');
+      [rd?.sampleGroups, fd?.sampleGroups].forEach(groups => {
+        if (!Array.isArray(groups)) return;
+        groups.forEach(g => (Array.isArray(g?.items) ? g.items : []).forEach(it => addEx(it?.en, it?.zhTW || '')));
+      });
+      if (exObjs.length) {
+        const extraForms = [];
+        [rd?.wordForms, fd?.wordForms].forEach(arr => {
+          if (Array.isArray(arr)) arr.forEach(wf => { if (wf?.word) extraForms.push(wf.word); });
+        });
+        [rd?.tenses, fd?.tenses].forEach(arr => {
+          if (Array.isArray(arr)) arr.forEach(tn => { if (tn?.form) extraForms.push(tn.form); });
+        });
+        const antWords = [
+          ...(Array.isArray(w.customAntonyms) ? w.customAntonyms : []),
+          ...(Array.isArray(rd?.antonyms) ? rd.antonyms : [])
+        ];
+        const generated = buildPracticeFromExamples(
+          w.en, exObjs.map(x => x.en), [], antWords, w.def, w.pos, 4, extraForms
+        );
+        generated.forEach(g => {
+          const reconstructed = (g.before + g.answer + g.after).trim().toLowerCase();
+          const matchedEx = exObjs.find(x => x.en.trim().toLowerCase() === reconstructed);
+          pushCand({
+            before: g.before,
+            after: g.after,
+            answer: g.answer,
+            options: g.options || [],
+            sentenceZh: matchedEx?.zhTW || '',
+            explain: g.explain || w.def || '',
+            source: 'example'
+          });
+        });
+      }
+
+      // Priority 3: Graceful definition-cloze fallback for bare custom words
+      if (!cands.length) {
+        const cue = w.def && !w.def.startsWith('Custom vocabulary entry') ? w.def : zh(w);
+        pushCand({
+          before: `The word meaning “${cue}” is `,
+          after: '.',
+          answer: w.en,
+          options: [],
+          sentenceZh: zh(w),
+          explain: w.def || zh(w),
+          source: 'definition'
+        });
+      }
+      return cands;
+    }
+
+    function buildFillBlankQuestion(forceWordId = null) {
+      const { words } = getFillBlankPool();
+      fillBlankState.selectedOpt = null;
+      fillBlankState.typed = '';
+      fillBlankState.checked = false;
+      fillBlankState.isCorrect = false;
+      fillBlankState.acceptedOverride = false;
+      fillBlankState.altSpelling = false;
+      fillBlankState.pluralMatch = false;
+      fillBlankState.hintLevel = 0;
+      fillBlankState.showZhHint = false;
+
+      if (!words.length) {
+        fillBlankState.question = null;
+        return;
+      }
+      let word = forceWordId ? words.find(x => x.id === forceWordId) : null;
+      if (!word) {
+        const recentCap = Math.min(8, Math.max(0, words.length - 1));
+        const recentWin = recentCap > 0 ? fillBlankState.recentWordIds.slice(-recentCap) : [];
+        const cands = recentWin.length ? words.filter(x => !recentWin.includes(x.id)) : words;
+        const pick = cands.length ? cands : words;
+        const dueSet = new Set(getDueIds());
+        const weighted = [];
+        pick.forEach(x => {
+          const wt = dueSet.has(x.id) ? 3 : (getWordFamiliarityScore(x.id) < 50 ? 2 : 1);
+          for (let i = 0; i < wt; i++) weighted.push(x);
+        });
+        word = weighted[Math.floor(Math.random() * weighted.length)] || words[0];
+      }
+      const cands = buildFillBlankCandidatesForWord(word);
+      const freshCands = cands.filter(c => !fillBlankState.recentKeys.slice(-8).includes(c.key));
+      const poolCands = freshCands.length ? freshCands : cands;
+      const chosen = poolCands[Math.floor(Math.random() * poolCands.length)] || cands[0];
+      const options = buildFillBlankDistractors(word, chosen.answer, chosen.seedOptions, chosen.before);
+      fillBlankState.recentWordIds = [...fillBlankState.recentWordIds.slice(-10), word.id];
+      fillBlankState.recentKeys = [...fillBlankState.recentKeys.slice(-12), chosen.key];
+      fillBlankState.question = {
+        key: chosen.key,
+        wordId: word.id,
+        word,
+        before: chosen.before,
+        after: chosen.after,
+        answer: chosen.answer,
+        options,
+        sentenceZh: chosen.sentenceZh,
+        explain: chosen.explain,
+        source: chosen.source,
+        fullSentence: `${chosen.before}${chosen.answer}${chosen.after}`.trim()
+      };
+    }
+
+    function selectFillBlankMcq(optVal) {
+      const q = fillBlankState.question;
+      if (!q || fillBlankState.checked) return;
+      const ok = isSpellingMatch(optVal, q.answer);
+      fillBlankState.selectedOpt = optVal;
+      fillBlankState.checked = true;
+      fillBlankState.isCorrect = ok;
+      fillBlankState.sessionTotal += 1;
+      if (ok) { fillBlankState.sessionCorrect += 1; fillBlankState.sessionStreak += 1; }
+      else { fillBlankState.sessionStreak = 0; }
+      extRecordAttempt('fillBlank', q.key, ok);
+      render();
+    }
+
+    function checkFillBlankTyped(rawVal) {
+      const q = fillBlankState.question;
+      if (!q || fillBlankState.checked) return;
+      const val = String(rawVal || '').trim();
+      fillBlankState.typed = rawVal;
+      const guess = normalizeGuess(val);
+      const target = normalizeGuess(q.answer);
+      const head = normalizeGuess(q.word?.en || '');
+      let ok = false;
+      let altSp = false;
+      let pluralOk = false;
+      if (guess) {
+        if (guess === target || isSpellingMatch(guess, target)) {
+          ok = true;
+          altSp = (guess !== target);
+        } else if (head && (guess === head || isSpellingMatch(guess, head))) {
+          ok = true;
+          altSp = (guess !== head);
+        } else if (!isWordPluralOnly(q.word) && (isPluralFormOf(guess, target) || (head && isPluralFormOf(guess, head)))) {
+          ok = true;
+          pluralOk = true;
+        }
+      }
+      fillBlankState.checked = true;
+      fillBlankState.isCorrect = ok;
+      fillBlankState.altSpelling = altSp;
+      fillBlankState.pluralMatch = pluralOk;
+      fillBlankState.sessionTotal += 1;
+      if (ok) { fillBlankState.sessionCorrect += 1; fillBlankState.sessionStreak += 1; }
+      else { fillBlankState.sessionStreak = 0; }
+      extRecordAttempt('fillBlank', q.key, ok);
+      render();
+    }
+
+    function acceptFillBlankTyped() {
+      if (!fillBlankState.checked || fillBlankState.isCorrect || fillBlankState.acceptedOverride) return;
+      fillBlankState.acceptedOverride = true;
+      fillBlankState.isCorrect = true;
+      fillBlankState.sessionCorrect += 1;
+      fillBlankState.sessionStreak += 1;
+      extReverseMissToCorrect('fillBlank');
+      showToast('Counted as correct ✓');
+      render();
+    }
+
+    function renderFillBlankView() {
+      const { pf, baseWords, words } = getFillBlankPool();
+      if (!fillBlankState.checked) {
+        if (words.length > 0 && (!fillBlankState.question || !words.some(w => w.id === fillBlankState.question.wordId))) {
+          buildFillBlankQuestion();
+        } else if (words.length === 0 && fillBlankState.question) {
+          fillBlankState.question = null;
+        }
+      }
+
+      const bucket = state.extStudy?.fillBlank || { completedIds: [], correct: 0, total: 0 };
+      const accPct = bucket.total > 0 ? Math.round((bucket.correct / bucket.total) * 100) : null;
+      const statsText = bucket.total > 0
+        ? `${bucket.correct}/${bucket.total} correct (${accPct}%)`
+        : `${words.length} matching word${words.length === 1 ? '' : 's'}`;
+      const headerHtml = renderExtSectionHeader({
+        sectionId: 'fillBlank',
+        statsText,
+        completedCount: bucket.completedIds?.length || 0,
+        totalItems: words.length,
+        resetBtnId: 'fbResetStatsBtn',
+        dictDetail: 'Fill in the Blank'
+      });
+
+      const fIds = pf.folderIds;
+      const pSel = Array.isArray(fillBlankState.posFilters) ? fillBlankState.posFilters : [];
+      const fam = fillBlankState.famFilter || 'all';
+      const activeCount = (fIds.length ? 1 : 0) + (pSel.length ? 1 : 0) + (fam !== 'all' ? 1 : 0);
+
+      const filterBarHtml = `
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="inline-flex gap-1 p-0.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+            <button type="button" data-fb-mode="mcq" class="px-2.5 py-1.5 rounded-md font-medium ${fillBlankState.inputMode === 'mcq' ? 'tone-primary-soft' : 'text-[var(--muted-foreground)]'}">Multiple Choice</button>
+            <button type="button" data-fb-mode="type" class="px-2.5 py-1.5 rounded-md font-medium ${fillBlankState.inputMode === 'type' ? 'tone-primary-soft' : 'text-[var(--muted-foreground)]'}">Type Answer</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] tabular-nums text-[var(--muted-foreground)]">Pool: <strong class="text-[var(--foreground)]">${words.length}</strong></span>
+            ${activeCount > 0 ? `<button id="fbQuickClearBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-medium">Clear</button>` : ''}
+            <button id="fbToggleFilterBtn" type="button" aria-expanded="${fillBlankState.filterPanelOpen ? 'true' : 'false'}" aria-controls="fbFilterPanel"
+              class="px-2.5 py-1.5 rounded-lg border font-semibold inline-flex items-center gap-1.5"
+              style="${(fillBlankState.filterPanelOpen || activeCount > 0) ? 'border-color: color-mix(in srgb, var(--tone-sky) 54%, var(--border)); background: color-mix(in srgb, var(--tone-sky) 14%, var(--card)); color: var(--tone-sky);' : 'border-color: var(--border); background: var(--card); color: var(--foreground);'}">
+              <span>${fillBlankState.filterPanelOpen ? 'Hide Filters ▴' : `Filters${activeCount > 0 ? ` (${activeCount})` : ''} ▾`}</span>
+            </button>
+          </div>
+        </div>
+        ${fillBlankState.filterPanelOpen ? renderStudyFilterPanelHtml({
+          panelId: 'fbFilterPanel',
+          closeBtnId: 'fbFilterCloseBtn',
+          clearBtnId: 'fbFilterClearBtn',
+          scopeAttr: 'fb',
+          folderIds: fIds,
+          posFilters: pSel,
+          famFilter: fam,
+          allowUnprepared: true,
+          baseWordsForCounts: baseWords,
+          matchedCount: words.length,
+          accentVar: '--tone-sky',
+          title: 'Choose Folders, Part of Speech & Familiarity'
+        }) : ''}`;
+
+      const q = fillBlankState.question;
+      if (!q || !q.word) {
+        const desc = describeActiveStudyFilters({ folderLabels: pf.labels, posFilters: pSel, famFilter: fam });
+        return `${headerHtml}${filterBarHtml}
+          <section id="fbEmptyState" class="card-surface rounded-2xl p-6 text-center space-y-3 anim-enter">
+            <p class="text-sm font-semibold text-[var(--foreground)]">No words match your selected filters</p>
+            ${desc ? `<p class="text-xs text-[var(--muted-foreground)]">${esc(desc)}</p>` : ''}
+            <p class="text-xs text-[var(--muted-foreground)]">Try broadening the familiarity range, selecting another Part of Speech, or switching folders.</p>
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button id="fbEmptyClearBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold" style="background: var(--tone-sky); color: #0b0d10;">Clear All Filters</button>
+            </div>
+          </section>`;
+      }
+
+      const w = q.word;
+      const famScore = getWordFamiliarityScore(w.id);
+      const wordIsUnp = isWordUnprepared(w);
+      const blankSlotHtml = fillBlankState.checked
+        ? `<span class="inline-block px-2.5 py-0.5 mx-0.5 rounded-lg border font-semibold ${fillBlankState.isCorrect ? 'tone-success tone-success-text' : 'tone-error tone-error-text'}">${esc(q.answer)}</span>`
+        : `<span class="inline-block min-w-[78px] px-2.5 py-0.5 mx-0.5 rounded-lg border-2 border-dashed text-center font-mono text-xs sm:text-sm" style="border-color: color-mix(in srgb, var(--tone-sky) 60%, var(--border)); background: color-mix(in srgb, var(--tone-sky) 10%, var(--background)); color: var(--tone-sky);">______</span>`;
+
+      const answerControlsHtml = fillBlankState.inputMode === 'mcq'
+        ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${q.options.map((opt, idx) => {
+              const isAns = isSpellingMatch(opt, q.answer);
+              const isPicked = fillBlankState.selectedOpt === opt;
+              let cls = 'choice-btn border-[var(--border)] bg-[var(--background)]';
+              if (fillBlankState.checked) {
+                if (isAns) cls = 'tone-success';
+                else if (isPicked && !isAns) cls = 'tone-error';
+                else cls = 'border-[var(--border)] bg-[var(--background)] opacity-60';
+              }
+              return `<button type="button" data-fb-opt="${esc(opt)}" ${fillBlankState.checked ? 'disabled' : ''}
+                class="w-full px-3.5 py-2.5 rounded-xl border text-left text-sm font-medium flex items-center gap-2.5 ${cls}">
+                <span class="kbd shrink-0">${idx + 1}</span>
+                <span class="min-w-0 break-words">${esc(opt)}</span>
+              </button>`;
+            }).join('')}
+          </div>`
+        : (!fillBlankState.checked ? `
+          <form id="fbTypeForm" class="space-y-2.5">
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="fbTypeInput" type="text" value="${esc(fillBlankState.typed)}" autocomplete="off" spellcheck="false"
+                placeholder="Type the missing word or phrase..."
+                class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-sm sm:text-base" />
+              <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold shrink-0" style="background: var(--tone-sky); color: #0b0d10;">Check</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <button id="fbHintBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">${fillBlankState.hintLevel === 0 ? 'Show letter hint' : (fillBlankState.hintLevel === 1 ? 'More hint' : 'Hint shown')}</button>
+              <button id="fbRevealBtn" type="button" class="px-2.5 py-1 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Reveal answer</button>
+            </div>
+          </form>` : '');
+
+      const feedbackHtml = fillBlankState.checked ? `
+        <div class="space-y-3 pt-1">
+          <div class="rounded-xl border ${fillBlankState.isCorrect ? 'tone-success' : 'tone-error'} px-3.5 py-2.5 text-sm flex flex-wrap items-center justify-between gap-2">
+            <span class="font-semibold ${fillBlankState.isCorrect ? 'tone-success-text' : 'tone-error-text'}">
+              ${fillBlankState.acceptedOverride
+                ? `✓ Accepted as correct — answer: “${esc(q.answer)}”`
+                : (fillBlankState.isCorrect
+                  ? `✓ Correct${fillBlankState.pluralMatch ? ' (plural form accepted)' : (fillBlankState.altSpelling ? ' (US/UK spelling accepted)' : '')}: “${esc(q.answer)}”`
+                  : `✗ Answer: “${esc(q.answer)}”${fillBlankState.typed ? ` (you typed: “${esc(fillBlankState.typed.trim())}”)` : ''}`)}
+            </span>
+            ${(!fillBlankState.isCorrect && fillBlankState.inputMode === 'type') ? renderAcceptBtnHtml('fbAcceptBtn', 'Accept') : ''}
+          </div>
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-2 text-xs sm:text-sm">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-base font-semibold text-[var(--foreground)]">${esc(w.en)}</span>
+              ${pluralOnlyBadgeHtml(w)}
+              <span class="text-[var(--muted-foreground)]">${esc(zh(w))}</span>
+            </div>
+            ${w.def ? `<p class="text-xs text-[var(--foreground)]">${esc(w.def)}</p>` : ''}
+            ${q.sentenceZh ? `<p class="text-xs text-[var(--muted-foreground)]">${esc(q.sentenceZh)}</p>` : ''}
+            ${q.explain && q.explain !== w.def ? `<p class="text-xs text-[var(--muted-foreground)]">${esc(q.explain)}</p>` : ''}
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${speakBtnHtml(w.en, 'Word')}
+              ${q.source !== 'definition' ? speakBtnHtml(q.fullSentence, 'Sentence') : ''}
+              <button type="button" data-ext-dict="${esc(w.en)}" data-return-anchor="fbQuestionCard" data-return-detail="Fill in the Blank" class="px-2.5 py-1 rounded-lg border text-xs font-semibold btn-tone btn-tone-dict">Dictionary →</button>
+              ${folderBtnHtml(w.id)}
+              ${!wordIsUnp ? `<button type="button" data-save-recall="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-recall">+ Recall</button>` : ''}
+              ${geminiBtnHtml(w.en, 'Ask Gemini')}
+            </div>
+            <button id="fbNextBtn" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold hover:opacity-90 ml-auto" style="background: var(--primary); color: var(--primary-foreground);">Next Blank →</button>
+          </div>
+        </div>` : '';
+
+      return `${headerHtml}${filterBarHtml}
+        <section id="fbQuestionCard" class="card-surface rounded-2xl p-4 sm:p-6 space-y-4 anim-enter">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-md tone-muted-badge font-medium">${esc(w.pos || 'word')}</span>
+              <span class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] tabular-nums font-medium">Familiarity: ${famScore}%</span>
+              ${w.level && w.level !== 'Custom' ? `<span class="px-2 py-0.5 rounded-md tone-muted-badge font-medium">${esc(w.level)}</span>` : ''}
+              ${pluralOnlyBadgeHtml(w, true)}
+              ${wordIsUnp ? `<span class="px-2 py-0.5 rounded-md border text-[11px] font-semibold" style="border-color: color-mix(in srgb, var(--tone-amber) 45%, var(--border)); background: color-mix(in srgb, var(--tone-amber) 12%, var(--card)); color: var(--tone-amber);">Unprepared</span>` : ''}
+            </div>
+            <div class="flex items-center gap-2 text-[var(--muted-foreground)] tabular-nums">
+              <span>Session: <strong class="text-[var(--foreground)]">${fillBlankState.sessionCorrect}/${fillBlankState.sessionTotal}</strong></span>
+              ${fillBlankState.sessionStreak > 0 ? `<span style="color: var(--tone-sky);">Streak: ${fillBlankState.sessionStreak}</span>` : ''}
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 sm:p-5 space-y-3">
+            <div class="text-base sm:text-lg leading-relaxed font-medium text-[var(--foreground)]">${esc(q.before)}${blankSlotHtml}${esc(q.after)}</div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <button id="fbZhHintBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--tone-sky)] font-medium">${fillBlankState.showZhHint ? 'Hide Chinese Hint' : 'Show Chinese Hint'}</button>
+              ${fillBlankState.inputMode === 'type' && fillBlankState.hintLevel > 0 && !fillBlankState.checked ? `<span class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-mono">${esc(buildHintText(q.answer, fillBlankState.hintLevel))}</span>` : ''}
+            </div>
+            ${fillBlankState.showZhHint ? `<p class="text-xs sm:text-sm text-[var(--muted-foreground)] pt-1 border-t border-[var(--border)]">${esc(q.sentenceZh || zh(w))}</p>` : ''}
+          </div>
+
+          ${answerControlsHtml}
+          ${feedbackHtml}
+        </section>`;
+    }
+
+    /* ================================================================
        SEPARATED SECTION 4: ENGLISH PAPER 4 SAMPLES & EXERCISES (HKDSE Speaking)
     ================================================================ */
     const PAPER4_GEMINI_PROMPT = `Generate a HKDSE English Paper 4 Speaking practice topic and return ONLY a raw, strictly valid JSON array (no markdown fences, no trailing commas, no commentary). Give each item a unique descriptive "id" (e.g., "p4_custom_1", "p4_custom_2", with a distinct suffix per item). Each item: { "id": "p4_custom_1", "title": "...", "level": "L5+", "partA": { "stimulus": "...", "task": "...", "bulletPoints": ["..."], "sampleTurns": [{ "role": "Candidate A", "move": "Opening", "text": "..." }], "keyWords": ["..."] }, "partB": [{ "level": "L5", "question": "...", "outline": { "point": "...", "explanation": "...", "example": "...", "link": "..." }, "sampleAnswer": "...", "keyWords": ["..."] }] }. Use clear English for samples.`;
@@ -13012,18 +13853,53 @@
        VIEW 2: ACTIVE RECALL (7 Schedules, Synonyms, Audio, Ask Gemini)
     ================================================================ */
     function renderRecallView() {
-      if (!recall.currentId && !recall.sessionDone) initRecallSession(recall.folderFilterId);
+      if (!recall.currentId && !recall.sessionDone) initRecallSession(recall.folderFilterId, { preserveFilters: true });
       const dueCount = getDueIds().length;
       const w = recall.currentId ? getWordById(recall.currentId) : null;
-      const activeBatchLabel = recall.folderFilterId
-        ? getFolderName(recall.folderFilterId)
-        : (recall.customBatchIds?.length ? (recall.customBatchLabel || 'Imported batch') : '');
+      const recallFolderIds = Array.isArray(recall.folderIds) && recall.folderIds.length
+        ? recall.folderIds
+        : (recall.folderFilterId ? [recall.folderFilterId] : []);
+      const recallPosFilters = Array.isArray(recall.posFilters) ? recall.posFilters : [];
+      const recallFamFilter = recall.famFilter || 'all';
+      const hasRecallFilters = recallFolderIds.length > 0 || recallPosFilters.length > 0 || recallFamFilter !== 'all';
+      const activeBatchLabel = recallFolderIds.length > 1
+        ? recallFolderIds.map(getFolderName).join(', ')
+        : (recallFolderIds.length === 1
+          ? getFolderName(recallFolderIds[0])
+          : (recall.customBatchIds?.length ? (recall.customBatchLabel || 'Imported batch') : ''));
       const isBatchMode = !!activeBatchLabel;
       const folderChip = isBatchMode ? `
         <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl border tone-primary-soft text-xs">
-          <span>${recall.folderFilterId ? 'Practicing folder' : 'Practicing batch'}: <strong>${esc(activeBatchLabel)}</strong> (${recall.queue.length} remaining)</span>
-          <button id="exitFolderRecallBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium">${recall.folderFilterId ? 'Exit folder mode' : 'Exit batch mode'}</button>
+          <span>${recallFolderIds.length > 0 ? (recallFolderIds.length > 1 ? 'Recalling folders' : 'Practicing folder') : 'Practicing batch'}: <strong>${esc(activeBatchLabel)}</strong> (${recall.queue.length} remaining)</span>
+          <button id="exitFolderRecallBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium">${recallFolderIds.length > 0 ? 'Exit folder mode' : 'Exit batch mode'}</button>
         </div>` : '';
+
+      const recallFilterBaseWords = recallFolderIds.length > 0
+        ? [...new Set(recallFolderIds.flatMap(fid => getFolderWords(fid)))].map(id => getWordById(id)).filter(x => !!x && !isWordUnprepared(x))
+        : getDeckWords(false);
+      const recallFilteredCount = filterWordsByStudyCriteria(recallFilterBaseWords, { posIds: recallPosFilters, famFilter: recallFamFilter }).length;
+      const recallFilterActiveCount = (recallFolderIds.length ? 1 : 0) + (recallPosFilters.length ? 1 : 0) + (recallFamFilter !== 'all' ? 1 : 0);
+      const recallFilterBtnHtml = renderStudyFilterIconBtnHtml({
+        btnId: 'recallStudyFilterBtn',
+        panelId: 'recallStudyFilterPanel',
+        isOpen: !!recall.filterPanelOpen,
+        activeCount: recallFilterActiveCount,
+        accentVar: '--tone-amber'
+      });
+      const recallFilterPanelHtml = recall.filterPanelOpen ? renderStudyFilterPanelHtml({
+        panelId: 'recallStudyFilterPanel',
+        closeBtnId: 'recallStudyFilterCloseBtn',
+        clearBtnId: 'recallStudyFilterClearBtn',
+        scopeAttr: 'rsf',
+        folderIds: recallFolderIds,
+        posFilters: recallPosFilters,
+        famFilter: recallFamFilter,
+        allowUnprepared: false,
+        baseWordsForCounts: recallFilterBaseWords,
+        matchedCount: recallFilteredCount,
+        accentVar: '--tone-amber',
+        title: 'Active Recall Filters'
+      }) : '';
 
       const totalInSession = recall.reviewedCount + recall.queue.length;
       const pctDone = totalInSession > 0 ? Math.round((recall.reviewedCount / totalInSession) * 100) : 0;
@@ -13043,11 +13919,15 @@
             </button>
             ${recall.queue.length > 1 ? `<button id="recallShuffleNowBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)]" title="Shuffle remaining cards now">↻ Shuffle</button>` : ''}
           </div>
-          <div class="text-[var(--muted-foreground)] tabular-nums">
-            Due: <strong class="text-[var(--foreground)]">${dueCount}</strong> · Left: <strong class="text-[var(--foreground)]">${recall.queue.length}</strong>
-            ${state.stats.synonymHits > 0 ? ` · Synonyms: <strong style="color: var(--primary);">${state.stats.synonymHits}</strong>` : ''}
+          <div class="flex items-center gap-2">
+            <div class="text-[var(--muted-foreground)] tabular-nums">
+              Due: <strong class="text-[var(--foreground)]">${dueCount}</strong> · Left: <strong class="text-[var(--foreground)]">${recall.queue.length}</strong>
+              ${state.stats.synonymHits > 0 ? ` · Synonyms: <strong style="color: var(--primary);">${state.stats.synonymHits}</strong>` : ''}
+            </div>
+            ${recallFilterBtnHtml}
           </div>
         </div>
+        ${recallFilterPanelHtml}
         ${totalInSession > 0 ? `<div class="space-y-1">
           <div class="progress-track"><div class="progress-fill" style="width: ${pctDone}%;"></div></div>
         </div>` : ''}`;
@@ -13115,6 +13995,20 @@
               ${state.hideBuiltInWords ? `<button type="button" data-restore-builtin-words="1" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-sm font-medium hover:border-[var(--primary)]">Restore Built-in Words</button>` : ''}
             </div>
           </section>`;
+      }
+
+      if ((recall.sessionDone || !w) && hasRecallFilters && recall.reviewedCount === 0 && recall.queue.length === 0) {
+        const desc = describeActiveStudyFilters({ folderLabels: recallFolderIds.map(getFolderName), posFilters: recallPosFilters, famFilter: recallFamFilter });
+        return `${topControls}
+          <section id="recallEmptyFilterState" class="card-surface rounded-2xl p-6 text-center space-y-3 anim-enter">
+            <h2 class="text-base font-semibold text-[var(--foreground)]">No prepared words match your current Active Recall filters</h2>
+            ${desc ? `<p class="text-xs text-[var(--muted-foreground)]">${esc(desc)}</p>` : ''}
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button id="recallEmptyFilterAdjustBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Adjust Filters</button>
+              <button id="recallEmptyFilterClearBtn" type="button" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:border-[var(--primary)]">Clear Filters</button>
+            </div>
+          </section>
+          ${recallHistoryHtml}`;
       }
 
       if (recall.sessionDone || !w) {
@@ -13511,9 +14405,10 @@
        VIEW 5: DICTIONARY (Free lookup for ANY word, saved or not!)
     ================================================================ */
     const GEMINI_SCAN_PROMPT =
-      'Extract ALL English vocabulary words and phrases from this image (or list). Output EVERY word in full — do NOT skip words, summarize, or write "etc.".\n' +
+      'Extract ALL valid English vocabulary words and phrases from this image (or list). Output EVERY identifiable word in full — do NOT summarize or write "etc.".\n' +
       'Format rules (follow strictly to avoid disjointed or broken output):\n' +
       '- Use this exact plain readable Markdown format for each word: NO JSON, NO code fences (```), NO Markdown headings (#, ##, ###), NO numbering like "1." or "Word 1:", and NO intro/outro commentary (do NOT write "Sure!", "Here is...", or extra notes).\n' +
+      '- Auto-correct spelling typos in the user\'s prompt, list, or image (e.g., "acomodate" → "accommodate", "complimentry" → "complimentary", "feaseble" → "feasible") and generate the entry for the corrected English word. If an item is too garbled or ambiguous and you genuinely cannot figure out what the original English word is, skip it directly — do NOT guess nonsense, ask clarifying questions, or output placeholder/error notes.\n' +
       '- ALWAYS start every English vocabulary headword with a lowercase letter (non-capitalized start), e.g., "complimentary" (NOT "Complimentary"), "notoriously" (NOT "Notoriously"), "take advantage of" (NOT "Take advantage of").\n' +
       '- ALWAYS use the SINGULAR base form for nouns (and base/infinitive form for verbs), even if the source image/list shows a plural or inflected form — e.g., "stakeholder" (NOT "stakeholders"), "repercussion" (NOT "repercussions"), "criterion" (NOT "criteria"), "incentive" (NOT "incentives").\n' +
       '- ONLY keep a plural headword when the word ONLY has a plural form (pluralia tantum / plural-only noun, e.g., "outskirts", "premises", "whereabouts", "belongings", "surroundings", "scissors", "credentials"). Whenever a word is plural-only, ALWAYS write "Part of Speech: Noun (plural only)" so WordWise reminds the user.\n' +
@@ -15663,7 +16558,7 @@
       const target = normalizeVocabHeadword(word);
       const idx = GEMINI_SCAN_PROMPT.indexOf('Template for EACH word:');
       const template = idx >= 0 ? GEMINI_SCAN_PROMPT.slice(idx) : GEMINI_SCAN_PROMPT;
-      return `Provide the complete vocabulary study guide for the English word/phrase "${target}" in this exact readable Markdown format (NO JSON, NO code fences (\`\`\`), NO # / ## / ### headings, NO bold (**) around metadata labels, NO intro/outro commentary, NO --- horizontal rules, and omit "=== NEXT WORD ===" since this is a single word). Use Traditional Chinese written form (書面語) only. ALWAYS start the vocabulary headword with a lowercase letter (e.g., "complimentary" (NOT "Complimentary"), "notoriously", "take advantage of") — never capitalize the first letter unless it is an acronym. ALWAYS use the SINGULAR base form for nouns (and base/infinitive form for verbs), e.g., "stakeholder" (NOT "stakeholders"), "criterion" (NOT "criteria") — ONLY keep a plural headword if the word ONLY has a plural form (e.g., "outskirts", "premises", "whereabouts", "scissors"), and if so explicitly write "Part of Speech: Noun (plural only)". Keep the first line on ONE single line with standard ASCII outer parentheses and NO nested parentheses inside (use "；" or "/" instead, e.g., notoriously (眾所周知地；用於負面事物 / 臭名昭著地)). Keep Pronunciation:, Part of Speech:, English Level:, and Formality Level: each on ONE single plain line with NO bullet prefix, NO bold (**), and NO mid-line line breaks. Always follow the EXACT fixed section order below, never split one entry across separate blocks, keep every Markdown table row on ONE single line with header + |---|---| separator, and finish the entry completely through Practice Exercise (練習). Always include the UK IPA pronunciation with stress marks and syllable dots (e.g., Pronunciation: /ˈsteɪkˌhəʊl.dər/), CEFR English Level (A1–C2), Related Word Forms (v., n., adj., adv., etc.), Different Tenses whenever the word is or can be used as a verb, Common Collocations, and Common Mistakes. Strictly separate Meaning, Sample Sentence Topics, and Sample Sentences: put ONLY concise definitions under Meaning:, leave one blank line before "Sample Sentences", write each usage group on its own NON-bullet line starting with "Topic: " (never put examples on the Topic: line), and put each sample sentence on a "* " line followed by its Chinese translation in ASCII parentheses "(...)" on the next line with NO bullet. In Practice Exercise (練習), always write the correct answer inline right before the parenthesised choices (e.g., * The city is notoriously (notorious / notoriously) crowded.) — do NOT use _____ blanks or a separate answer key.\n\n${template}`;
+      return `Provide the complete vocabulary study guide for the English word/phrase "${target}" in this exact readable Markdown format (NO JSON, NO code fences (\`\`\`), NO # / ## / ### headings, NO bold (**) around metadata labels, NO intro/outro commentary, NO --- horizontal rules, and omit "=== NEXT WORD ===" since this is a single word). If "${target}" contains a spelling typo, auto-correct it to the intended English word/phrase first and generate the guide for the corrected word; if you genuinely cannot figure out what the original word is, skip it directly and output nothing (do NOT guess nonsense or add error commentary). Use Traditional Chinese written form (書面語) only. ALWAYS start the vocabulary headword with a lowercase letter (e.g., "complimentary" (NOT "Complimentary"), "notoriously", "take advantage of") — never capitalize the first letter unless it is an acronym. ALWAYS use the SINGULAR base form for nouns (and base/infinitive form for verbs), e.g., "stakeholder" (NOT "stakeholders"), "criterion" (NOT "criteria") — ONLY keep a plural headword if the word ONLY has a plural form (e.g., "outskirts", "premises", "whereabouts", "scissors"), and if so explicitly write "Part of Speech: Noun (plural only)". Keep the first line on ONE single line with standard ASCII outer parentheses and NO nested parentheses inside (use "；" or "/" instead, e.g., notoriously (眾所周知地；用於負面事物 / 臭名昭著地)). Keep Pronunciation:, Part of Speech:, English Level:, and Formality Level: each on ONE single plain line with NO bullet prefix, NO bold (**), and NO mid-line line breaks. Always follow the EXACT fixed section order below, never split one entry across separate blocks, keep every Markdown table row on ONE single line with header + |---|---| separator, and finish the entry completely through Practice Exercise (練習). Always include the UK IPA pronunciation with stress marks and syllable dots (e.g., Pronunciation: /ˈsteɪkˌhəʊl.dər/), CEFR English Level (A1–C2), Related Word Forms (v., n., adj., adv., etc.), Different Tenses whenever the word is or can be used as a verb, Common Collocations, and Common Mistakes. Strictly separate Meaning, Sample Sentence Topics, and Sample Sentences: put ONLY concise definitions under Meaning:, leave one blank line before "Sample Sentences", write each usage group on its own NON-bullet line starting with "Topic: " (never put examples on the Topic: line), and put each sample sentence on a "* " line followed by its Chinese translation in ASCII parentheses "(...)" on the next line with NO bullet. In Practice Exercise (練習), always write the correct answer inline right before the parenthesised choices (e.g., * The city is notoriously (notorious / notoriously) crowded.) — do NOT use _____ blanks or a separate answer key.\n\n${template}`;
     }
 
     function buildLiveRichDictEntry(entry, existingLocal = null, opts = {}) {
@@ -17041,6 +17936,7 @@
       else if (activeSection === 'prepositions') main.innerHTML = renderPrepositionsView();
       else if (activeSection === 'grammar') main.innerHTML = renderGrammarView();
       else if (activeSection === 'sentenceStructure') main.innerHTML = renderSentenceStructureView();
+      else if (activeSection === 'fillBlank') main.innerHTML = renderFillBlankView();
       else if (activeSection === 'paper4') main.innerHTML = renderPaper4View();
       else if (activeTab === 'quiz') main.innerHTML = renderQuizView(false);
       else if (activeTab === 'practice') main.innerHTML = renderQuizView(true);
@@ -17081,7 +17977,36 @@
       const isPrac = activeTab === 'practice';
       const curQ = isPrac ? practiceQuiz : quiz;
       const ds = document.getElementById('deckSelect'); if (ds) ds.onchange = () => { state.deck = ds.value; if (curQ.folderIds && curQ.folderIds.length) { curQ.folderIds = []; curQ.folderPickerOpen = false; curQ.recentIds = []; } saveState(); buildQuestion(null, isPrac); render(); };
-      const qfb = document.getElementById('quizFoldersBtn'); if (qfb) qfb.onclick = () => { curQ.folderPickerOpen = !curQ.folderPickerOpen; render(); };
+      const qfb = document.getElementById('quizFoldersBtn'); if (qfb) qfb.onclick = () => { curQ.folderPickerOpen = !curQ.folderPickerOpen; if (curQ.folderPickerOpen) curQ.filterPanelOpen = false; render(); };
+      const qsfb = document.getElementById('quizStudyFilterBtn'); if (qsfb) qsfb.onclick = () => { curQ.filterPanelOpen = !curQ.filterPanelOpen; if (curQ.filterPanelOpen) curQ.folderPickerOpen = false; render(); };
+      const qsfClose = document.getElementById('quizStudyFilterCloseBtn'); if (qsfClose) qsfClose.onclick = () => { curQ.filterPanelOpen = false; render(); };
+      const clearQuizStudyFilters = () => { curQ.folderIds = []; curQ.posFilters = []; curQ.famFilter = 'all'; curQ.recentIds = []; buildQuestion(null, isPrac); render(); };
+      const qsfClear = document.getElementById('quizStudyFilterClearBtn'); if (qsfClear) qsfClear.onclick = clearQuizStudyFilters;
+      const qefClear = document.getElementById('quizEmptyFilterClearBtn'); if (qefClear) qefClear.onclick = clearQuizStudyFilters;
+      const qefAdj = document.getElementById('quizEmptyFilterAdjustBtn'); if (qefAdj) qefAdj.onclick = () => { curQ.filterPanelOpen = true; curQ.folderPickerOpen = false; render(); };
+      document.querySelectorAll('[data-qsf-folder]').forEach(b => b.onclick = () => {
+        curQ.folderIds = toggleMultiFolderIds(curQ.folderIds, b.dataset.qsfFolder, isPrac);
+        curQ.recentIds = [];
+        buildQuestion(null, isPrac);
+        render();
+      });
+      document.querySelectorAll('[data-qsf-pos]').forEach(b => b.onclick = () => {
+        const pid = b.dataset.qsfPos;
+        if (pid === 'all') curQ.posFilters = [];
+        else {
+          const cur = Array.isArray(curQ.posFilters) ? curQ.posFilters : [];
+          curQ.posFilters = cur.includes(pid) ? cur.filter(x => x !== pid) : [...cur, pid];
+        }
+        curQ.recentIds = [];
+        buildQuestion(null, isPrac);
+        render();
+      });
+      document.querySelectorAll('[data-qsf-fam]').forEach(b => b.onclick = () => {
+        curQ.famFilter = b.dataset.qsfFam || 'all';
+        curQ.recentIds = [];
+        buildQuestion(null, isPrac);
+        render();
+      });
       const qcfp = document.getElementById('quizCloseFolderPanelBtn'); if (qcfp) qcfp.onclick = () => { curQ.folderPickerOpen = false; render(); };
       const qcfb = document.getElementById('quizChangeFoldersBtn'); if (qcfb) qcfb.onclick = () => { curQ.folderPickerOpen = true; render(); };
       const qecb = document.getElementById('quizEmptyChooseBtn'); if (qecb) qecb.onclick = () => { curQ.folderPickerOpen = true; render(); };
@@ -17233,6 +18158,41 @@
 
       // Active Recall
       document.querySelectorAll('[data-recall-style]').forEach(b => b.onclick = () => { state.recallStyle = b.dataset.recallStyle; recall.revealed = false; recall.checkResult = null; recall.matchedSyn = null; recall.pendingAttempt = null; saveState(); render(); });
+      const rsfb = document.getElementById('recallStudyFilterBtn');
+      if (rsfb) rsfb.onclick = () => { recall.filterPanelOpen = !recall.filterPanelOpen; skipNextRecallAutoFocus = true; render(); };
+      const rsfClose = document.getElementById('recallStudyFilterCloseBtn');
+      if (rsfClose) rsfClose.onclick = () => { recall.filterPanelOpen = false; skipNextRecallAutoFocus = true; render(); };
+      const clearRecallStudyFilters = () => { initRecallSession(null, { folderIds: [], posFilters: [], famFilter: 'all', filterPanelOpen: false }); skipNextRecallAutoFocus = true; render(); };
+      const rsfClear = document.getElementById('recallStudyFilterClearBtn');
+      if (rsfClear) rsfClear.onclick = clearRecallStudyFilters;
+      const refClear = document.getElementById('recallEmptyFilterClearBtn');
+      if (refClear) refClear.onclick = clearRecallStudyFilters;
+      const refAdj = document.getElementById('recallEmptyFilterAdjustBtn');
+      if (refAdj) refAdj.onclick = () => { recall.filterPanelOpen = true; skipNextRecallAutoFocus = true; render(); };
+      document.querySelectorAll('[data-rsf-folder]').forEach(b => b.onclick = () => {
+        const curIds = Array.isArray(recall.folderIds) && recall.folderIds.length ? recall.folderIds : (recall.folderFilterId ? [recall.folderFilterId] : []);
+        const nextIds = toggleMultiFolderIds(curIds, b.dataset.rsfFolder, false);
+        initRecallSession(nextIds.length === 1 ? nextIds[0] : null, { preserveFilters: true, folderIds: nextIds });
+        skipNextRecallAutoFocus = true;
+        render();
+      });
+      document.querySelectorAll('[data-rsf-pos]').forEach(b => b.onclick = () => {
+        const pid = b.dataset.rsfPos;
+        if (pid === 'all') recall.posFilters = [];
+        else {
+          const cur = Array.isArray(recall.posFilters) ? recall.posFilters : [];
+          recall.posFilters = cur.includes(pid) ? cur.filter(x => x !== pid) : [...cur, pid];
+        }
+        initRecallSession(recall.folderFilterId, { preserveFilters: true });
+        skipNextRecallAutoFocus = true;
+        render();
+      });
+      document.querySelectorAll('[data-rsf-fam]').forEach(b => b.onclick = () => {
+        recall.famFilter = b.dataset.rsfFam || 'all';
+        initRecallSession(recall.folderFilterId, { preserveFilters: true });
+        skipNextRecallAutoFocus = true;
+        render();
+      });
       const rRand = document.getElementById('recallRandomizeBtn');
       if (rRand) rRand.onclick = () => {
         state.recallRandomize = !state.recallRandomize;
@@ -17241,8 +18201,10 @@
           shuffleActiveRecallQueue();
           showToast('Randomize ON — Active Recall shuffled');
         } else {
-          if (recall.folderFilterId) {
-            const ordered = getFolderWords(recall.folderFilterId).filter(id => recall.queue.includes(id));
+          const fIds = Array.isArray(recall.folderIds) && recall.folderIds.length ? recall.folderIds : (recall.folderFilterId ? [recall.folderFilterId] : []);
+          if (fIds.length > 0) {
+            const combined = [...new Set(fIds.flatMap(fid => getFolderWords(fid)))];
+            const ordered = combined.filter(id => recall.queue.includes(id));
             if (ordered.length) { recall.queue = ordered; recall.currentId = ordered[0]; recall.revealed = false; recall.typed = ''; recall.hintLevel = 0; recall.checkResult = null; recall.matchedSyn = null; recall.pendingAttempt = null; }
           } else if (recall.customBatchIds?.length) {
             const ordered = recall.customBatchIds.filter(id => recall.queue.includes(id));
@@ -17283,8 +18245,8 @@
       const rhb = document.getElementById('recallHintBtn'); if (rhb) rhb.onclick = () => { const i = document.getElementById('recallInput'); if (i) recall.typed = i.value; recall.hintLevel = Math.min(2, recall.hintLevel + 1); render(); };
       const rrb = document.getElementById('recallRevealBtn'); if (rrb) rrb.onclick = () => { const i = document.getElementById('recallInput'); if (i) recall.typed = i.value; recall.revealed = true; recall.pendingAttempt = { ts: Date.now(), mode: state.recallStyle, result: 'flip', typed: '' }; render(); };
       document.querySelectorAll('[data-rate-step]').forEach(b => b.onclick = () => rateRecallCard(b.dataset.rateStep));
-      const snr = document.getElementById('startNewRecallBtn'); if (snr) snr.onclick = () => { if (recall.customBatchIds?.length) initRecallSessionForIds(recall.customBatchIds, recall.customBatchLabel); else initRecallSession(recall.folderFilterId); render(); };
-      const efr = document.getElementById('exitFolderRecallBtn'); if (efr) efr.onclick = () => { initRecallSession(null); render(); };
+      const snr = document.getElementById('startNewRecallBtn'); if (snr) snr.onclick = () => { if (recall.customBatchIds?.length) initRecallSessionForIds(recall.customBatchIds, recall.customBatchLabel); else initRecallSession(recall.folderFilterId, { preserveFilters: true }); render(); };
+      const efr = document.getElementById('exitFolderRecallBtn'); if (efr) efr.onclick = () => { initRecallSession(null, { preserveFilters: true, folderIds: [] }); render(); };
 
       // Pronunciation
       document.querySelectorAll('[data-speech-rate]').forEach(b => b.onclick = () => { state.speechRate = Number(b.dataset.speechRate); saveState(); render(); });
@@ -18313,6 +19275,102 @@
         paper4State.importText = ''; paper4State.importError = ''; paper4State.importOpen = false;
         saveState(); showToast(`Imported ${valid.length} Paper 4 topic(s) ✓${res.salvaged ? ' (partial recovery)' : ''}`); render();
       };
+
+      // Fill in the Blank Events
+      document.querySelectorAll('[data-fb-mode]').forEach(b => b.onclick = () => {
+        const nextMode = b.dataset.fbMode === 'type' ? 'type' : 'mcq';
+        if (fillBlankState.inputMode !== nextMode) {
+          fillBlankState.inputMode = nextMode;
+          fillBlankState.selectedOpt = null;
+          fillBlankState.typed = '';
+          fillBlankState.checked = false;
+          fillBlankState.isCorrect = false;
+          fillBlankState.acceptedOverride = false;
+          fillBlankState.altSpelling = false;
+          fillBlankState.pluralMatch = false;
+          fillBlankState.hintLevel = 0;
+          render();
+        }
+      });
+      const fbTog = document.getElementById('fbToggleFilterBtn');
+      if (fbTog) fbTog.onclick = () => { fillBlankState.filterPanelOpen = !fillBlankState.filterPanelOpen; render(); };
+      const fbClose = document.getElementById('fbFilterCloseBtn');
+      if (fbClose) fbClose.onclick = () => { fillBlankState.filterPanelOpen = false; render(); };
+      const clearFbFilters = () => {
+        fillBlankState.folderIds = [];
+        fillBlankState.posFilters = [];
+        fillBlankState.famFilter = 'all';
+        fillBlankState.recentWordIds = [];
+        fillBlankState.recentKeys = [];
+        buildFillBlankQuestion();
+        render();
+      };
+      const fbClr = document.getElementById('fbFilterClearBtn'); if (fbClr) fbClr.onclick = clearFbFilters;
+      const fbQClr = document.getElementById('fbQuickClearBtn'); if (fbQClr) fbQClr.onclick = clearFbFilters;
+      const fbEClr = document.getElementById('fbEmptyClearBtn'); if (fbEClr) fbEClr.onclick = clearFbFilters;
+      document.querySelectorAll('[data-fb-folder]').forEach(b => b.onclick = () => {
+        fillBlankState.folderIds = toggleMultiFolderIds(fillBlankState.folderIds, b.dataset.fbFolder, true);
+        fillBlankState.recentWordIds = [];
+        fillBlankState.recentKeys = [];
+        buildFillBlankQuestion();
+        render();
+      });
+      document.querySelectorAll('[data-fb-pos]').forEach(b => b.onclick = () => {
+        const pid = b.dataset.fbPos;
+        if (pid === 'all') fillBlankState.posFilters = [];
+        else {
+          const cur = Array.isArray(fillBlankState.posFilters) ? fillBlankState.posFilters : [];
+          fillBlankState.posFilters = cur.includes(pid) ? cur.filter(x => x !== pid) : [...cur, pid];
+        }
+        fillBlankState.recentWordIds = [];
+        fillBlankState.recentKeys = [];
+        buildFillBlankQuestion();
+        render();
+      });
+      document.querySelectorAll('[data-fb-fam]').forEach(b => b.onclick = () => {
+        fillBlankState.famFilter = b.dataset.fbFam || 'all';
+        fillBlankState.recentWordIds = [];
+        fillBlankState.recentKeys = [];
+        buildFillBlankQuestion();
+        render();
+      });
+      const fbZh = document.getElementById('fbZhHintBtn');
+      if (fbZh) fbZh.onclick = () => { fillBlankState.showZhHint = !fillBlankState.showZhHint; render(); };
+      document.querySelectorAll('[data-fb-opt]').forEach(b => b.onclick = () => selectFillBlankMcq(b.dataset.fbOpt));
+      const fbForm = document.getElementById('fbTypeForm');
+      if (fbForm) fbForm.onsubmit = (e) => { e.preventDefault(); checkFillBlankTyped(document.getElementById('fbTypeInput')?.value || ''); };
+      const fbInp = document.getElementById('fbTypeInput');
+      if (fbInp) fbInp.oninput = () => { fillBlankState.typed = fbInp.value; };
+      const fbHint = document.getElementById('fbHintBtn');
+      if (fbHint) fbHint.onclick = () => {
+        const i = document.getElementById('fbTypeInput');
+        if (i) fillBlankState.typed = i.value;
+        fillBlankState.hintLevel = Math.min(2, (fillBlankState.hintLevel || 0) + 1);
+        render();
+      };
+      const fbRev = document.getElementById('fbRevealBtn');
+      if (fbRev) fbRev.onclick = () => {
+        const i = document.getElementById('fbTypeInput');
+        checkFillBlankTyped(i ? i.value : '');
+      };
+      const fbAcc = document.getElementById('fbAcceptBtn');
+      if (fbAcc) fbAcc.onclick = acceptFillBlankTyped;
+      const fbNext = document.getElementById('fbNextBtn');
+      if (fbNext) fbNext.onclick = () => { buildFillBlankQuestion(); render(); };
+      const fbReset = document.getElementById('fbResetStatsBtn');
+      if (fbReset) fbReset.onclick = () => {
+        if (state.extStudy?.fillBlank) {
+          state.extStudy.fillBlank.completedIds = [];
+          state.extStudy.fillBlank.correct = 0;
+          state.extStudy.fillBlank.total = 0;
+        }
+        fillBlankState.sessionCorrect = 0;
+        fillBlankState.sessionTotal = 0;
+        fillBlankState.sessionStreak = 0;
+        saveState();
+        showToast('Fill in the Blank progress reset');
+        render();
+      };
     }
 
     // Static listeners
@@ -19213,6 +20271,17 @@
     document.addEventListener('keydown', (e) => {
       if (['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
       if (e.key === 'Escape') { closeHeaderMenus(); closeWordModal(); closeFolderPicker(); closeScanModal(); closeStatsModal(); closeAuthModal(); closeRemoveDataModal(); return; }
+      if (activeSection === 'fillBlank') {
+        const q = fillBlankState.question;
+        if (!q) return;
+        if (['1','2','3','4'].includes(e.key) && fillBlankState.inputMode === 'mcq' && !fillBlankState.checked) {
+          const opt = q.options && q.options[Number(e.key) - 1];
+          if (opt !== undefined) { e.preventDefault(); selectFillBlankMcq(opt); }
+        } else if (fillBlankState.checked && (e.key === 'Enter' || e.key === 'ArrowRight')) {
+          e.preventDefault(); buildFillBlankQuestion(); render();
+        }
+        return;
+      }
       if (activeSection !== 'wordwise') return;
       if (activeTab === 'quiz' || activeTab === 'practice') {
         const isPrac = activeTab === 'practice';
