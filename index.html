@@ -64,6 +64,10 @@
       --tone-cyan: #659ba3;
     }
     html { background: var(--background); }
+    html:fullscreen, html:-webkit-full-screen,
+    html:fullscreen::backdrop, html:-webkit-full-screen::backdrop {
+      background: var(--background);
+    }
     *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
@@ -21860,6 +21864,10 @@
     let mobileAutoFsListenersAttached = false;
     let explicitFsToggleInFlight = false;
     let autoFsRequestInFlight = false;
+    let needsFullscreenReassert = false;
+    let barsObservedShrunk = false;
+    let peakFullscreenHeight = 0;
+    let peakFsWidth = 0;
     try { localStorage.removeItem(FS_OPTOUT_KEY); } catch {}
     function hasFullscreenOptOut() {
       try { return sessionStorage.getItem(FS_OPTOUT_KEY) === '1'; } catch { return sessionFsOptOut; }
@@ -21870,6 +21878,14 @@
         if (val) sessionStorage.setItem(FS_OPTOUT_KEY, '1');
         else sessionStorage.removeItem(FS_OPTOUT_KEY);
       } catch {}
+    }
+    function isEditableElement(el) {
+      if (!el) return false;
+      const tag = String(el.tagName || '').toUpperCase();
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
+    }
+    function getViewportHeight() {
+      return Math.round((window.visualViewport && window.visualViewport.height) || window.innerHeight || 0);
     }
     function isMobileAppContext() {
       try {
@@ -21897,7 +21913,20 @@
     function isImmersiveFullscreenActive() {
       return isDomFullscreenActive() || isPwaDisplayFullscreen();
     }
+    function syncPeakFullscreenMetrics() {
+      if (!isImmersiveFullscreenActive() || isEditableElement(document.activeElement)) return;
+      const w = Math.round(window.innerWidth || 0);
+      const h = getViewportHeight();
+      if (w <= 0 || h <= 0) return;
+      if (w !== peakFsWidth) {
+        peakFsWidth = w;
+        peakFullscreenHeight = h;
+      } else if (h > peakFullscreenHeight) {
+        peakFullscreenHeight = h;
+      }
+    }
     let wasDomFullscreen = isDomFullscreenActive();
+    if (wasDomFullscreen) syncPeakFullscreenMetrics();
     function updateFullscreenBadge() {
       const btn = document.getElementById('fullscreenToggleBtn');
       const enterIcon = document.getElementById('fsEnterIcon');
@@ -21919,8 +21948,8 @@
       }
       btn.style.color = '';
     }
-    async function requestImmersiveFullscreen({ silent = false } = {}) {
-      if (isImmersiveFullscreenActive()) return true;
+    async function requestImmersiveFullscreen({ silent = false, force = false } = {}) {
+      if (!force && isDomFullscreenActive()) return true;
       const el = document.documentElement;
       if (!el || (!el.requestFullscreen && !el.webkitRequestFullscreen)) {
         if (!silent) showToast('Fullscreen is not supported in this browser — reinstall PWA for fullscreen mode');
@@ -21934,23 +21963,69 @@
           el.webkitRequestFullscreen();
         }
         updateFullscreenBadge();
+        syncPeakFullscreenMetrics();
+        setTimeout(syncPeakFullscreenMetrics, 260);
         return isImmersiveFullscreenActive();
       } catch {
         if (!silent) showToast('Could not enter fullscreen — try tapping again or reinstall the app');
         return false;
       }
     }
+    async function reassertImmersiveFullscreen({ silent = true, allowCycle = false } = {}) {
+      if (hasFullscreenOptOut() || isEditableElement(document.activeElement)) return false;
+      if (!isDomFullscreenActive()) {
+        await requestImmersiveFullscreen({ silent, force: true });
+        if (isDomFullscreenActive()) {
+          needsFullscreenReassert = false;
+          barsObservedShrunk = false;
+          disarmMobileAutoFullscreen();
+          return true;
+        }
+        return false;
+      }
+      if (!needsFullscreenReassert || !allowCycle) return false;
+      const el = document.documentElement;
+      if (!el || (!el.requestFullscreen && !el.webkitRequestFullscreen)) return false;
+      if (typeof navigator !== 'undefined' && navigator.userActivation && !navigator.userActivation.isActive) return false;
+      explicitFsToggleInFlight = true;
+      try {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        if (el.requestFullscreen) {
+          try { await el.requestFullscreen({ navigationUI: 'hide' }); }
+          catch { await el.requestFullscreen(); }
+        } else if (el.webkitRequestFullscreen) {
+          el.webkitRequestFullscreen();
+        }
+      } catch {
+      } finally {
+        explicitFsToggleInFlight = false;
+      }
+      updateFullscreenBadge();
+      if (isDomFullscreenActive()) {
+        needsFullscreenReassert = false;
+        barsObservedShrunk = false;
+        syncPeakFullscreenMetrics();
+        setTimeout(syncPeakFullscreenMetrics, 260);
+        disarmMobileAutoFullscreen();
+        return true;
+      }
+      armMobileAutoFullscreen();
+      return false;
+    }
     function handleFullscreenChange() {
       const nowDomFs = isDomFullscreenActive();
       if (nowDomFs) {
         wasDomFullscreen = true;
+        needsFullscreenReassert = false;
+        barsObservedShrunk = false;
         disarmMobileAutoFullscreen();
+        syncPeakFullscreenMetrics();
+        setTimeout(syncPeakFullscreenMetrics, 260);
       } else if (wasDomFullscreen) {
         wasDomFullscreen = false;
-        if (!explicitFsToggleInFlight && document.visibilityState === 'visible' && (typeof document.hasFocus !== 'function' || document.hasFocus())) {
-          setFullscreenOptOut(true);
-          disarmMobileAutoFullscreen();
-          showToast('Exited fullscreen — tap the fullscreen icon to re-enter');
+        if (!explicitFsToggleInFlight && !hasFullscreenOptOut() && isMobileAppContext()) {
+          armMobileAutoFullscreen();
         }
       }
       updateFullscreenBadge();
@@ -21960,13 +22035,28 @@
       if (target && typeof target.closest === 'function' && target.closest('#fullscreenToggleBtn, input, textarea, select, [contenteditable]')) {
         return;
       }
-      if (hasFullscreenOptOut() || isImmersiveFullscreenActive() || autoFsRequestInFlight) {
+      if (hasFullscreenOptOut() || autoFsRequestInFlight) {
+        return;
+      }
+      if (isDomFullscreenActive()) {
+        if (!needsFullscreenReassert) {
+          disarmMobileAutoFullscreen();
+          return;
+        }
+        if (e && e.type !== 'click') return;
+        autoFsRequestInFlight = true;
+        reassertImmersiveFullscreen({ silent: true, allowCycle: true }).finally(() => {
+          autoFsRequestInFlight = false;
+          if (hasFullscreenOptOut() || (isDomFullscreenActive() && !needsFullscreenReassert)) {
+            disarmMobileAutoFullscreen();
+          }
+        });
         return;
       }
       autoFsRequestInFlight = true;
-      requestImmersiveFullscreen({ silent: true }).finally(() => {
+      reassertImmersiveFullscreen({ silent: true, allowCycle: false }).finally(() => {
         autoFsRequestInFlight = false;
-        if (isImmersiveFullscreenActive() || hasFullscreenOptOut()) {
+        if (hasFullscreenOptOut() || (isDomFullscreenActive() && !needsFullscreenReassert)) {
           disarmMobileAutoFullscreen();
         }
       });
@@ -21977,17 +22067,49 @@
       document.removeEventListener('touchend', handleMobileAutoFsGesture, true);
       mobileAutoFsListenersAttached = false;
     }
-    function armMobileAutoFullscreen() {
+    function armMobileAutoFullscreen({ reassert = false } = {}) {
       const el = document.documentElement;
       if (!el || (!el.requestFullscreen && !el.webkitRequestFullscreen)) return;
-      if (!isMobileAppContext() || hasFullscreenOptOut() || isImmersiveFullscreenActive()) return;
-      requestImmersiveFullscreen({ silent: true }).then((ok) => {
-        if (ok) disarmMobileAutoFullscreen();
-      });
-      if (!mobileAutoFsListenersAttached && !hasFullscreenOptOut() && !isImmersiveFullscreenActive()) {
+      if (!isMobileAppContext() || hasFullscreenOptOut()) return;
+      if (reassert) needsFullscreenReassert = true;
+      if (isDomFullscreenActive() && !needsFullscreenReassert) return;
+      if (!isDomFullscreenActive()) {
+        requestImmersiveFullscreen({ silent: true, force: true }).then((ok) => {
+          if (ok && isDomFullscreenActive() && !needsFullscreenReassert) disarmMobileAutoFullscreen();
+        });
+      }
+      if (!mobileAutoFsListenersAttached && !hasFullscreenOptOut() && (!isDomFullscreenActive() || needsFullscreenReassert)) {
         document.addEventListener('click', handleMobileAutoFsGesture, true);
         document.addEventListener('touchend', handleMobileAutoFsGesture, true);
         mobileAutoFsListenersAttached = true;
+      }
+    }
+    function handleViewportResizeForFullscreen() {
+      if (!isMobileAppContext() || hasFullscreenOptOut() || !isImmersiveFullscreenActive() || explicitFsToggleInFlight || isEditableElement(document.activeElement)) {
+        return;
+      }
+      const curW = Math.round(window.innerWidth || 0);
+      const curH = getViewportHeight();
+      if (curW <= 0 || curH <= 0) return;
+      if (curW !== peakFsWidth || peakFullscreenHeight === 0) {
+        peakFsWidth = curW;
+        peakFullscreenHeight = curH;
+        barsObservedShrunk = false;
+        return;
+      }
+      if (curH >= peakFullscreenHeight - 4) {
+        peakFullscreenHeight = Math.max(peakFullscreenHeight, curH);
+        if (barsObservedShrunk && isDomFullscreenActive()) {
+          barsObservedShrunk = false;
+          needsFullscreenReassert = false;
+          disarmMobileAutoFullscreen();
+        }
+        return;
+      }
+      const shrink = peakFullscreenHeight - curH;
+      if (shrink >= 16 && shrink <= Math.max(220, Math.round(peakFullscreenHeight * 0.28))) {
+        barsObservedShrunk = true;
+        armMobileAutoFullscreen({ reassert: true });
       }
     }
     async function toggleImmersiveFullscreen() {
@@ -21997,6 +22119,8 @@
       if (sb) sb.setAttribute('aria-expanded', 'false');
       try {
         if (isDomFullscreenActive()) {
+          needsFullscreenReassert = false;
+          barsObservedShrunk = false;
           setFullscreenOptOut(true);
           disarmMobileAutoFullscreen();
           explicitFsToggleInFlight = true;
@@ -22011,14 +22135,18 @@
           return;
         }
         if (isPwaDisplayFullscreen()) {
+          needsFullscreenReassert = false;
+          barsObservedShrunk = false;
           setFullscreenOptOut(true);
           disarmMobileAutoFullscreen();
           updateFullscreenBadge();
           showToast('Installed app still uses an older fullscreen-only shell — update or reinstall the app to leave fullscreen');
           return;
         }
+        needsFullscreenReassert = false;
+        barsObservedShrunk = false;
         setFullscreenOptOut(false);
-        const entered = await requestImmersiveFullscreen({ silent: false });
+        const entered = await requestImmersiveFullscreen({ silent: false, force: true });
         if (entered) {
           disarmMobileAutoFullscreen();
           showToast('Fullscreen enabled — swipe edge to show bars');
@@ -22031,9 +22159,27 @@
     if (fsBtn) fsBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); toggleImmersiveFullscreen(); });
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') armMobileAutoFullscreen();
+    window.addEventListener('blur', () => {
+      if (isMobileAppContext() && !hasFullscreenOptOut() && isImmersiveFullscreenActive() && !explicitFsToggleInFlight && !isEditableElement(document.activeElement)) {
+        needsFullscreenReassert = true;
+      }
     });
+    window.addEventListener('focus', () => {
+      if (isMobileAppContext() && !hasFullscreenOptOut()) {
+        if (!isDomFullscreenActive() || needsFullscreenReassert) {
+          armMobileAutoFullscreen({ reassert: isDomFullscreenActive() && needsFullscreenReassert });
+        }
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && isMobileAppContext() && !hasFullscreenOptOut()) {
+        armMobileAutoFullscreen({ reassert: isImmersiveFullscreenActive() });
+      }
+    });
+    window.addEventListener('resize', handleViewportResizeForFullscreen);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', handleViewportResizeForFullscreen);
+    }
     try { window.matchMedia('(display-mode: fullscreen)').addEventListener('change', updateFullscreenBadge); } catch {}
     updateFullscreenBadge();
     armMobileAutoFullscreen();
