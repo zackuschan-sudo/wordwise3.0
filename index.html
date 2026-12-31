@@ -7926,7 +7926,7 @@
       shuffle(all.filter(w => w.pos === word.pos)).forEach(add);
       shuffle(all.filter(w => w.deck === word.deck)).forEach(add);
       shuffle(all).forEach(add);
-      const dir = state.quizMode === 'mixed' ? ['en-zh', 'zh-en', 'en-def'][Math.floor(Math.random() * 3)] : state.quizMode;
+      const dir = state.quizMode === 'mixed' ? ['en-zh', 'zh-en', 'en-def', 'def-en'][Math.floor(Math.random() * 4)] : state.quizMode;
       const nextState = { ...qObj, word, direction: dir, options: shuffle([word, ...distractors]), wrongSelected: [], solved: false, firstTry: true, choicesHidden: state.recallFirst, expandedOptionIds: [], exploredIds: [], scheduledStepId: null, scheduledLabel: null, correctExpanded: false, folderIds: pf.folderIds, folderPickerOpen: !!qObj.folderPickerOpen, posFilters, famFilter, filterPanelOpen: !!qObj.filterPanelOpen, streakRestoredThisQ: false };
       if (isPractice) practiceQuiz = { ...nextState, sessionCount: qObj.sessionCount || 0 };
       else quiz = nextState;
@@ -7937,7 +7937,9 @@
       if (!qObj.word || qObj.solved || qObj.choicesHidden || qObj.wrongSelected.includes(optionId)) return;
       const chosenOpt = qObj.options.find(o => o.id === optionId);
       const isRightOpt = optionId === qObj.word.id || (chosenOpt && isSpellingMatch(chosenOpt.en, qObj.word.en));
-      const pickedLabel = chosenOpt ? (state.direction === 'en-zh' ? zh(chosenOpt) : chosenOpt.en) : '';
+      const pickedLabel = chosenOpt
+        ? (qObj.direction === 'en-zh' ? zh(chosenOpt) : (qObj.direction === 'en-def' ? (chosenOpt.def || chosenOpt.en) : chosenOpt.en))
+        : '';
       if (isPractice) {
         if (isRightOpt) {
           qObj.solved = true;
@@ -9929,6 +9931,20 @@
     /* ================================================================
        VIEW 1: QUIZ (Move Image 1 -> Image 2: inline explanations!)
     ================================================================ */
+    function getDefPromptText(w) {
+      const rawDef = String(w?.def || w?.richDict?.meanings?.[0]?.en || '').trim();
+      const isPlaceholder = !rawDef || /^Custom vocabulary entry\b/i.test(rawDef) || /^Imported from image scan\b/i.test(rawDef);
+      if (isPlaceholder) {
+        return zh(w) || 'Choose the matching English expression';
+      }
+      const head = String(w?.en || '').trim();
+      if (head.length >= 3) {
+        const escaped = head.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return rawDef.replace(new RegExp(`\\b${escaped}\\b`, 'gi'), '_____');
+      }
+      return rawDef;
+    }
+
     function renderQuizView(isPractice = false) {
       let q = isPractice ? practiceQuiz : quiz;
       const pf = getQuizFolderState(isPractice);
@@ -9938,7 +9954,8 @@
       const basePool = pf.active ? pf.words : getDeckWords(isPractice);
       const filteredPool = filterWordsByStudyCriteria(basePool, { posIds: posFilters, famFilter });
       if (!q.solved) {
-        if (filteredPool.length > 0 && (!q.word || !filteredPool.some(pw => pw.id === q.word.id) || (!isPractice && isWordUnprepared(q.word.id)))) {
+        const modeMismatch = state.quizMode !== 'mixed' && q.direction !== state.quizMode && (!q.wrongSelected || q.wrongSelected.length === 0);
+        if (filteredPool.length > 0 && (!q.word || !filteredPool.some(pw => pw.id === q.word.id) || (!isPractice && isWordUnprepared(q.word.id)) || modeMismatch)) {
           buildQuestion(null, isPractice);
           q = isPractice ? practiceQuiz : quiz;
         } else if (filteredPool.length === 0 && q.word) {
@@ -9957,7 +9974,8 @@
       ];
       const modes = [
         { id: 'mixed', label: 'Mixed' }, { id: 'en-zh', label: 'EN → 中文' },
-        { id: 'zh-en', label: '中文 → EN' }, { id: 'en-def', label: 'EN → Def' }
+        { id: 'zh-en', label: '中文 → EN' }, { id: 'en-def', label: 'EN → Def' },
+        { id: 'def-en', label: 'Def → EN' }
       ];
       const incCount = getFolderWords('incorrect').length;
       const modeVerbTitle = isPractice ? 'Practice' : 'Quiz';
@@ -10165,7 +10183,7 @@
       const w = q.word, dir = q.direction;
       const wordIsUnp = isWordUnprepared(w);
       const unpBadgeHtml = `<span class="px-2 py-0.5 rounded-md border text-[11px] font-semibold" style="border-color: color-mix(in srgb, var(--tone-amber) 45%, var(--border)); background: color-mix(in srgb, var(--tone-amber) 12%, var(--card)); color: var(--tone-amber);">Unprepared</span>`;
-      const dirLabel = dir === 'en-zh' ? 'English → Chinese' : (dir === 'zh-en' ? 'Chinese → English' : 'English → Definition');
+      const dirLabel = dir === 'en-zh' ? 'English → Chinese' : (dir === 'zh-en' ? 'Chinese → English' : (dir === 'def-en' ? 'Definition → English' : 'English → Definition'));
 
       const promptHtml = dir === 'zh-en'
         ? `<div class="text-2xl sm:text-3xl font-semibold tracking-tight leading-snug">${esc(zh(w))}</div>
@@ -10175,17 +10193,26 @@
              ${wordIsUnp ? unpBadgeHtml : ''}
              <span>Choose the matching English expression</span>
            </div>`
-        : `<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-             <div class="text-2xl sm:text-4xl font-semibold tracking-tight">${esc(w.en)}</div>
-             ${pluralOnlyBadgeHtml(w)}
-             ${speakBtnHtml(w.en)}
-             <span class="text-sm font-mono text-[var(--muted-foreground)]">${esc(w.ipa || '')}</span>
-           </div>
-           <div class="flex flex-wrap items-center gap-2 mt-2.5">
-             <span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs font-medium">${esc(w.pos)}</span>
-             <span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs font-medium">${esc(w.level || 'B2')}</span>
-             ${wordIsUnp ? unpBadgeHtml : folderBtnHtml(w.id)}
-           </div>`;
+        : (dir === 'def-en'
+          ? `<div class="text-lg sm:text-2xl font-semibold tracking-tight leading-snug">${esc(getDefPromptText(w))}</div>
+             <div class="flex flex-wrap items-center gap-2 mt-2 text-xs text-[var(--muted-foreground)]">
+               <span class="px-2 py-0.5 rounded-md tone-muted-badge font-medium">${esc(w.pos)}</span>
+               <span class="px-2 py-0.5 rounded-md tone-muted-badge font-medium">${esc(w.level || 'B2')}</span>
+               ${pluralOnlyBadgeHtml(w, true)}
+               ${wordIsUnp ? unpBadgeHtml : ''}
+               <span>Choose the matching English expression</span>
+             </div>`
+          : `<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+               <div class="text-2xl sm:text-4xl font-semibold tracking-tight">${esc(w.en)}</div>
+               ${pluralOnlyBadgeHtml(w)}
+               ${speakBtnHtml(w.en)}
+               <span class="text-sm font-mono text-[var(--muted-foreground)]">${esc(w.ipa || '')}</span>
+             </div>
+             <div class="flex flex-wrap items-center gap-2 mt-2.5">
+               <span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs font-medium">${esc(w.pos)}</span>
+               <span class="px-2 py-0.5 rounded-md tone-muted-badge text-xs font-medium">${esc(w.level || 'B2')}</span>
+               ${wordIsUnp ? unpBadgeHtml : folderBtnHtml(w.id)}
+             </div>`);
 
       const incorrectOpts = q.options.filter(o => o.id !== w.id);
       const exploredCount = incorrectOpts.filter(o => q.exploredIds.includes(o.id)).length;
@@ -10224,7 +10251,7 @@
 
         let textHtml = dir === 'en-zh'
           ? `<span class="font-medium text-sm sm:text-base">${esc(zh(opt))}</span>`
-          : (dir === 'zh-en'
+          : ((dir === 'zh-en' || dir === 'def-en')
             ? `<span class="font-semibold text-sm sm:text-base">${esc(opt.en)}</span>${isWordPluralOnly(opt) ? `<span class="ml-1.5 align-middle">${pluralOnlyBadgeHtml(opt, true)}</span>` : ''}${isWrong || q.solved ? `<span class="ml-2 text-xs font-mono text-[var(--muted-foreground)]">${esc(opt.ipa || '')}</span>` : ''}`
             : `<span class="text-sm leading-snug">${esc(opt.def)}</span>`);
 
@@ -10245,9 +10272,14 @@
         }
 
         // Inline brief clue if clicked wrongly BEFORE solving
+        const optDefRaw = String(opt?.def || opt?.richDict?.meanings?.[0]?.en || '').trim();
+        const optHasRealDef = !!optDefRaw && !/^Custom vocabulary entry\b/i.test(optDefRaw) && !/^Imported from image scan\b/i.test(optDefRaw);
+        const clueMeaningHtml = (dir === 'def-en' && optHasRealDef)
+          ? `<em>${esc(optDefRaw)}</em>${zh(opt) ? ` (${esc(zh(opt))})` : ''}`
+          : `<em>${esc(zh(opt))}</em>`;
         const inlineClue = isWrong && !q.solved
           ? `<div class="mt-2 pt-2 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)] flex flex-wrap items-center justify-between gap-2">
-               <span><strong class="text-[var(--foreground)]">${esc(opt.en)}</strong> (${esc(opt.pos)}) means <em>${esc(zh(opt))}</em> — try again!</span>
+               <span><strong class="text-[var(--foreground)]">${esc(opt.en)}</strong> (${esc(opt.pos)}) means ${clueMeaningHtml} — try again!</span>
                <div class="flex items-center gap-1.5">${speakBtnHtml(opt.en, 'Hear')}${geminiBtnHtml(opt.en, 'Ask Gemini')}</div>
              </div>` : '';
 
@@ -10394,7 +10426,7 @@
             ${q.choicesHidden ? `
               <div class="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
                 <div class="px-4 py-3 rounded-xl card-surface max-w-sm">
-                  <p class="text-sm font-medium">Think of the meaning first</p>
+                  <p class="text-sm font-medium">${(dir === 'zh-en' || dir === 'def-en') ? 'Think of the English word first' : 'Think of the meaning first'}</p>
                   <p class="text-xs text-[var(--muted-foreground)] mt-1">Retrieve it from memory before looking at the 4 options.</p>
                   <button id="revealChoicesBtn" type="button" class="mt-3 px-4 py-2 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">Show 4 choices</button>
                 </div>
