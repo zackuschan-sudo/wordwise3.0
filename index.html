@@ -267,7 +267,8 @@
     .dict-table th { text-align: left; font-weight: 600; font-size: 12px; color: var(--muted-foreground); padding: 8px 10px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--foreground) 3%, var(--card)); white-space: nowrap; }
     .dict-table td { padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent); vertical-align: top; line-height: 1.45; }
     .dict-table tr:last-child td { border-bottom: none; }
-    .rate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
+    .rate-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    @media (min-width: 640px) { .rate-grid { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); } }
     .drop-active { border-color: var(--primary) !important; background: color-mix(in srgb, var(--primary) 8%, var(--card)) !important; }
     .card-surface { transition: box-shadow 0.2s ease, border-color 0.2s ease; }
     button { transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease; }
@@ -3381,17 +3382,19 @@
     ];
 
     /* ================================================================
-       SCHEDULE ENGINE (7 steps: 1m, 10m, 20m, 1h, 4h, Good, Easy)
+       SCHEDULE ENGINE (9 steps: Again 1m, Hard 10m, Tricky 20m, Unsure 1h, Okay 4h, Good, Easy, Solid 7d, Mastered 10d)
     ================================================================ */
     const MINUTE = 60 * 1000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
     const SCHEDULE_STEPS = [
-      { id: 'again', key: '1', label: 'Again',   sub: '1m',   tone: 'error',   fixedMs: 1 * MINUTE,  requeue: true },
-      { id: 'hard',  key: '2', label: 'Hard',    sub: '10m',  tone: 'warning', fixedMs: 10 * MINUTE, requeue: false },
-      { id: 'm20',   key: '3', label: '20 mins', sub: '20m',  tone: 'warning', fixedMs: 20 * MINUTE, requeue: false },
-      { id: 'h1',    key: '4', label: '1 hour',  sub: '1h',   tone: 'neutral', fixedMs: 1 * HOUR,    requeue: false },
-      { id: 'h4',    key: '5', label: '4 hours', sub: '4h',   tone: 'neutral', fixedMs: 4 * HOUR,    requeue: false },
-      { id: 'good',  key: '6', label: 'Good',    sub: 'SM-2', tone: 'primary', sm2: 'good',          requeue: false },
-      { id: 'easy',  key: '7', label: 'Easy',    sub: 'SM-2', tone: 'success', sm2: 'easy',          requeue: false }
+      { id: 'again', key: '1', label: 'Again',    sub: '1m',   tone: 'error',   fixedMs: 1 * MINUTE,  requeue: true },
+      { id: 'hard',  key: '2', label: 'Hard',     sub: '10m',  tone: 'warning', fixedMs: 10 * MINUTE, requeue: false },
+      { id: 'm20',   key: '3', label: 'Tricky',   sub: '20m',  tone: 'warning', fixedMs: 20 * MINUTE, requeue: false },
+      { id: 'h1',    key: '4', label: 'Unsure',   sub: '1h',   tone: 'neutral', fixedMs: 1 * HOUR,    requeue: false },
+      { id: 'h4',    key: '5', label: 'Okay',     sub: '4h',   tone: 'neutral', fixedMs: 4 * HOUR,    requeue: false },
+      { id: 'good',  key: '6', label: 'Good',     sub: 'SM-2', tone: 'primary', sm2: 'good',          requeue: false },
+      { id: 'easy',  key: '7', label: 'Easy',     sub: 'SM-2', tone: 'success', sm2: 'easy',          requeue: false },
+      { id: 'd7',    key: '8', label: 'Solid',    sub: '7d',   tone: 'success', fixedMs: 7 * DAY,     longStep: true, requeue: false },
+      { id: 'd10',   key: '9', label: 'Mastered', sub: '10d',  tone: 'success', fixedMs: 10 * DAY,    longStep: true, requeue: false }
     ];
 
     /* ================================================================
@@ -5958,6 +5961,7 @@
     let bankPosFilter = [];
     let bankPosMenuOpen = false;
     let dictWordId = 'reply';
+    let dictEditWordId = null;
     let lastImportedBatchIds = [];
     let dictSearch = '';
     let dictPracticeState = {};
@@ -7384,6 +7388,7 @@
     function openDictionary(wordId, opts = {}) {
       captureDictReturnContext(opts);
       activeLiveWord = null;
+      dictEditWordId = null;
       dictWordId = wordId;
       activeSection = 'wordwise';
       activeTab = 'dict';
@@ -7409,27 +7414,48 @@
       if (diff < DAY) return `In ${Math.round(diff / HOUR)}h`;
       return `In ${Math.round(diff / DAY)}d`;
     }
+    function hasActivePendingSchedule(id, now = Date.now()) {
+      const s = state.srs[id];
+      return !!(s && Number(s.due) > now && s.lastStep && s.lastStep !== 'again');
+    }
+    function getActiveScheduleLabel(id) {
+      if (!hasActivePendingSchedule(id)) return '';
+      const s = state.srs[id];
+      const stepObj = SCHEDULE_STEPS.find(x => x.id === s.lastStep);
+      return `${stepObj ? stepObj.label + ' · ' : ''}${formatDueStatus(id)}`;
+    }
     function applyScheduleStep(id, stepId, opts = {}) {
       const step = SCHEDULE_STEPS.find(s => s.id === stepId) || SCHEDULE_STEPS[0];
-      const c = { ...getSrs(id) }, now = Date.now();
+      const now = Date.now();
+      if (!opts.force && hasActivePendingSchedule(id, now)) {
+        return { ...step, keptExisting: true, keptDueText: formatDueStatus(id), keptLabel: getActiveScheduleLabel(id) };
+      }
+      const c = { ...getSrs(id) };
       if (step.id === 'again') {
         c.due = now + MINUTE;
         if (!opts.noLapse) {
           c.reps = 0; c.interval = 0; c.ease = Math.max(1.3, c.ease - 0.2); c.lapses = (c.lapses || 0) + 1;
         }
       }
+      else if (step.longStep) {
+        c.due = now + step.fixedMs;
+        c.interval = step.fixedMs / DAY;
+        c.reps = Math.max(step.id === 'd10' ? 2 : 1, (c.reps || 0) + 1);
+        c.ease = Math.min(3.0, c.ease + (step.id === 'd10' ? 0.2 : 0.15));
+      }
       else if (step.fixedMs) { c.due = now + step.fixedMs; c.interval = step.fixedMs / DAY; if (step.id === 'hard') c.ease = Math.max(1.3, c.ease - 0.1); }
       else if (step.sm2 === 'good') { c.interval = c.reps === 0 ? 1 : (c.reps === 1 ? 4 : Math.max(2, Math.round(c.interval * c.ease))); c.reps += 1; c.due = now + c.interval * DAY; }
       else if (step.sm2 === 'easy') { c.interval = c.reps === 0 ? 4 : Math.max(4, Math.round(Math.max(1, c.interval) * c.ease * 1.3)); c.reps += 1; c.ease = Math.min(3.0, c.ease + 0.15); c.due = now + c.interval * DAY; }
-      c.lastStep = step.id; c.u = now; state.srs[id] = c; saveState(); return step;
+      c.lastStep = step.id; c.u = now; state.srs[id] = c; saveState(); return { ...step, keptExisting: false };
     }
     function enqueueForRecall(id, notify = true) {
       if (isWordUnprepared(id)) {
         if (notify) { const w = getWordById(id); showToast(w ? `Release "${w.en}" from Unprepared before adding to Active Recall` : 'Release from Unprepared first'); }
         return;
       }
+      if (!notify && hasActivePendingSchedule(id)) return;
       const ex = state.srs[id];
-      if (!ex || ex.due > Date.now()) state.srs[id] = { reps: ex ? ex.reps : 0, interval: ex ? ex.interval : 0, ease: ex ? ex.ease : 2.5, due: Date.now() - 1000, lapses: ex ? ex.lapses : 0, u: Date.now() };
+      if (!ex || ex.due > Date.now()) state.srs[id] = { reps: ex ? ex.reps : 0, interval: ex ? ex.interval : 0, ease: ex ? ex.ease : 2.5, due: Date.now() - 1000, lapses: ex ? ex.lapses : 0, lastStep: null, u: Date.now() };
       saveState(); updateHeaderMeta();
       if (notify) { const w = getWordById(id); showToast(w ? `Added "${w.en}" to Active Recall` : 'Added to Active Recall'); }
     }
@@ -8447,9 +8473,10 @@
         const due = getDueIds(), all = getDeckWords(false);
         queue = [...due];
         if (queue.length < 5) {
-          const extra = shuffle(all.filter(w => !queue.includes(w.id) && !isMastered(w.id))).map(w => w.id);
-          const fallback = shuffle(all.filter(w => !queue.includes(w.id) && !extra.includes(w.id))).map(w => w.id);
-          queue = [...queue, ...extra, ...fallback].slice(0, Math.min(8, all.length));
+          const extra = shuffle(all.filter(w => !queue.includes(w.id) && !isMastered(w.id) && !hasActivePendingSchedule(w.id))).map(w => w.id);
+          const fallbackUnsched = shuffle(all.filter(w => !queue.includes(w.id) && !extra.includes(w.id) && !hasActivePendingSchedule(w.id))).map(w => w.id);
+          const fallbackPending = shuffle(all.filter(w => !queue.includes(w.id) && !extra.includes(w.id) && !fallbackUnsched.includes(w.id))).map(w => w.id);
+          queue = [...queue, ...extra, ...fallbackUnsched, ...fallbackPending].slice(0, Math.min(8, all.length));
         }
         if (state.recallRandomize) queue = shuffle(queue);
       } else {
@@ -8566,7 +8593,8 @@
         }
 
         meta.u = Date.now();
-        meta.recallHistory.unshift({ ...baseAttempt, ts: baseAttempt.ts || meta.u, stepId: step.id, stepLabel: getStepLabel(id, step) });
+        const loggedStepLabel = step.keptExisting ? ('Kept · ' + step.keptDueText) : getStepLabel(id, step);
+        meta.recallHistory.unshift({ ...baseAttempt, ts: baseAttempt.ts || meta.u, stepId: step.id, stepLabel: loggedStepLabel });
         if (meta.recallHistory.length > 50) meta.recallHistory = meta.recallHistory.slice(0, 50);
 
         if (!recallOk) {
@@ -8578,7 +8606,11 @@
         recall.reviewedCount += 1;
         rest = recall.queue.slice(1);
         if (step.requeue) rest.splice(Math.min(2, rest.length), 0, id);
-        else if (!shouldPrompt) showToast(`Scheduled "${getWordById(id)?.en || 'word'}" for ${getStepLabel(id, step)}`);
+        else if (!shouldPrompt) {
+          showToast(step.keptExisting
+            ? `Kept existing schedule for "${getWordById(id)?.en || 'word'}" (${step.keptLabel})`
+            : `Scheduled "${getWordById(id)?.en || 'word'}" for ${getStepLabel(id, step)}`);
+        }
         recall.queue = rest; recall.currentId = rest[0] || null;
         recall.revealed = false; recall.typed = ''; recall.lastWrongTyped = ''; recall.confirmedTypedMistake = false; recall.hintLevel = 0; recall.checkResult = null; recall.matchedSyn = null; recall.pluralMatch = false; recall.acceptedOriginal = null; recall.pendingAttempt = null;
         recall.sessionDone = rest.length === 0;
@@ -9166,6 +9198,7 @@
 
       if (local && (FULL_DICTIONARY[local.id] || (local.richDict && local.richDict.source !== 'live_api')) && !opts.forceRefresh) {
         activeLiveWord = null;
+        dictEditWordId = null;
         dictWordId = local.id;
         if (local.en.toLowerCase() !== clean) {
           showToast(`Showing “${local.en}” (UK/US variant of “${clean}”)`);
@@ -9177,6 +9210,7 @@
         const zhMatch = local || getAllWords().find(w => matchesDictQuery(w, clean));
         if (zhMatch) {
           activeLiveWord = null;
+          dictEditWordId = null;
           dictWordId = zhMatch.id;
           render();
         } else {
@@ -9226,6 +9260,7 @@
         if (res.status === 'local_fallback' && res.localId) {
           delete liveDictCache[cacheSlot];
           activeLiveWord = null;
+          dictEditWordId = null;
           dictWordId = res.localId;
           showToast(res.reason === 'rate_limited'
             ? 'Dictionary API rate-limited — showing saved local entry'
@@ -10380,19 +10415,27 @@
                 </div>
               </div>` : `
               <!-- Quiz-to-Recall Immediate First-Recall Interval Picker -->
+              ${(() => {
+                const activeSched = hasActivePendingSchedule(w.id);
+                const activeStepId = activeSched ? state.srs[w.id]?.lastStep : null;
+                const statusHtml = activeSched
+                  ? `<span class="tone-success-text font-semibold">✓ Scheduled: ${esc(getActiveScheduleLabel(w.id))} (locked until due)</span>`
+                  : (q.scheduledLabel ? `<span class="tone-success-text font-semibold">✓ Scheduled: ${esc(q.scheduledLabel)}</span>` : 'Pick first-recall interval');
+                return `
               <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span class="font-semibold text-[var(--foreground)]">Queue “${esc(w.en)}” for Active Recall</span>
-                  <span class="text-[var(--muted-foreground)]">${q.scheduledLabel ? `<span class="tone-success-text font-semibold">✓ Scheduled: ${esc(q.scheduledLabel)}</span>` : 'Pick first-recall interval'}</span>
+                  <span class="text-[var(--muted-foreground)]">${statusHtml}</span>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
                   ${SCHEDULE_STEPS.map(step => {
-                    const disp = step.fixedMs ? step.sub : (step.sm2 === 'good' ? '1d' : '4d');
-                    const picked = q.scheduledStepId === step.id;
-                    return `<button type="button" data-quiz-schedule="${step.id}" class="quiz-sched-pill ${picked ? 'is-picked' : ''}">${esc(step.label)} (${esc(disp)})</button>`;
+                    const disp = getStepLabel(w.id, step);
+                    const picked = q.scheduledStepId === step.id || activeStepId === step.id;
+                    return `<button type="button" data-quiz-schedule="${step.id}" ${activeSched ? 'disabled' : ''} class="quiz-sched-pill ${picked ? 'is-picked' : ''} ${activeSched && !picked ? 'opacity-45 cursor-not-allowed' : ''}">${esc(step.label)} (${esc(disp)})</button>`;
                   }).join('')}
                 </div>
-              </div>`}
+              </div>`;
+              })()}`}
           </div>`;
       }
 
@@ -10483,6 +10526,8 @@
 
     function renderModeScheduleGrid(dataAttr, targetWordEn) {
       const local = targetWordEn ? findWordByEnVariant(targetWordEn) : null;
+      const activeSched = !!(local && hasActivePendingSchedule(local.id));
+      const activeStepId = activeSched ? state.srs[local.id]?.lastStep : null;
       const buttons = SCHEDULE_STEPS.map(step => {
         const disp = local ? getStepLabel(local.id, step) : (step.sm2 === 'good' ? '1d' : (step.sm2 === 'easy' ? '4d' : step.sub));
         let cls = 'tone-neutral-btn', txt = '', styleTxt = '';
@@ -10490,15 +10535,16 @@
         else if (step.tone === 'warning') { cls = 'tone-warning'; txt = 'tone-warning-text'; }
         else if (step.tone === 'primary') { cls = 'tone-primary-soft'; styleTxt = 'style="color: var(--primary);"'; }
         else if (step.tone === 'success') { cls = 'tone-success'; txt = 'tone-success-text'; }
-        return `<button type="button" data-${dataAttr}="${step.id}" class="px-2 py-2 rounded-xl border ${cls} text-center hover:opacity-90">
+        const isPickedActive = activeSched && activeStepId === step.id;
+        return `<button type="button" data-${dataAttr}="${step.id}" class="px-2 py-2 rounded-xl border ${cls} text-center hover:opacity-90 ${activeSched && !isPickedActive ? 'opacity-60' : ''}" style="${isPickedActive ? 'border-color: var(--primary);' : ''}">
           <div class="text-xs sm:text-sm font-semibold ${txt}" ${styleTxt}>${esc(step.label)}</div>
           <div class="text-[11px] text-[var(--muted-foreground)] tabular-nums mt-0.5">${esc(disp)} · ${step.key}</div>
         </button>`;
       }).join('');
       return `<div class="pt-2">
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[var(--muted-foreground)] mb-2">
-          <span>${local ? `Schedule next review for “${esc(local.en)}”` : 'Rate your recall & record progress'}</span>
-          <span class="tabular-nums">Keys 1–7</span>
+          <span>${local ? (activeSched ? `Active schedule for “${esc(local.en)}”: ${esc(getActiveScheduleLabel(local.id))} — kept until due` : `Schedule next review for “${esc(local.en)}”`) : 'Rate your recall & record progress'}</span>
+          <span class="tabular-nums">Keys 1–9</span>
         </div>
         <div class="rate-grid">${buttons}</div>
       </div>`;
@@ -10634,9 +10680,13 @@
       }
       const local = targetWordEn ? findWordByEnVariant(targetWordEn) : null;
       let stepLabel = step.sm2 === 'good' ? '1d' : (step.sm2 === 'easy' ? '4d' : step.sub);
+      let keptExisting = false;
+      let keptLabel = '';
       if (local) {
-        applyScheduleStep(local.id, step.id, { noLapse: isConfirmedCorrect });
-        stepLabel = getStepLabel(local.id, step);
+        const applied = applyScheduleStep(local.id, step.id, { noLapse: isConfirmedCorrect });
+        keptExisting = !!applied.keptExisting;
+        keptLabel = applied.keptLabel || '';
+        stepLabel = keptExisting ? ('Kept · ' + applied.keptDueText) : getStepLabel(local.id, step);
         const meta = ensureMeta(local.id);
         meta.u = Date.now();
         const attemptResult = checkResult === 'accepted' ? 'accepted' : (checkResult === 'synonym' ? 'synonym' : (checkResult === 'exact' ? 'exact' : (checkResult === 'close' ? 'close' : (step.id === 'again' ? 'miss' : (step.id === 'hard' ? 'hard' : 'correct')))));
@@ -10648,7 +10698,7 @@
         }
       }
       saveState();
-      return { recallOk, local, step, stepLabel };
+      return { recallOk, local, step, stepLabel, keptExisting, keptLabel };
     }
 
     /* ================================================================
@@ -11122,7 +11172,11 @@
           distinguish.sessionStreak = 0;
         }
         distinguish.recallRatedStepId = stepId;
-        if (!shouldPrompt) showToast(res.local ? `Scheduled “${res.local.en}” in ${res.stepLabel}` : `Rated ${res.step.label}`);
+        if (!shouldPrompt) {
+          showToast(res.local
+            ? (res.keptExisting ? `Kept existing schedule for “${res.local.en}” (${res.keptLabel})` : `Scheduled “${res.local.en}” in ${res.stepLabel}`)
+            : `Rated ${res.step.label}`);
+        }
         buildDistinguishQuestion();
       } finally {
         if (shouldPrompt) mistakeGuardCapturing = false;
@@ -12394,7 +12448,11 @@
           antonyms.sessionStreak = 0;
         }
         antonyms.recallRatedStepId = stepId;
-        if (!shouldPrompt) showToast(res.local ? `Scheduled “${res.local.en}” in ${res.stepLabel}` : `Rated ${res.step.label}`);
+        if (!shouldPrompt) {
+          showToast(res.local
+            ? (res.keptExisting ? `Kept existing schedule for “${res.local.en}” (${res.keptLabel})` : `Scheduled “${res.local.en}” in ${res.stepLabel}`)
+            : `Rated ${res.step.label}`);
+        }
         buildAntonymQuestion();
       } finally {
         if (shouldPrompt) mistakeGuardCapturing = false;
@@ -15822,6 +15880,10 @@
             </div>`;
           }
         }
+        const activeSched = hasActivePendingSchedule(w.id);
+        const activeStepId = activeSched ? state.srs[w.id]?.lastStep : null;
+        const activeSchedLabel = activeSched ? getActiveScheduleLabel(w.id) : '';
+        const activeDueTxt = activeSched ? formatDueStatus(w.id) : '';
         const scheduleButtonsHtml = SCHEDULE_STEPS.map(step => {
           const disp = getStepLabel(w.id, step);
           let cls = 'tone-neutral-btn', txt = '', styleTxt = '';
@@ -15829,11 +15891,21 @@
           else if (step.tone === 'warning') { cls = 'tone-warning'; txt = 'tone-warning-text'; }
           else if (step.tone === 'primary') { cls = 'tone-primary-soft'; styleTxt = 'style="color: var(--primary);"'; }
           else if (step.tone === 'success') { cls = 'tone-success'; txt = 'tone-success-text'; }
-          return `<button type="button" data-rate-step="${step.id}" class="px-2 py-2.5 rounded-xl border ${cls} text-center hover:opacity-90">
+          const isPickedActive = activeSched && activeStepId === step.id;
+          return `<button type="button" data-rate-step="${step.id}" ${activeSched ? 'disabled' : ''} class="px-2 py-2.5 rounded-xl border ${cls} text-center hover:opacity-90 ${activeSched ? (isPickedActive ? 'ring-2 ring-[var(--primary)] opacity-95' : 'opacity-45 cursor-not-allowed') : ''}" style="${isPickedActive ? 'border-color: var(--primary);' : ''}">
             <div class="text-xs sm:text-sm font-semibold ${txt}" ${styleTxt}>${esc(step.label)}</div>
             <div class="text-xs text-[var(--muted-foreground)] tabular-nums mt-0.5">${esc(disp)} · ${step.key}</div>
           </button>`;
         }).join('');
+        const scheduleLockedBannerHtml = activeSched ? `
+          <div id="recallScheduleLockedBanner" class="rounded-xl border px-3.5 py-2.5 space-y-2 text-xs"
+            style="border-color: color-mix(in srgb, var(--primary) 42%, var(--border)); background: color-mix(in srgb, var(--primary) 10%, var(--background));">
+            <div class="font-medium text-[var(--foreground)]">Scheduled recall active: <strong style="color: var(--primary);">${esc(activeSchedLabel)}</strong> — first schedule kept until due (no multi-counting)</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="recallKeepScheduleBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold hover:opacity-95" style="background: var(--primary); color: var(--primary-foreground);">Continue · Keep schedule (${esc(activeDueTxt)})</button>
+              ${state.recallStyle !== 'type' ? `<button id="recallKeepMissedBtn" type="button" class="px-3 py-1.5 rounded-lg border tone-error tone-error-text text-xs font-semibold hover:opacity-90">Missed (Again)</button>` : ''}
+            </div>
+          </div>` : '';
 
         revealBlock = `
           <div class="mt-5 pt-4 border-t border-[var(--border)] space-y-3.5 anim-enter">
@@ -15857,9 +15929,10 @@
             <p class="text-sm leading-relaxed">${esc(w.def)}</p>
             ${w.ex ? `<div class="text-xs sm:text-sm rounded-xl bg-[var(--background)] border border-[var(--border)] px-3.5 py-2.5 flex flex-wrap items-start justify-between gap-2"><div class="min-w-0"><p class="italic">“${esc(w.ex)}”</p>${exZh(w) ? `<p class="text-xs text-[var(--muted-foreground)] mt-0.5">${esc(exZh(w))}</p>` : ''}</div>${speakBtnHtml(w.ex, 'Sentence')}</div>` : ''}
             ${syns.length ? `<div class="text-xs text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Accepted synonyms:</strong> ${syns.slice(0, 5).map(s => esc(s.word)).join(', ')}</div>` : ''}
-            <div class="pt-2">
-              <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[var(--muted-foreground)] mb-2">
-                <span>Schedule your next review</span><span class="tabular-nums">Keys 1–7</span>
+            <div class="pt-2 space-y-2.5">
+              ${scheduleLockedBannerHtml}
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[var(--muted-foreground)]">
+                <span>${activeSched ? 'Schedule locked until due' : 'Schedule your next review'}</span><span class="tabular-nums">${activeSched ? 'Schedule locked until due · Keys 1–9' : 'Keys 1–9'}</span>
               </div>
               <div class="rate-grid">${scheduleButtonsHtml}</div>
             </div>
@@ -18661,6 +18734,212 @@
       </article>`;
     }
 
+    function saveDictWordEdits(wordId, payload = {}) {
+      const cur = getWordById(wordId);
+      if (!cur) return false;
+      const baseWord = BASE_VOCAB.find(b => b.id === wordId) || null;
+      const isBuiltInBase = !!baseWord;
+      const pluralOnly = !!payload.pluralOnly;
+      const rawEn = String(payload.en || '').trim();
+      const nextPos = String(payload.pos || '').trim() || cur.pos || 'n.';
+      const en = isBuiltInBase
+        ? normalizeVocabLowerSafe(rawEn)
+        : normalizeVocabHeadword(rawEn, { pos: nextPos, pluralOnly });
+      if (!en) {
+        showToast('English word cannot be empty');
+        return false;
+      }
+      const dup = getAllWords().find(o => o && o.id !== wordId && String(o.en || '').trim().toLowerCase() === en.toLowerCase());
+      if (dup) {
+        showToast(`“${dup.en}” already exists in WordWise`);
+        return false;
+      }
+
+      const zhTW = String(payload.zhTW || '').trim();
+      const level = String(payload.level || '').trim();
+      const ipa = String(payload.ipa || '').trim();
+      const formality = String(payload.formality || '').trim();
+      const def = String(payload.def || '').trim();
+      const ex = String(payload.ex || '').trim();
+      const exZhTW = String(payload.exZhTW || '').trim();
+      const synTokens = [...new Set(String(payload.synonyms || '').split(/[,，\n]+/).map(s => s.trim()).filter(Boolean))];
+      const antTokens = [...new Set(String(payload.antonyms || '').split(/[,，\n]+/).map(s => s.trim()).filter(Boolean))];
+      const usageNotesTW = String(payload.usageNotes || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+
+      const srcRich = (cur.richDict && typeof cur.richDict === 'object')
+        ? cur.richDict
+        : (FULL_DICTIONARY[wordId] || null);
+      let nextRich = null;
+      if (srcRich) {
+        nextRich = JSON.parse(JSON.stringify(srcRich));
+      } else if (formality || usageNotesTW.length || level || synTokens.length || antTokens.length) {
+        nextRich = {
+          posLabel: nextPos,
+          englishLevel: level,
+          formality,
+          meanings: def ? [{ pos: nextPos, def, zhTW }] : [],
+          sampleGroups: ex ? [{ titleTW: '', items: [{ en: ex, zhTW: exZhTW }] }] : [],
+          synonyms: [],
+          antonyms: [],
+          wordForms: [],
+          tenses: [],
+          grammarRules: [],
+          collocations: [],
+          comparisonTitle: '',
+          comparison: [],
+          comparisonExamples: [],
+          mistakes: [],
+          usageNotesTW: [],
+          etymology: null,
+          practice: []
+        };
+      }
+
+      if (nextRich) {
+        nextRich.posLabel = nextPos;
+        nextRich.englishLevel = level;
+        nextRich.formality = formality;
+        if (pluralOnly) nextRich.pluralOnly = true;
+        else delete nextRich.pluralOnly;
+
+        if (Array.isArray(nextRich.meanings) && nextRich.meanings.length) {
+          nextRich.meanings[0] = {
+            ...nextRich.meanings[0],
+            pos: nextPos,
+            def: def || nextRich.meanings[0].def || '',
+            zhTW: zhTW || nextRich.meanings[0].zhTW || ''
+          };
+        } else if (def) {
+          nextRich.meanings = [{ pos: nextPos, def, zhTW }];
+        }
+
+        if (ex) {
+          if (Array.isArray(nextRich.sampleGroups) && nextRich.sampleGroups.length && Array.isArray(nextRich.sampleGroups[0].items) && nextRich.sampleGroups[0].items.length) {
+            nextRich.sampleGroups[0].items[0] = { ...nextRich.sampleGroups[0].items[0], en: ex, zhTW: exZhTW };
+          } else if (Array.isArray(nextRich.sampleGroups) && nextRich.sampleGroups.length) {
+            nextRich.sampleGroups[0].items = [{ en: ex, zhTW: exZhTW }];
+          } else {
+            nextRich.sampleGroups = [{ titleTW: '', items: [{ en: ex, zhTW: exZhTW }] }];
+          }
+        }
+
+        const oldSynMap = new Map();
+        const addOldSyn = (obj) => {
+          if (!obj) return;
+          const sw = String(typeof obj === 'string' ? obj : (obj.word || '')).trim();
+          if (!sw) return;
+          const k = sw.toLowerCase();
+          if (!oldSynMap.has(k)) {
+            oldSynMap.set(k, typeof obj === 'object' ? { ...obj, word: sw } : { word: sw, zhTW: '', diff: '' });
+          }
+        };
+        (Array.isArray(srcRich?.synonyms) ? srcRich.synonyms : []).forEach(sg => (sg?.list || []).forEach(addOldSyn));
+        (Array.isArray(cur.customSynonyms) ? cur.customSynonyms : []).forEach(addOldSyn);
+        if (synTokens.length) {
+          const synList = synTokens.map(sw => {
+            const prev = oldSynMap.get(sw.toLowerCase());
+            return prev ? { ...prev, word: sw } : { word: sw, zhTW: '', zhCN: '', diff: '' };
+          });
+          nextRich.synonyms = [{ group: srcRich?.synonyms?.[0]?.group || '', list: synList }];
+        } else {
+          nextRich.synonyms = [];
+        }
+
+        const oldAntMap = new Map();
+        const addOldAnt = (obj) => {
+          if (!obj) return;
+          const aw = String(typeof obj === 'string' ? obj : (obj.word || '')).trim();
+          if (!aw) return;
+          const k = aw.toLowerCase();
+          if (!oldAntMap.has(k)) {
+            oldAntMap.set(k, typeof obj === 'object' ? { ...obj, word: aw } : { word: aw, zhTW: '' });
+          }
+        };
+        (Array.isArray(srcRich?.antonyms) ? srcRich.antonyms : []).forEach(addOldAnt);
+        (Array.isArray(cur.customAntonyms) ? cur.customAntonyms : []).forEach(addOldAnt);
+        nextRich.antonyms = antTokens.map(aw => {
+          const prev = oldAntMap.get(aw.toLowerCase());
+          return prev ? { ...prev, word: aw } : { word: aw, zhTW: '', zhCN: '' };
+        });
+
+        nextRich.usageNotesTW = usageNotesTW;
+      }
+
+      const oldSynCustomMap = new Map();
+      (Array.isArray(cur.customSynonyms) ? cur.customSynonyms : []).forEach(s => {
+        const sw = String(typeof s === 'string' ? s : (s?.word || '')).trim();
+        if (sw) oldSynCustomMap.set(sw.toLowerCase(), typeof s === 'object' ? s : { word: sw, zhTW: '', zhCN: '', diff: '' });
+      });
+      const oldAntCustomMap = new Map();
+      (Array.isArray(cur.customAntonyms) ? cur.customAntonyms : []).forEach(a => {
+        const aw = String(typeof a === 'string' ? a : (a?.word || '')).trim();
+        if (aw) oldAntCustomMap.set(aw.toLowerCase(), typeof a === 'object' ? a : { word: aw, zhTW: '', zhCN: '' });
+      });
+      const customSynonyms = synTokens.map(sw => oldSynCustomMap.get(sw.toLowerCase()) || { word: sw, zhTW: '', zhCN: '', diff: '' });
+      const customAntonyms = antTokens.map(aw => oldAntCustomMap.get(aw.toLowerCase()) || { word: aw, zhTW: '', zhCN: '' });
+
+      const now = Date.now();
+      const updates = {
+        en,
+        pos: nextPos,
+        level: level || cur.level || 'B2',
+        ipa,
+        zhTW,
+        zhCN: zhTW,
+        needsTranslation: !zhTW || isPlaceholderZh(zhTW),
+        def,
+        ex,
+        exZhTW,
+        exZhCN: exZhTW,
+        customSynonyms,
+        customAntonyms,
+        richDict: nextRich,
+        updatedAt: now
+      };
+      if (pluralOnly) updates.pluralOnly = true;
+
+      if (!Array.isArray(state.customWords)) state.customWords = [];
+      const idx = state.customWords.findIndex(cw => cw && cw.id === wordId);
+      if (idx !== -1) {
+        const updatedObj = { ...state.customWords[idx], ...updates };
+        if (!pluralOnly) delete updatedObj.pluralOnly;
+        if (isBuiltInBase) {
+          updatedObj.id = baseWord.id;
+          updatedObj.deck = baseWord.deck;
+          updatedObj.builtInOverride = true;
+        }
+        state.customWords[idx] = updatedObj;
+      } else {
+        const created = {
+          ...(baseWord ? JSON.parse(JSON.stringify(baseWord)) : JSON.parse(JSON.stringify(cur))),
+          ...updates,
+          id: isBuiltInBase ? baseWord.id : wordId,
+          deck: isBuiltInBase ? baseWord.deck : (cur.deck || 'custom'),
+          createdAt: Number(cur.createdAt) || now
+        };
+        if (!pluralOnly) delete created.pluralOnly;
+        if (isBuiltInBase) created.builtInOverride = true;
+        state.customWords.push(created);
+      }
+
+      saveState({ immediate: true });
+      dictEditWordId = null;
+      skipNextDictAnim = true;
+      render();
+      showToast('Word details saved ✓');
+      return true;
+    }
+
+    function resetBuiltInDictWordEdits(wordId) {
+      if (!BASE_VOCAB.some(b => b.id === wordId)) return;
+      state.customWords = (state.customWords || []).filter(cw => !(cw && cw.id === wordId && cw.builtInOverride));
+      saveState({ immediate: true });
+      dictEditWordId = null;
+      skipNextDictAnim = true;
+      render();
+      showToast('Restored default built-in word details');
+    }
+
     function renderDictionaryView() {
       const all = getAllWords();
       const q = dictSearch.trim().toLowerCase();
@@ -18800,6 +19079,11 @@
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
                 ${speakBtnHtml(w.en, 'Pronounce')}
+                <button id="dictEditToggleBtn" type="button" data-dict-edit-toggle="${esc(w.id)}"
+                  class="px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors"
+                  style="${dictEditWordId === w.id ? 'border-color: var(--primary); background: color-mix(in srgb, var(--primary) 16%, var(--card)); color: var(--primary);' : 'border-color: var(--border); background: var(--card); color: var(--foreground);'}">
+                  ${dictEditWordId === w.id ? '✕ Close Edit' : '✎ Edit'}
+                </button>
                 ${wIsUnp
                   ? `<button type="button" data-practice-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-medium btn-tone btn-tone-practice">Practice</button>
                      <button type="button" data-release-unprepared-word="${esc(w.id)}" class="px-2.5 py-1 rounded-lg border text-xs font-semibold tone-success tone-success-text">Release</button>`
@@ -18808,6 +19092,91 @@
                 ${geminiBtnHtml(w.en, 'Ask Gemini')}
               </div>
             </div>
+            ${dictEditWordId === w.id ? (() => {
+              const isBuiltInBase = BASE_VOCAB.some(b => b.id === w.id);
+              const hasBuiltInOv = isBuiltInBase && (state.customWords || []).some(cw => cw && cw.id === w.id && cw.builtInOverride);
+              const curLevel = d.englishLevel || (w.level && /^(?:A1|A2|B1|B2|C1|C2)/i.test(w.level) ? w.level : (w.level || ''));
+              const curDef = w.def || d.meanings[0]?.def || '';
+              const curEx = w.ex || d.sampleGroups[0]?.items?.[0]?.en || '';
+              const curExZh = exZh(w) || d.sampleGroups[0]?.items?.[0]?.zhTW || '';
+              const synVals = [...new Set((d.synonyms.flatMap(sg => sg.list.map(s => s.word)).length ? d.synonyms.flatMap(sg => sg.list.map(s => s.word)) : (w.customSynonyms || []).map(s => typeof s === 'string' ? s : s.word)).filter(Boolean))].join(', ');
+              const antVals = [...new Set((d.antonyms.map(a => a.word).length ? d.antonyms.map(a => a.word) : (w.customAntonyms || []).map(a => typeof a === 'string' ? a : a.word)).filter(Boolean))].join(', ');
+              const notesVal = (d.usageNotesTW || []).join('\n');
+              const inpCls = 'w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs sm:text-sm';
+              return `
+                <form id="dictInlineEditForm" class="rounded-xl border p-3.5 sm:p-4 bg-[var(--background)] space-y-3 text-xs sm:text-sm"
+                  style="border-color: color-mix(in srgb, var(--primary) 42%, var(--border));">
+                  <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+                    <span class="font-semibold text-[var(--foreground)]">Edit Word Details — “${esc(w.en)}”</span>
+                    <span class="text-[11px] text-[var(--muted-foreground)]">${isBuiltInBase ? 'Saves as local override (keeps full guide tables)' : 'Updates word across Quiz, Recall &amp; Dictionary'}</span>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label class="block space-y-1">
+                      <span class="text-[11px] font-medium text-[var(--muted-foreground)]">English Word</span>
+                      <input id="deEn" type="text" required value="${esc(w.en)}" class="${inpCls}" />
+                    </label>
+                    <label class="block space-y-1">
+                      <span class="text-[11px] font-medium text-[var(--muted-foreground)]">Traditional Chinese</span>
+                      <input id="deZhTW" type="text" value="${esc(zh(w))}" placeholder="繁體中文釋義" class="${inpCls}" />
+                    </label>
+                    <label class="block space-y-1">
+                      <span class="text-[11px] font-medium text-[var(--muted-foreground)]">Part of Speech</span>
+                      <input id="dePos" type="text" value="${esc(w.pos || d.posLabel || '')}" placeholder="e.g. n. / v." class="${inpCls}" />
+                    </label>
+                    <label class="block space-y-1">
+                      <span class="text-[11px] font-medium text-[var(--muted-foreground)]">English Level (CEFR)</span>
+                      <input id="deLevel" type="text" value="${esc(curLevel)}" placeholder="e.g. B2, C1" class="${inpCls}" />
+                    </label>
+                    <label class="block space-y-1">
+                      <span class="text-[11px] font-medium text-[var(--muted-foreground)]">Pronunciation (IPA)</span>
+                      <input id="deIpa" type="text" value="${esc(w.ipa || '')}" placeholder="/ˈwɜːd/" class="${inpCls} font-mono" />
+                    </label>
+                    <label class="block space-y-1">
+                      <span class="text-[11px] font-medium text-[var(--muted-foreground)]">Formality Level</span>
+                      <input id="deFormality" type="text" value="${esc(d.formality || '')}" placeholder="e.g. Neutral / Formal" class="${inpCls}" />
+                    </label>
+                  </div>
+                  <label class="inline-flex items-center gap-2 text-xs text-[var(--foreground)] cursor-pointer select-none">
+                    <input id="dePluralOnly" type="checkbox" ${isWordPluralOnly(w) ? 'checked' : ''} class="accent-[var(--primary)]" />
+                    <span>Plural-only noun (keep plural form &amp; show reminder)</span>
+                  </label>
+                  <label class="block space-y-1">
+                    <span class="text-[11px] font-medium text-[var(--muted-foreground)]">English Definition</span>
+                    <textarea id="deDef" rows="2" class="${inpCls} resize-y" placeholder="Clear English definition...">${esc(curDef)}</textarea>
+                  </label>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label class="block space-y-1">
+                      <span class="text-[11px] font-medium text-[var(--muted-foreground)]">Primary Example Sentence (EN)</span>
+                      <textarea id="deEx" rows="2" class="${inpCls} resize-y" placeholder="Example sentence...">${esc(curEx)}</textarea>
+                    </label>
+                    <label class="block space-y-1">
+                      <span class="text-[11px] font-medium text-[var(--muted-foreground)]">Example Translation (Traditional Chinese)</span>
+                      <textarea id="deExZh" rows="2" class="${inpCls} resize-y" placeholder="例句繁體中文翻譯...">${esc(curExZh)}</textarea>
+                    </label>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label class="block space-y-1">
+                      <span class="text-[11px] font-medium text-[var(--muted-foreground)]">Synonyms (comma-separated)</span>
+                      <input id="deSynonyms" type="text" value="${esc(synVals)}" placeholder="answer, respond, retort" class="${inpCls}" />
+                    </label>
+                    <label class="block space-y-1">
+                      <span class="text-[11px] font-medium text-[var(--muted-foreground)]">Antonyms (comma-separated)</span>
+                      <input id="deAntonyms" type="text" value="${esc(antVals)}" placeholder="ignore, ask" class="${inpCls}" />
+                    </label>
+                  </div>
+                  <label class="block space-y-1">
+                    <span class="text-[11px] font-medium text-[var(--muted-foreground)]">Usage / Personal Notes (one per line)</span>
+                    <textarea id="deNotes" rows="2" class="${inpCls} resize-y" placeholder="Add exam tips, nuances, or reminders...">${esc(notesVal)}</textarea>
+                  </label>
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button id="dictEditSaveBtn" type="submit" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold hover:opacity-95" style="background: var(--primary); color: var(--primary-foreground);">Save Changes</button>
+                      <button id="dictEditCancelBtn" type="button" class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm font-medium hover:border-[var(--primary)]">Cancel</button>
+                    </div>
+                    ${hasBuiltInOv ? `<button id="dictEditResetBuiltInBtn" type="button" class="px-3 py-1.5 rounded-lg border text-xs font-medium" style="border-color: color-mix(in srgb, var(--error) 45%, var(--border)); color: var(--error);">Reset to Default</button>` : ''}
+                  </div>
+                </form>`;
+            })() : ''}
             ${renderDictMetaGridHtml(d)}
           </div>
           ${renderDictBodyHtml(w.en, w.id, d, w.id)}
@@ -19773,13 +20142,22 @@
           showToast(`Release "${curQ.word.en}" from Unprepared before scheduling Active Recall`);
           return;
         }
+        if (hasActivePendingSchedule(curQ.word.id)) {
+          showToast(`“${curQ.word.en}” already scheduled (${getActiveScheduleLabel(curQ.word.id)}) — reschedule after completing it`);
+          return;
+        }
         const stepId = b.dataset.quizSchedule;
         const step = applyScheduleStep(curQ.word.id, stepId);
+        if (step.keptExisting) {
+          showToast(`“${curQ.word.en}” already scheduled (${step.keptLabel}) — reschedule after completing it`);
+          render();
+          return;
+        }
         ensureMeta(curQ.word.id);
         curQ.scheduledStepId = step.id;
-        curQ.scheduledLabel = getStepLabel(curQ.word.id, step);
+        curQ.scheduledLabel = `${step.label} (${getStepLabel(curQ.word.id, step)})`;
         saveState();
-        showToast(`Queued "${curQ.word.en}" for Active Recall in ${curQ.scheduledLabel}`);
+        showToast(`Queued "${curQ.word.en}" for Active Recall: ${curQ.scheduledLabel}`);
         render();
       });
       const nq = document.getElementById('nextQuestionBtn'); if (nq) nq.onclick = () => { buildQuestion(null, isPrac); render(); };
@@ -19966,6 +20344,10 @@
       const rhb = document.getElementById('recallHintBtn'); if (rhb) rhb.onclick = () => { const i = document.getElementById('recallInput'); if (i) recall.typed = i.value; recall.hintLevel = Math.min(2, recall.hintLevel + 1); render(); };
       const rrb = document.getElementById('recallRevealBtn'); if (rrb) rrb.onclick = () => { const i = document.getElementById('recallInput'); if (i) recall.typed = i.value; recall.revealed = true; if (!recall.confirmedTypedMistake) recall.pendingAttempt = { ts: Date.now(), mode: state.recallStyle, result: 'flip', typed: '' }; render(); };
       document.querySelectorAll('[data-rate-step]').forEach(b => b.onclick = () => rateRecallCard(b.dataset.rateStep));
+      const rKeepBtn = document.getElementById('recallKeepScheduleBtn');
+      if (rKeepBtn) rKeepBtn.onclick = () => rateRecallCard('good');
+      const rKeepMissBtn = document.getElementById('recallKeepMissedBtn');
+      if (rKeepMissBtn) rKeepMissBtn.onclick = () => rateRecallCard('again');
       const snr = document.getElementById('startNewRecallBtn'); if (snr) snr.onclick = () => { if (recall.customBatchIds?.length) initRecallSessionForIds(recall.customBatchIds, recall.customBatchLabel); else initRecallSession(recall.folderFilterId, { preserveFilters: true }); render(); };
       const efr = document.getElementById('exitFolderRecallBtn'); if (efr) efr.onclick = () => { initRecallSession(null, { preserveFilters: true, folderIds: [] }); render(); };
 
@@ -20093,7 +20475,43 @@
       // Dictionary
       const dlf = document.getElementById('dictLookupForm'); if (dlf) dlf.onsubmit = (e) => { e.preventDefault(); lookupAnyWord(document.getElementById('dictSearchInput').value); };
       const dsi = document.getElementById('dictSearchInput'); if (dsi) dsi.oninput = () => { const pos = dsi.selectionStart; dictSearch = dsi.value; render(); const n = document.getElementById('dictSearchInput'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
-      document.querySelectorAll('[data-dict-pick]').forEach(b => b.onclick = () => { activeLiveWord = null; dictWordId = b.dataset.dictPick; dictSearch = ''; render(); });
+      document.querySelectorAll('[data-dict-pick]').forEach(b => b.onclick = () => { activeLiveWord = null; dictEditWordId = null; dictWordId = b.dataset.dictPick; dictSearch = ''; render(); });
+      document.querySelectorAll('[data-dict-edit-toggle]').forEach(b => b.onclick = () => {
+        const wid = b.dataset.dictEditToggle;
+        dictEditWordId = dictEditWordId === wid ? null : wid;
+        skipNextDictAnim = true;
+        render();
+        if (dictEditWordId) {
+          setTimeout(() => {
+            const el = document.getElementById('deZhTW') || document.getElementById('deEn');
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 30);
+        }
+      });
+      const defCancel = document.getElementById('dictEditCancelBtn');
+      if (defCancel) defCancel.onclick = () => { dictEditWordId = null; skipNextDictAnim = true; render(); };
+      const defReset = document.getElementById('dictEditResetBuiltInBtn');
+      if (defReset) defReset.onclick = () => { if (dictEditWordId) resetBuiltInDictWordEdits(dictEditWordId); };
+      const defForm = document.getElementById('dictInlineEditForm');
+      if (defForm) defForm.onsubmit = (e) => {
+        e.preventDefault();
+        if (!dictEditWordId) return;
+        saveDictWordEdits(dictEditWordId, {
+          en: document.getElementById('deEn')?.value || '',
+          zhTW: document.getElementById('deZhTW')?.value || '',
+          pos: document.getElementById('dePos')?.value || '',
+          level: document.getElementById('deLevel')?.value || '',
+          ipa: document.getElementById('deIpa')?.value || '',
+          formality: document.getElementById('deFormality')?.value || '',
+          pluralOnly: !!document.getElementById('dePluralOnly')?.checked,
+          def: document.getElementById('deDef')?.value || '',
+          ex: document.getElementById('deEx')?.value || '',
+          exZhTW: document.getElementById('deExZh')?.value || '',
+          synonyms: document.getElementById('deSynonyms')?.value || '',
+          antonyms: document.getElementById('deAntonyms')?.value || '',
+          usageNotes: document.getElementById('deNotes')?.value || ''
+        });
+      };
       document.querySelectorAll('[data-lookup-word]').forEach(b => b.onclick = () => {
         captureDictReturnContext();
         activeSection = 'wordwise';
@@ -22682,7 +23100,15 @@
         }
       } else if (activeTab === 'recall') {
         if (e.key === ' ' && !recall.revealed && recall.currentId) { e.preventDefault(); recall.revealed = true; recall.pendingAttempt = { ts: Date.now(), mode: state.recallStyle, result: 'flip', typed: '' }; render(); }
-        else if (recall.revealed) { const step = SCHEDULE_STEPS.find(s => s.key === e.key); if (step) { e.preventDefault(); rateRecallCard(step.id); } }
+        else if (recall.revealed) {
+          if ((e.key === 'Enter' || e.key === 'ArrowRight') && recall.currentId && hasActivePendingSchedule(recall.currentId)) {
+            e.preventDefault();
+            rateRecallCard('good');
+            return;
+          }
+          const step = SCHEDULE_STEPS.find(s => s.key === e.key);
+          if (step) { e.preventDefault(); rateRecallCard(step.id); }
+        }
       }
     });
 
