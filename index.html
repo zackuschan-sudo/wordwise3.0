@@ -594,6 +594,132 @@
     @media (max-width: 640px) {
       .ext-blank-input { width: 108px; min-width: 78px; }
     }
+    /* Saved Words & Folders Directory Redesign */
+    .saved-folders-dir {
+      background: var(--background);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .saved-folders-scroll {
+      max-height: min(460px, 56dvh);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-right: 2px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .saved-folders-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+    @media (min-width: 640px) {
+      .saved-folders-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+    }
+    .saved-folder-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      border-left: 3px solid color-mix(in srgb, var(--folder-accent, var(--tone-copper)) 55%, var(--border));
+      background: var(--card);
+      min-width: 0;
+      gap: 8px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .saved-folder-card:hover:not(.is-selected) {
+      border-color: color-mix(in srgb, var(--folder-accent, var(--tone-copper)) 45%, var(--border));
+      border-left-color: color-mix(in srgb, var(--folder-accent, var(--tone-copper)) 75%, var(--border));
+    }
+    .saved-folder-card.is-selected {
+      border-color: var(--folder-accent, var(--primary));
+      border-left-color: var(--folder-accent, var(--primary));
+      background: color-mix(in srgb, var(--folder-accent, var(--primary)) 10%, var(--card));
+    }
+    .saved-folder-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      border-left: 3px solid color-mix(in srgb, var(--folder-accent, var(--tone-copper)) 52%, var(--border));
+      background: var(--card);
+      min-width: 0;
+      min-height: 44px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .saved-folder-row:hover:not(.is-selected) {
+      border-color: color-mix(in srgb, var(--folder-accent, var(--tone-copper)) 42%, var(--border));
+      border-left-color: color-mix(in srgb, var(--folder-accent, var(--tone-copper)) 72%, var(--border));
+    }
+    .saved-folder-row.is-selected {
+      border-color: var(--folder-accent, var(--primary));
+      border-left-color: var(--folder-accent, var(--primary));
+      background: color-mix(in srgb, var(--folder-accent, var(--primary)) 10%, var(--card));
+    }
+    .saved-folder-fam-track {
+      width: 100%;
+      height: 4px;
+      border-radius: 9999px;
+      background: color-mix(in srgb, var(--foreground) 9%, var(--background));
+      overflow: hidden;
+    }
+    .saved-folder-fam-fill {
+      height: 100%;
+      border-radius: 9999px;
+      transition: width 0.2s ease;
+    }
+    .saved-folder-stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    @media (min-width: 640px) {
+      .saved-folder-stat-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+    .saved-folder-stat-box {
+      padding: 7px 9px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      min-width: 0;
+    }
+    .saved-filter-pill {
+      padding: 4px 9px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted-foreground);
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+    .saved-filter-pill:hover:not(.is-active) {
+      color: var(--foreground);
+      border-color: color-mix(in srgb, var(--tone-copper) 40%, var(--border));
+    }
+    .saved-filter-pill.is-active {
+      border-color: var(--tone-copper);
+      color: var(--tone-copper);
+      background: color-mix(in srgb, var(--tone-copper) 13%, var(--card));
+      font-weight: 600;
+    }
+    @media (max-width: 420px) {
+      .saved-folders-dir { padding: 10px; }
+      .saved-folder-card { padding: 10px; }
+      .saved-folder-row { flex-wrap: wrap; gap: 6px; padding: 8px 10px; }
+    }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
@@ -6070,6 +6196,12 @@
       folderSearch = '';
       folderPosFilter = [];
       folderPosMenuOpen = false;
+      savedFoldersMenuOpen = true;
+      savedFoldersViewMode = 'cards';
+      savedFoldersSearch = '';
+      savedFoldersFilter = 'all';
+      savedFoldersSortBy = 'default';
+      savedFoldersSortDir = 'desc';
       selectedUnpreparedFolderId = ALL_UNPREPARED_ID;
       unpreparedSearch = '';
       unpreparedFolderFormMode = null;
@@ -6316,6 +6448,12 @@
     let folderSortDir = 'asc';   // 'asc' | 'desc'
     let folderPosFilter = [];
     let folderPosMenuOpen = false;
+    let savedFoldersMenuOpen = true;
+    let savedFoldersViewMode = 'cards'; // 'cards' | 'compact'
+    let savedFoldersSearch = '';
+    let savedFoldersFilter = 'all'; // 'all' | 'custom' | 'due' | 'lowFam' | 'empty'
+    let savedFoldersSortBy = 'default'; // 'default' | 'updated' | 'alpha' | 'count' | 'familiarity' | 'due'
+    let savedFoldersSortDir = 'desc'; // 'asc' | 'desc'
     let selectedUnpreparedFolderId = ALL_UNPREPARED_ID;
     let unpreparedSearch = '';
     let unpreparedFolderFormMode = null; // null | 'rename' | 'delete'
@@ -17221,7 +17359,92 @@
     /* ================================================================
        VIEW 4: SAVED WORDS (Custom Folders + All Saved Words + Full Log)
     ================================================================ */
+    function fmtFolderShortDate(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return '';
+      const now = new Date();
+      if (d.getFullYear() === now.getFullYear()) {
+        try { return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+        catch { return `${d.getDate()}/${d.getMonth() + 1}`; }
+      }
+      return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+    }
+
+    function getFolderFamColor(avgFam, count) {
+      if (!count) return 'var(--border)';
+      if (avgFam >= 75) return 'var(--success)';
+      if (avgFam >= 40) return 'var(--primary)';
+      return 'var(--warning)';
+    }
+
+    function getSavedFolderIconSvg(info) {
+      if (info.isVirtual) {
+        return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>';
+      }
+      if (info.id === 'incorrect') {
+        return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+      }
+      if (info.id === 'favorites') {
+        return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+      }
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+    }
+
+    function computeSavedFolderInfo(folderId, now = Date.now()) {
+      const isVirtual = folderId === ALL_SAVED_ID;
+      const folderObj = isVirtual ? null : state.folders.find(f => f.id === folderId);
+      const isSystem = !isVirtual && (folderId === 'incorrect' || folderId === 'favorites');
+      const accentVar = isVirtual ? '--primary' : (folderId === 'incorrect' ? '--error' : (folderId === 'favorites' ? '--tone-amber' : '--tone-copper'));
+      const wordIds = getFolderWords(folderId);
+      const words = wordIds.map(id => getWordById(id)).filter(Boolean);
+      const count = words.length;
+      let famSum = 0;
+      let mastered = 0;
+      let dueCount = 0;
+      let wrongFirst = 0;
+      let recalled = 0;
+      let finishedCount = 0;
+      let maxMetaTs = 0;
+      words.forEach(w => {
+        const m = state.wordMeta[w.id];
+        const s = state.srs[w.id];
+        famSum += getWordFamiliarityScore(w.id);
+        if (isMastered(w.id)) mastered++;
+        const fin = isWordFinished(w.id);
+        if (fin) finishedCount++;
+        if (!fin && s && Number(s.due || 0) > 0 && Number(s.due) <= now) dueCount++;
+        if (m?.firstAttemptCorrect === false) wrongFirst++;
+        if (Array.isArray(m?.recallHistory) && m.recallHistory.length > 0) recalled++;
+        const wt = Number(m?.u || m?.addedAt || w.createdAt || 0);
+        if (wt > maxMetaTs) maxMetaTs = wt;
+      });
+      const avgFam = count > 0 ? Math.round(famSum / count) : 0;
+      const updatedAt = isVirtual
+        ? maxMetaTs
+        : Math.max(Number(folderObj?.updatedAt || folderObj?.createdAt || 0), maxMetaTs);
+      return {
+        id: folderId,
+        name: isVirtual ? 'All Saved Words' : (folderObj?.name || 'Folder'),
+        isVirtual,
+        isSystem,
+        accentVar,
+        wordIds,
+        words,
+        count,
+        avgFam,
+        mastered,
+        dueCount,
+        wrongFirst,
+        recalled,
+        finishedCount,
+        updatedAt,
+        previewWords: words.slice(0, 4).map(w => w.en)
+      };
+    }
+
     function renderSavedWordsView() {
+      const now = Date.now();
       const allSavedIds = getAllSavedWordIds();
       if (selectedFolderId !== ALL_SAVED_ID && !state.folders.some(f => f.id === selectedFolderId)) selectedFolderId = ALL_SAVED_ID;
       const activeIds = getFolderWords(selectedFolderId);
@@ -17229,23 +17452,171 @@
       const searchFilteredWords = activeIds.map(id => getWordById(id)).filter(Boolean).filter(w => matchesDictQuery(w, q));
       const posFilteredWords = filterWordsByPos(searchFilteredWords, folderPosFilter);
       const words = sortWordList(posFilteredWords, folderSortBy, folderSortDir);
-      const wrongFirstCount = words.filter(w => state.wordMeta[w.id]?.firstAttemptCorrect === false).length;
-      const recalledCount = words.filter(w => (state.wordMeta[w.id]?.recallHistory?.length || 0) > 0).length;
-
-      const folderChips = [
-        { id: ALL_SAVED_ID, name: 'All Saved Words', count: allSavedIds.length, virtual: true },
-        ...state.folders.map(f => ({ id: f.id, name: f.name, count: getFolderWords(f.id).length, virtual: false }))
-      ];
       const activeFolderObj = selectedFolderId === ALL_SAVED_ID ? null : state.folders.find(f => f.id === selectedFolderId);
+
+      const allEntries = [
+        computeSavedFolderInfo(ALL_SAVED_ID, now),
+        ...state.folders.map(f => computeSavedFolderInfo(f.id, now))
+      ];
+      const activeInfo = allEntries.find(e => e.id === selectedFolderId) || allEntries[0];
+      const customFoldersCount = state.folders.filter(f => f.id !== 'incorrect' && f.id !== 'favorites').length;
+
+      const filterCounts = {
+        all: allEntries.length,
+        custom: allEntries.filter(e => !e.isVirtual && !e.isSystem).length,
+        due: allEntries.filter(e => e.dueCount > 0).length,
+        lowFam: allEntries.filter(e => e.count > 0 && e.avgFam < 50).length,
+        empty: allEntries.filter(e => e.count === 0).length
+      };
+
+      const fq = savedFoldersSearch.trim().toLowerCase();
+      const matchedEntries = allEntries.map(info => {
+        if (!fq) return { info, matchedWord: null };
+        if (info.name.toLowerCase().includes(fq)) return { info, matchedWord: null };
+        const mw = info.words.find(w => matchesDictQuery(w, fq));
+        return mw ? { info, matchedWord: mw.en } : null;
+      }).filter(Boolean).filter(({ info }) => {
+        if (savedFoldersFilter === 'custom') return !info.isVirtual && !info.isSystem;
+        if (savedFoldersFilter === 'due') return info.dueCount > 0;
+        if (savedFoldersFilter === 'lowFam') return info.count > 0 && info.avgFam < 50;
+        if (savedFoldersFilter === 'empty') return info.count === 0;
+        return true;
+      });
+
+      const dirMult = savedFoldersSortDir === 'asc' ? 1 : -1;
+      const compareFolderEntries = (a, b) => {
+        const ia = a.info, ib = b.info;
+        if (savedFoldersSortBy === 'alpha') {
+          return ia.name.localeCompare(ib.name, undefined, { sensitivity: 'base' }) * dirMult;
+        }
+        if (savedFoldersSortBy === 'count') {
+          return ((ia.count - ib.count) * dirMult) || ia.name.localeCompare(ib.name, undefined, { sensitivity: 'base' });
+        }
+        if (savedFoldersSortBy === 'familiarity') {
+          return ((ia.avgFam - ib.avgFam) * dirMult) || (ib.count - ia.count) || ia.name.localeCompare(ib.name, undefined, { sensitivity: 'base' });
+        }
+        if (savedFoldersSortBy === 'due') {
+          return ((ia.dueCount - ib.dueCount) * dirMult) || (ib.count - ia.count) || ia.name.localeCompare(ib.name, undefined, { sensitivity: 'base' });
+        }
+        if (savedFoldersSortBy === 'updated') {
+          return ((ia.updatedAt - ib.updatedAt) * dirMult) || ia.name.localeCompare(ib.name, undefined, { sensitivity: 'base' });
+        }
+        return 0;
+      };
+
+      const visibleEntries = savedFoldersSortBy === 'default'
+        ? matchedEntries
+        : [
+            ...matchedEntries.filter(x => x.info.isVirtual),
+            ...matchedEntries.filter(x => !x.info.isVirtual).sort(compareFolderEntries)
+          ];
+
+      const filterPills = [
+        { id: 'all', label: 'All', count: filterCounts.all },
+        { id: 'custom', label: 'Custom', count: filterCounts.custom },
+        { id: 'due', label: 'Due', count: filterCounts.due },
+        { id: 'lowFam', label: 'Low Fam <50%', count: filterCounts.lowFam },
+        { id: 'empty', label: 'Empty', count: filterCounts.empty }
+      ];
+
+      const renderFolderCardHtml = ({ info, matchedWord }) => {
+        const isSel = info.id === selectedFolderId;
+        const barColor = getFolderFamColor(info.avgFam, info.count);
+        const updStr = fmtFolderShortDate(info.updatedAt);
+        const previewTxt = info.count > 0
+          ? info.previewWords.join(' · ') + (info.count > info.previewWords.length ? ` +${info.count - info.previewWords.length} more` : '')
+          : 'Empty folder — add words via + Folder.';
+        const kindBadge = info.isVirtual
+          ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-medium tone-muted-badge shrink-0">All</span>'
+          : (info.isSystem ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-medium tone-muted-badge shrink-0">System</span>' : '');
+        const disAttr = info.count === 0 ? 'disabled' : '';
+        const disCls = info.count === 0 ? 'opacity-50' : '';
+
+        return `<div data-folder-card="${esc(info.id)}" class="saved-folder-card${isSel ? ' is-selected' : ''}" style="--folder-accent: var(${info.accentVar});">
+          <button type="button" data-select-folder="${esc(info.id)}" aria-pressed="${isSel ? 'true' : 'false'}" class="w-full text-left space-y-2 min-w-0">
+            <div class="flex items-start justify-between gap-2 min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="shrink-0" style="color: var(${info.accentVar});">${getSavedFolderIconSvg(info)}</span>
+                <span class="text-xs sm:text-sm font-semibold text-[var(--foreground)] truncate">${esc(info.name)}</span>
+                ${kindBadge}
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                ${info.count > 0 ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold tabular-nums" style="color: ${barColor}; background: color-mix(in srgb, ${barColor} 12%, var(--background));">Fam ${info.avgFam}%</span>` : ''}
+                <span class="px-1.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums tone-muted-badge">${info.count}</span>
+              </div>
+            </div>
+            <div class="saved-folder-fam-track" aria-hidden="true">
+              <div class="saved-folder-fam-fill" style="width: ${info.count > 0 ? info.avgFam : 0}%; background: ${barColor};"></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1 text-[10px] text-[var(--muted-foreground)] tabular-nums">
+              ${info.count > 0 ? `<span class="px-1.5 py-0.5 rounded tone-muted-badge">Mastered ${info.mastered}/${info.count}</span>` : '<span class="px-1.5 py-0.5 rounded tone-muted-badge">0 words</span>'}
+              ${info.dueCount > 0 ? `<span class="px-1.5 py-0.5 rounded border font-semibold" style="border-color: color-mix(in srgb, var(--tone-amber) 45%, var(--border)); color: var(--tone-amber); background: color-mix(in srgb, var(--tone-amber) 11%, var(--card));">Due ${info.dueCount}</span>` : ''}
+              ${info.wrongFirst > 0 ? `<span class="px-1.5 py-0.5 rounded tone-error tone-error-text">Wrong 1st: ${info.wrongFirst}</span>` : ''}
+              ${info.finishedCount > 0 ? `<span class="px-1.5 py-0.5 rounded" style="color: var(--tone-finished); background: color-mix(in srgb, var(--tone-finished) 12%, var(--background));">Finished: ${info.finishedCount}</span>` : ''}
+              ${updStr ? `<span class="px-1.5 py-0.5 rounded tone-muted-badge">Updated ${esc(updStr)}</span>` : ''}
+              ${matchedWord ? `<span class="px-1.5 py-0.5 rounded border font-medium" style="border-color: color-mix(in srgb, var(--primary) 42%, var(--border)); color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--card));">Contains “${esc(matchedWord)}”</span>` : ''}
+            </div>
+            <div class="text-[11px] text-[var(--muted-foreground)] truncate">${esc(previewTxt)}</div>
+          </button>
+          <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-[var(--border)] text-[11px]">
+            ${isSel
+              ? `<button type="button" data-jump-active-folder="1" class="font-semibold hover:underline" style="color: var(${info.accentVar});">● Viewing · Words ↓</button>`
+              : `<button type="button" data-select-folder="${esc(info.id)}" class="font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Inspect →</button>`}
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-card-quiz-folder="${esc(info.id)}" ${disAttr} class="px-2 py-1 rounded-md border font-medium btn-tone btn-tone-quiz ${disCls}" title="Quiz ${esc(info.name)}">Quiz</button>
+              <button type="button" data-card-recall-folder="${esc(info.id)}" ${disAttr} class="px-2 py-1 rounded-md border font-medium btn-tone btn-tone-recall ${disCls}" title="Recall ${esc(info.name)}">Recall</button>
+              <button type="button" data-card-practice-folder="${esc(info.id)}" ${disAttr} class="px-2 py-1 rounded-md border font-medium btn-tone btn-tone-practice ${disCls}" title="Practice ${esc(info.name)}">Practice</button>
+            </div>
+          </div>
+        </div>`;
+      };
+
+      const renderFolderRowHtml = ({ info, matchedWord }) => {
+        const isSel = info.id === selectedFolderId;
+        const barColor = getFolderFamColor(info.avgFam, info.count);
+        const disAttr = info.count === 0 ? 'disabled' : '';
+        const disCls = info.count === 0 ? 'opacity-50' : '';
+        const kindBadge = info.isVirtual
+          ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-medium tone-muted-badge shrink-0">All</span>'
+          : (info.isSystem ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-medium tone-muted-badge shrink-0">System</span>' : '');
+        return `<div data-folder-card="${esc(info.id)}" class="saved-folder-row${isSel ? ' is-selected' : ''}" style="--folder-accent: var(${info.accentVar});">
+          <button type="button" data-select-folder="${esc(info.id)}" aria-pressed="${isSel ? 'true' : 'false'}" class="flex-1 min-w-0 text-left space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+              <span class="shrink-0" style="color: var(${info.accentVar});">${getSavedFolderIconSvg(info)}</span>
+              <span class="text-xs font-semibold text-[var(--foreground)] truncate">${esc(info.name)}</span>
+              ${kindBadge}
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums tone-muted-badge shrink-0">${info.count}</span>
+              ${info.count > 0 ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold tabular-nums shrink-0" style="color: ${barColor}; background: color-mix(in srgb, ${barColor} 12%, var(--background));">Fam ${info.avgFam}%</span>` : ''}
+              ${info.dueCount > 0 ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold tabular-nums shrink-0" style="color: var(--tone-amber); background: color-mix(in srgb, var(--tone-amber) 12%, var(--background));">Due ${info.dueCount}</span>` : ''}
+              ${info.count > 0 ? `<span class="text-[10px] text-[var(--muted-foreground)] tabular-nums shrink-0">${info.mastered}/${info.count} mastered</span>` : ''}
+              ${matchedWord ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium shrink-0" style="color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--background));">Contains “${esc(matchedWord)}”</span>` : ''}
+            </div>
+            <div class="saved-folder-fam-track" aria-hidden="true">
+              <div class="saved-folder-fam-fill" style="width: ${info.count > 0 ? info.avgFam : 0}%; background: ${barColor};"></div>
+            </div>
+          </button>
+          <div class="flex items-center gap-1 shrink-0 text-[11px]">
+            <button type="button" data-card-quiz-folder="${esc(info.id)}" ${disAttr} class="px-2 py-1 rounded-md border font-medium btn-tone btn-tone-quiz ${disCls}" title="Quiz ${esc(info.name)}">Quiz</button>
+            <button type="button" data-card-recall-folder="${esc(info.id)}" ${disAttr} class="px-2 py-1 rounded-md border font-medium btn-tone btn-tone-recall ${disCls}" title="Recall ${esc(info.name)}">Recall</button>
+          </div>
+        </div>`;
+      };
+
+      const activeBarColor = getFolderFamColor(activeInfo.avgFam, activeInfo.count);
 
       return `
         <div class="card-surface rounded-2xl p-4 sm:p-5 space-y-3.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="text-base sm:text-lg font-semibold">Saved Words &amp; Folders</h2>
-              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Every word added to any folder automatically appears in <strong>All Saved Words</strong>.</p>
+          <div class="flex flex-wrap items-start justify-between gap-2.5">
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-base sm:text-lg font-semibold tracking-tight">Saved Words &amp; Folders</h2>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium border border-[var(--border)] tone-muted-badge tabular-nums">${customFoldersCount} custom · ${state.folders.length} folders · ${allSavedIds.length} word${allSavedIds.length === 1 ? '' : 's'}</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">Every word added to any folder automatically appears in <strong>All Saved Words</strong>.</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button id="toggleSavedFoldersMenuBtn" type="button" aria-expanded="${savedFoldersMenuOpen ? 'true' : 'false'}" aria-controls="savedFoldersDirectoryPanel"
+                class="px-3 py-1.5 rounded-lg border text-xs font-semibold btn-tone btn-tone-folder">${savedFoldersMenuOpen ? `All Folders (${allEntries.length}) ▴` : `Browse Folders (${allEntries.length}) ▾`}</button>
               <button id="newFolderBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold" style="background: var(--primary); color: var(--primary-foreground);">+ New Folder</button>
             </div>
           </div>
@@ -17274,24 +17645,66 @@
               <button id="cancelFolderFormBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium">Cancel</button>
             </form>` : ''}
 
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            ${folderChips.map(fc => {
-              const sel = fc.id === selectedFolderId;
-              return `<button type="button" data-select-folder="${esc(fc.id)}" class="px-3 py-2 rounded-xl border text-xs font-medium whitespace-nowrap flex items-center gap-2"
-                style="${sel ? 'background: color-mix(in srgb, var(--primary) 13%, var(--card)); border-color: var(--primary); color: var(--primary);' : 'background: var(--background); border-color: var(--border); color: var(--foreground);'}">
-                <span>${esc(fc.name)}</span>
-                <span class="px-1.5 py-0.5 rounded-full text-xs tabular-nums tone-muted-badge">${fc.count}</span>
-              </button>`;
-            }).join('')}
-          </div>
+          ${savedFoldersMenuOpen ? `
+            <div id="savedFoldersDirectoryPanel" class="saved-folders-dir space-y-2.5 anim-pop">
+              <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+                <div class="relative flex-1 min-w-0 flex items-center gap-1.5">
+                  <input id="savedFoldersSearchInput" type="search" value="${esc(savedFoldersSearch)}" placeholder="Filter folders by name or word..."
+                    class="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm" />
+                  ${savedFoldersSearch ? `<button id="clearSavedFoldersSearchBtn" type="button" class="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] shrink-0">Clear</button>` : ''}
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <select id="savedFoldersSortSelect" aria-label="Sort folders" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium min-w-0">
+                    <option value="default" ${savedFoldersSortBy === 'default' ? 'selected' : ''}>Default order</option>
+                    <option value="updated" ${savedFoldersSortBy === 'updated' ? 'selected' : ''}>Recently Updated</option>
+                    <option value="alpha" ${savedFoldersSortBy === 'alpha' ? 'selected' : ''}>Name (A–Z)</option>
+                    <option value="count" ${savedFoldersSortBy === 'count' ? 'selected' : ''}>Word Count</option>
+                    <option value="familiarity" ${savedFoldersSortBy === 'familiarity' ? 'selected' : ''}>Avg Familiarity</option>
+                    <option value="due" ${savedFoldersSortBy === 'due' ? 'selected' : ''}>Due for Recall</option>
+                  </select>
+                  ${savedFoldersSortBy !== 'default' ? `<button id="savedFoldersSortDirBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-semibold hover:border-[var(--primary)]" title="Toggle sort direction" aria-label="Toggle folder sort direction">${savedFoldersSortDir === 'asc' ? '↑ Asc' : '↓ Desc'}</button>` : ''}
+                  <div class="study-mode-bar" role="group" aria-label="Folder directory layout">
+                    <button type="button" data-saved-folders-view="cards" aria-pressed="${savedFoldersViewMode === 'cards' ? 'true' : 'false'}" class="study-mode-btn${savedFoldersViewMode === 'cards' ? ' is-active' : ''}" style="--mode-c: var(--tone-copper);">Cards</button>
+                    <button type="button" data-saved-folders-view="compact" aria-pressed="${savedFoldersViewMode === 'compact' ? 'true' : 'false'}" class="study-mode-btn${savedFoldersViewMode === 'compact' ? ' is-active' : ''}" style="--mode-c: var(--tone-copper);">Compact</button>
+                  </div>
+                </div>
+              </div>
 
-          <div class="space-y-2.5 pt-3 border-t border-[var(--border)]">
-            <div class="flex items-center gap-2 min-w-0">
-              <h3 class="text-sm sm:text-base font-semibold break-words min-w-0">${esc(getFolderName(selectedFolderId))}</h3>
-              <span class="px-2 py-0.5 rounded-full text-[11px] font-medium tone-muted-badge tabular-nums shrink-0">${activeIds.length} word${activeIds.length === 1 ? '' : 's'}</span>
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                ${filterPills.map(fp => `<button type="button" data-saved-folders-filter="${fp.id}" aria-pressed="${savedFoldersFilter === fp.id ? 'true' : 'false'}" class="saved-filter-pill${savedFoldersFilter === fp.id ? ' is-active' : ''}">${esc(fp.label)} <span class="tabular-nums opacity-80">${fp.count}</span></button>`).join('')}
+              </div>
+
+              <div class="saved-folders-scroll">
+                ${visibleEntries.length === 0 ? `
+                  <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 text-center space-y-2 text-xs text-[var(--muted-foreground)]">
+                    <p>No folders match your current search or filter.</p>
+                    <button id="resetSavedFoldersFiltersBtn" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] font-semibold text-[var(--foreground)] hover:border-[var(--primary)]">Reset Filters</button>
+                  </div>` : (savedFoldersViewMode === 'compact'
+                  ? `<div class="space-y-1.5">${visibleEntries.map(renderFolderRowHtml).join('')}</div>`
+                  : `<div class="saved-folders-grid">${visibleEntries.map(renderFolderCardHtml).join('')}</div>`)}
+              </div>
             </div>
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-xs text-[var(--muted-foreground)] tabular-nums">Wrong 1st try: ${wrongFirstCount} · Recalled: ${recalledCount}</div>
+          ` : `
+            <div id="savedFoldersCollapsedBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              ${allEntries.map(info => {
+                const sel = info.id === selectedFolderId;
+                return `<button type="button" data-select-folder="${esc(info.id)}" class="px-3 py-2 rounded-xl border text-xs font-medium whitespace-nowrap flex items-center gap-1.5 shrink-0"
+                  style="${sel ? `background: color-mix(in srgb, var(${info.accentVar}) 13%, var(--card)); border-color: var(${info.accentVar}); color: var(${info.accentVar});` : 'background: var(--background); border-color: var(--border); color: var(--foreground);'}">
+                  <span>${esc(info.name)}</span>
+                  <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums tone-muted-badge">${info.count}</span>
+                  ${info.count > 0 ? `<span class="text-[10px] text-[var(--muted-foreground)] tabular-nums">${info.avgFam}%</span>` : ''}
+                </button>`;
+              }).join('')}
+              <button type="button" data-expand-saved-folders="1" class="px-3 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 btn-tone btn-tone-folder">Expand all (${allEntries.length}) ▾</button>
+            </div>
+          `}
+
+          <div id="savedActiveFolderPanel" class="space-y-2.5 pt-3 border-t border-[var(--border)]">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <h3 class="text-sm sm:text-base font-semibold break-words min-w-0">${esc(getFolderName(selectedFolderId))}</h3>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium tone-muted-badge tabular-nums shrink-0">${activeIds.length} word${activeIds.length === 1 ? '' : 's'}</span>
+              </div>
               <div class="flex flex-wrap items-center gap-1.5 text-xs">
                 ${activeFolderObj ? `
                   <button id="renameFolderBtn" type="button" class="px-2.5 py-1 rounded-lg border font-medium btn-tone btn-tone-slate">Rename</button>
@@ -17301,6 +17714,28 @@
                   ` : ''}
                   <button id="deleteFolderBtn" type="button" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium text-[var(--muted-foreground)] hover:text-[var(--error)]">Delete</button>
                 ` : '<span class="px-2 py-0.5 rounded-md tone-muted-badge text-[11px] font-medium">Auto-combined</span>'}
+              </div>
+            </div>
+            <div class="saved-folder-stat-grid">
+              <div class="saved-folder-stat-box space-y-1">
+                <div class="text-[10px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">Avg Familiarity</div>
+                <div class="text-sm font-semibold tabular-nums" style="color: ${activeInfo.count > 0 ? activeBarColor : 'var(--muted-foreground)'};">${activeInfo.count > 0 ? `${activeInfo.avgFam}%` : '—'}</div>
+                <div class="saved-folder-fam-track" aria-hidden="true">
+                  <div class="saved-folder-fam-fill" style="width: ${activeInfo.count > 0 ? activeInfo.avgFam : 0}%; background: ${activeBarColor};"></div>
+                </div>
+              </div>
+              <div class="saved-folder-stat-box space-y-0.5">
+                <div class="text-[10px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">Mastered</div>
+                <div class="text-sm font-semibold tabular-nums">${activeInfo.mastered} <span class="text-xs font-normal text-[var(--muted-foreground)]">/ ${activeInfo.count}</span></div>
+              </div>
+              <div class="saved-folder-stat-box space-y-0.5">
+                <div class="text-[10px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">Due for Recall</div>
+                <div class="text-sm font-semibold tabular-nums" style="color: ${activeInfo.dueCount > 0 ? 'var(--tone-amber)' : 'var(--muted-foreground)'};">${activeInfo.dueCount > 0 ? `${activeInfo.dueCount} due` : 'Caught up'}</div>
+              </div>
+              <div class="saved-folder-stat-box space-y-0.5">
+                <div class="text-[10px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">Wrong 1st / Recalled</div>
+                <div class="text-xs sm:text-sm font-semibold tabular-nums">${activeInfo.wrongFirst} <span class="font-normal text-[var(--muted-foreground)]">/ ${activeInfo.recalled}</span></div>
+                ${activeInfo.finishedCount > 0 ? `<div class="text-[10px] font-medium tabular-nums" style="color: var(--tone-finished);">Finished: ${activeInfo.finishedCount}</div>` : ''}
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -22380,6 +22815,55 @@
 
       // Saved Words
       document.querySelectorAll('[data-select-folder]').forEach(b => b.onclick = () => { selectedFolderId = b.dataset.selectFolder; folderFormMode = null; render(); });
+      const tsfmBtn = document.getElementById('toggleSavedFoldersMenuBtn');
+      if (tsfmBtn) tsfmBtn.onclick = () => { savedFoldersMenuOpen = !savedFoldersMenuOpen; render(); };
+      document.querySelectorAll('[data-expand-saved-folders]').forEach(b => b.onclick = () => { savedFoldersMenuOpen = true; render(); });
+      const sfsi = document.getElementById('savedFoldersSearchInput');
+      if (sfsi) sfsi.oninput = () => {
+        const pos = sfsi.selectionStart;
+        savedFoldersSearch = sfsi.value;
+        render();
+        const n = document.getElementById('savedFoldersSearchInput');
+        if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch {} }
+      };
+      const csfsBtn = document.getElementById('clearSavedFoldersSearchBtn');
+      if (csfsBtn) csfsBtn.onclick = () => { savedFoldersSearch = ''; render(); };
+      const rsffBtn = document.getElementById('resetSavedFoldersFiltersBtn');
+      if (rsffBtn) rsffBtn.onclick = () => { savedFoldersSearch = ''; savedFoldersFilter = 'all'; render(); };
+      document.querySelectorAll('[data-saved-folders-filter]').forEach(b => b.onclick = () => {
+        savedFoldersFilter = b.dataset.savedFoldersFilter;
+        render();
+      });
+      const sfSortSel = document.getElementById('savedFoldersSortSelect');
+      if (sfSortSel) sfSortSel.onchange = () => {
+        savedFoldersSortBy = sfSortSel.value;
+        if (savedFoldersSortBy === 'alpha' || savedFoldersSortBy === 'familiarity') savedFoldersSortDir = 'asc';
+        else if (savedFoldersSortBy !== 'default') savedFoldersSortDir = 'desc';
+        render();
+      };
+      const sfSortDirBtn = document.getElementById('savedFoldersSortDirBtn');
+      if (sfSortDirBtn) sfSortDirBtn.onclick = () => {
+        savedFoldersSortDir = savedFoldersSortDir === 'asc' ? 'desc' : 'asc';
+        render();
+      };
+      document.querySelectorAll('[data-saved-folders-view]').forEach(b => b.onclick = () => {
+        savedFoldersViewMode = b.dataset.savedFoldersView;
+        render();
+      });
+      document.querySelectorAll('[data-jump-active-folder]').forEach(b => b.onclick = () => {
+        document.getElementById('savedActiveFolderPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      document.querySelectorAll('[data-card-quiz-folder]').forEach(b => b.onclick = () => {
+        startFolderQuiz([b.dataset.cardQuizFolder], false);
+      });
+      document.querySelectorAll('[data-card-practice-folder]').forEach(b => b.onclick = () => {
+        startFolderPractice([b.dataset.cardPracticeFolder]);
+      });
+      document.querySelectorAll('[data-card-recall-folder]').forEach(b => b.onclick = () => {
+        activeTab = 'recall';
+        initRecallSession(b.dataset.cardRecallFolder);
+        render();
+      });
       const nfb = document.getElementById('newFolderBtn');
       if (nfb) nfb.onclick = () => {
         folderFormMode = folderFormMode === 'new' ? null : 'new';
